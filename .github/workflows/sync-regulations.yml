@@ -40,7 +40,7 @@ jobs:
 
       - name: Validate regulations.json
         run: |
-          python -m pip install -e . jsonschema
+          python -m pip install -e ".[dev]" jsonschema
           python scripts/validate_regulations.py
           python -m pytest tests/champions/test_regulation_router.py tests/champions/test_alias_consistency.py -q
 

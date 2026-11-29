@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The default regulation now follows each regulation's dates instead of a
+  `current_regulation` pin in `regulations.json` (Reg MC today). End dates may
+  be UTC timestamps. Reg MC ends 2026-12-01; with no newer reg in the file it
+  stays the default after that.
+- Format auto-detect reads a held Mega Stone or a Stat Point spread as
+  Champions, and a 0-restricted team whose Pokemon are all Champions-legal
+  now resolves to the Champions regulation live today (Reg F becomes the
+  alternative). Imports run detection before building, so an official
+  Champions paste's `EVs:` line is read as Stat Points.
+- Mega Stones are checked per regulation (`legal_mega_stones`): Garchompite Z,
+  Absolite Z, Lucarionite Z, Salamencite, Golisopite and Baxcalibrite are Reg
+  MC only, Reg MB adds 16 stones over MA, and mainline regs reject every stone.
 - `export_damage_report` PDFs use the same calc-sheet layout as the Excel
   sheet: one row per target × move with the target's spread and the damage
   roll. The header row repeats when a scenario runs onto another page.
@@ -17,6 +29,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes the top 20 by usage (was 25).
 
 ### Fixed
+- `import_and_analyze` no longer fails with `'ParsedPokemon' object has no
+  attribute 'name'`. It now runs the same pre-build format detection as
+  `import_showdown_team` and builds through `parsed_to_pokemon_build`, so
+  `SPs:` lines, SP-scale `EVs:` lines and alias Mega Stones (`GarchompiteZ`)
+  import as Champions builds. Legality uses the shared `validate_team_rules`
+  (per-reg Mega Stones included), speeds come from the real stat formula, and
+  the response adds `regulation_auto_detected` and `import_errors`.
+- `import_and_analyze` no longer reports a failed import as a success. When
+  any Pokemon in the paste cannot be built it returns a structured
+  `api_error` with `import_errors`, and the loaded team is left untouched.
+  The replacement is staged first, so a paste that breaks species clause
+  returns `species_clause_violation` without clearing the team either.
+- `full_team_check(paste=...)` reports `legality.valid: false` with a
+  "legality unconfirmed" issue when any Pokemon failed to build, instead of
+  calling the surviving part of the team legal.
+- `full_team_check(paste=...)` and `fix_team_issues(paste=...)` no longer
+  crash on `ParsedPokemon.name` / the missing `get_rules`. They build pastes
+  through the same detect-then-build path as `import_and_analyze`, without
+  loading the team. `full_team_check` legality now uses `validate_team_rules`
+  (allowlists and per-reg Mega Stones included); `fix_team_issues` reports
+  Pokemon off a Champions allowlist and failed imports. Both are now marked
+  open-world, since a paste fetches species data from PokeAPI.
+- Reg F allowed 2 restricted Pokemon; it allows none.
+- Reg MA dates were 2026-04-01 to 2026-12-31 and Reg MB started 2026-06-01;
+  they are now 2026-04-08 to 2026-06-16 and 2026-06-17 to 2026-09-08. Reg MC
+  ended 2027-12-31; it now ends 2026-12-01 (Serebii: M-C runs to 2 December).
+- The weekly sync-regulations workflow installs `.[dev]` so its tests run.
+- Showdown's concatenated Mega Stone names (`GarchompiteZ`, `CharizarditeX`)
+  skipped Mega Stone detection and per-regulation legality; they now go
+  through `normalize_item` like the spaced names.
 - Bulk calcs and exports showed Champions spreads as `0/0/0/0/0/0`; they now
   show Stat Points with an `SP` suffix, and calc strings use SP values.
 - `export_damage_report` and `calculate_bulk_offensive_calcs` fetched the

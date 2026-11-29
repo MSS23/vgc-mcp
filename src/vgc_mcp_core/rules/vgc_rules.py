@@ -171,6 +171,18 @@ def validate_team_rules(team, regulation_code: str = None) -> dict:
                 f"({', '.join(restricted_pokemon)})"
             )
 
+    # Mega Stones are regulation-specific (Garchompite Z is M-C only) and
+    # unusable in mainline regs.
+    illegal_stones = [
+        f"{slot.pokemon.item} ({slot.pokemon.name})"
+        for slot in team.slots
+        if slot.pokemon.item and not config.is_mega_stone_legal(slot.pokemon.item, reg_code)
+    ]
+    if illegal_stones:
+        violations.append(
+            f"Mega Stone not usable in {regulation.name}: {', '.join(illegal_stones)}"
+        )
+
     # Check item clause
     if regulation.item_clause:
         item_result = check_item_clause(items)

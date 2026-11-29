@@ -6,9 +6,29 @@ loading from an external JSON file that can be updated without code changes.
 
 import json
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
+
+
+def _parse_bound(value: Optional[str], *, is_end: bool) -> Optional[datetime]:
+    """Parse a regulation start/end bound into an aware UTC datetime.
+
+    A plain date ("2026-09-09") covers that whole UTC day, so a date-only end
+    bound becomes midnight after it (exclusive). A full timestamp
+    ("2027-03-03T01:59:00Z") is used as-is; as an end bound it is exclusive.
+    Returns None for a missing or unparseable value.
+    """
+    if not value:
+        return None
+    try:
+        if "T" in value:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        day = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return day + timedelta(days=1) if is_end else day
 
 
 class RegulationConfig:
@@ -65,36 +85,53 @@ class RegulationConfig:
 
         Priority:
         1. Session override (set via set_session_regulation)
-        2. Explicit current_regulation in JSON
-        3. Auto-detect based on date ranges
-        4. First regulation in list
+        2. Explicit current_regulation pin in JSON (normally absent)
+        3. The regulation whose start/end window contains now (see
+           `active_regulation`)
         """
         # Session override takes priority
         if self._session_override:
             return self._session_override
 
-        # Check for explicit current_regulation in JSON
+        # An explicit pin still wins, for emergencies; the shipped file leaves
+        # it out so the dates decide.
         if self._data.get("current_regulation"):
             return self._data["current_regulation"]
 
-        # Auto-detect based on date ranges
-        today = datetime.now().date()
-        for reg_code, reg_data in self._data.get("regulations", {}).items():
-            start_str = reg_data.get("start_date")
-            end_str = reg_data.get("end_date")
+        return self.active_regulation() or "reg_f"
 
-            if start_str and end_str:
-                try:
-                    start = datetime.strptime(start_str, "%Y-%m-%d").date()
-                    end = datetime.strptime(end_str, "%Y-%m-%d").date()
-                    if start <= today <= end:
-                        return reg_code
-                except ValueError:
-                    continue
+    def active_regulation(
+        self,
+        format_system: Optional[str] = None,
+        now: Optional[datetime] = None,
+    ) -> Optional[str]:
+        """Regulation live at `now` (default: the current UTC time).
 
-        # Default to first regulation
-        regulations = list(self._data.get("regulations", {}).keys())
-        return regulations[0] if regulations else "reg_f"
+        Picks the regulation whose window contains `now`; when several do,
+        the one that started last. When none does (a gap, or the newest reg
+        has ended with no successor yet), falls back to the regulation that
+        started most recently, so the default never jumps back to an old one.
+        A regulation that has not started yet is never chosen while an
+        earlier one exists. `format_system` limits the choice to "champions"
+        or "mainline".
+        """
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+        started: list[tuple[datetime, str]] = []
+        live: list[tuple[datetime, str]] = []
+        for code, reg in self._data.get("regulations", {}).items():
+            if format_system and reg.get("format_system", "mainline") != format_system:
+                continue
+            start = _parse_bound(reg.get("start_date"), is_end=False)
+            end = _parse_bound(reg.get("end_date"), is_end=True)
+            if start is None or start > now:
+                continue
+            started.append((start, code))
+            if end is None or now < end:
+                live.append((start, code))
+        pool = live or started
+        return max(pool)[1] if pool else None
 
     @property
     def current_regulation_name(self) -> str:
@@ -291,6 +328,27 @@ class RegulationConfig:
         reg_data = self.get_regulation(regulation)
         return set(reg_data.get("legal_pokemon", []))
 
+    def get_legal_mega_stones(self, regulation: Optional[str] = None) -> Optional[set[str]]:
+        """Mega Stones usable in a regulation, or None if the reg does not list them.
+
+        Mainline regs return an empty set: no Mega Stone is usable in Scarlet/Violet.
+        """
+        reg_data = self.get_regulation(regulation)
+        if "legal_mega_stones" in reg_data:
+            return set(reg_data["legal_mega_stones"])
+        if reg_data.get("format_system", "mainline") == "mainline":
+            return set()
+        return None
+
+    def is_mega_stone_legal(self, item: str, regulation: Optional[str] = None) -> bool:
+        """False only for a Mega Stone the regulation does not allow."""
+        from ..calc.mega_evolution import _norm_item, is_mega_stone
+
+        if not is_mega_stone(item):
+            return True
+        stones = self.get_legal_mega_stones(regulation)
+        return stones is None or _norm_item(item) in stones
+
     def get_sp_limits(self, regulation: Optional[str] = None) -> dict[str, int]:
         """Get Champions stat-point caps. Returns {} for non-champions formats."""
         reg_data = self.get_regulation(regulation)
@@ -327,24 +385,27 @@ class RegulationConfig:
             allowlist = self.get_legal_pokemon(regulation)
             if name_normalized in allowlist:
                 return True
-            # Fall back to the base species (e.g. "rotom-wash" -> "rotom",
-            # "tauros-paldea-aqua" -> "tauros"). Allowlists store base forms.
-            base = name_normalized.split("-")[0]
-            if base in allowlist:
-                return True
-            # Fall back to stripping a Mega suffix/prefix to the base species
-            # (e.g. "manectric-mega"/"mega-manectric" -> "manectric"). Megas are
-            # legal in Reg MA when their base species is allowlisted.
+            # A Mega form (e.g. "manectric-mega"/"mega-manectric") is legal when
+            # its base species is allowlisted and, where the reg lists
+            # `legal_mega_stones`, its stone is on that list (Mega Garchomp Z
+            # is M-C only). Checked before the base-form fallback below, which
+            # would otherwise accept "garchomp-mega-z" as plain "garchomp".
             if "-mega" in name_normalized or name_normalized.startswith("mega-"):
+                from ..calc.mega_evolution import mega_stone_for_form
+
+                stones = self.get_legal_mega_stones(regulation)
+                stone = mega_stone_for_form(name_normalized)
+                if stones is not None and stone is not None and stone not in stones:
+                    return False
                 mega_base = (
                     name_normalized.replace("mega-", "", 1)
                     if name_normalized.startswith("mega-")
                     else name_normalized.split("-mega")[0]
                 )
-                mega_base = mega_base.split("-")[0]
-                if mega_base in allowlist:
-                    return True
-            return False
+                return mega_base.split("-")[0] in allowlist
+            # Fall back to the base species (e.g. "rotom-wash" -> "rotom",
+            # "tauros-paldea-aqua" -> "tauros"). Allowlists store base forms.
+            return name_normalized.split("-")[0] in allowlist
         # Banlist mode
         if name_normalized in self.get_banned_pokemon(regulation):
             return False

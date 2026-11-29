@@ -33,7 +33,7 @@ def register_workflow_tools(mcp: FastMCP, pokeapi, smogon, team_manager, analyze
             readOnlyHint=True,
             destructiveHint=False,
             idempotentHint=True,
-            openWorldHint=False,
+            openWorldHint=True,
         ),
     )
     async def full_team_check(
@@ -54,6 +54,7 @@ def register_workflow_tools(mcp: FastMCP, pokeapi, smogon, team_manager, analyze
             analyzer,
             paste=paste,
             detailed=detailed,
+            pokeapi=pokeapi,
         )
 
     @mcp.tool(
@@ -90,7 +91,7 @@ def register_workflow_tools(mcp: FastMCP, pokeapi, smogon, team_manager, analyze
             readOnlyHint=True,
             destructiveHint=False,
             idempotentHint=True,
-            openWorldHint=False,
+            openWorldHint=True,
         ),
     )
     async def fix_team_issues(
@@ -102,7 +103,9 @@ def register_workflow_tools(mcp: FastMCP, pokeapi, smogon, team_manager, analyze
         and team size. Returns each issue with severity, an actionable fix,
         and a priority order for addressing them.
         """
-        return await workflow_team_handlers.fix_team_issues(team_manager, paste=paste)
+        return await workflow_team_handlers.fix_team_issues(
+            team_manager, paste=paste, pokeapi=pokeapi,
+        )
 
     @mcp.tool(
         title="Add Pokemon with Smart Defaults",

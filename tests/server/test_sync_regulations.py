@@ -48,7 +48,8 @@ def test_merge_roster_adds_base_forms_once():
 def test_apply_adds_provisional_champions_and_mainline_entries():
     text = sync.REG_PATH.read_text(encoding="utf-8")
     before = json.loads(text)
-    assert before["current_regulation"] == "reg_mc_champs"
+    # The shipped file has no pin: the default follows the dates.
+    assert "current_regulation" not in before
 
     def species_for(month, fmt):
         return {"Rillaboom", "Mr. Mime", "Brandnewmon", "Brandnewmon-Mega"} | {
@@ -74,7 +75,7 @@ def test_apply_adds_provisional_champions_and_mainline_entries():
     assert md["legal_pokemon"][: len(mc_roster)] == mc_roster
     assert md["legal_pokemon"][len(mc_roster):] == ["brandnewmon"]
     assert regs["reg_mc_champs"]["end_date"] == "2026-10-31"
-    assert after["current_regulation"] == "reg_md_champs"
+    assert "current_regulation" not in after
 
     rj = regs["reg_j"]
     assert rj["provisional"] is True
@@ -91,6 +92,19 @@ def test_apply_adds_provisional_champions_and_mainline_entries():
         assert regs[code] == expected, code
 
     assert any("reg_md_champs" in line and "brandnewmon" in line for line in summary)
+    assert not any("`current_regulation`" in line for line in summary)
+
+
+def test_apply_moves_an_explicit_pin_within_its_family():
+    text = sync.REG_PATH.read_text(encoding="utf-8")
+    pinned = text.replace("{", '{"current_regulation": "reg_mc_champs",', 1)
+    new_text, summary = sync.apply(
+        pinned,
+        {"gen9championsvgc2026regmd": "2026-11"},
+        lambda m, f: set(),
+        today=date(2026, 11, 20),
+    )
+    assert json.loads(new_text)["current_regulation"] == "reg_md_champs"
     assert any("`current_regulation`" in line for line in summary)
 
 

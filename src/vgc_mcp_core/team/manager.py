@@ -96,7 +96,12 @@ class TeamManager:
                 describe_regulation,
             )
             names = self._team.get_pokemon_names()
-            detection = auto_detect_regulation(names)
+            builds = [slot.pokemon for slot in self._team.slots]
+            detection = auto_detect_regulation(
+                names,
+                items=[b.item for b in builds],
+                sp_spread=any(b.format_system == "champions" for b in builds),
+            )
             if detection.get("action") == "set" and detection.get("regulation"):
                 info = describe_regulation(detection["regulation"])
                 auto_result = {

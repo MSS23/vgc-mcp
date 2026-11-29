@@ -27,7 +27,7 @@ from .restricted import is_banned, is_restricted
 CHAMPIONS_DEFAULT = "<newest-champions>"
 
 _ALIASES: dict[str, str] = {
-    # Reg F (mainline, 2 restricteds)
+    # Reg F (mainline, no restricteds)
     "f": "reg_f",
     "reg_f": "reg_f",
     "regulation_f": "reg_f",
@@ -104,11 +104,15 @@ _ALIASES: dict[str, str] = {
 
 
 def _champions_code(cfg: RegulationConfig) -> Optional[str]:
-    """Newest Champions regulation by start_date (MC today), or None.
+    """The Champions regulation live today (by its dates), or None.
 
-    Generic "champions" phrasing and Mega-based detection resolve here; older
-    Champions regs stay reachable only via explicit "Reg MB" / "MA" wording.
+    Falls back to the newest Champions reg by start_date when none has started
+    yet. Generic "champions" phrasing and Mega-based detection resolve here;
+    older Champions regs stay reachable only via explicit "Reg MB" / "MA" wording.
     """
+    active = cfg.active_regulation("champions")
+    if active:
+        return active
     champs = [c for c in cfg.list_regulation_codes() if cfg.get_format_system(c) == "champions"]
     if not champs:
         return None
@@ -186,26 +190,34 @@ def _is_mega_form(name: str) -> bool:
 # These keys are consulted by `infer_format_from_pokemon` to pick a primary
 # answer when the data alone leaves multiple regs as valid candidates.
 _PREFERENCE_BY_RESTRICTED_COUNT: dict[int, list[str]] = {
-    0: ["reg_f", "reg_h"],          # Reg F is the active 0-restrict format; H is older/no-items
+    0: ["reg_f", "reg_h"],          # Reg F is the newest mainline 0-restrict format; H is older
     1: ["reg_g"],                   # Only mainline 1-restrict format
-    2: ["reg_i", "reg_f"],          # Prefer reg_i (true 2-restrict format) over legacy reg_f
+    2: ["reg_i"],                   # The 2-restrict format
 }
 
 
 def infer_format_from_pokemon(
     pokemon_names: list[str],
     config: Optional[RegulationConfig] = None,
+    *,
+    items: Optional[list[Optional[str]]] = None,
+    sp_spread: bool = False,
 ) -> dict:
     """Guess which regulation a team belongs to from the Pokemon mentioned.
 
+    "The Champions reg" below is the one live today by its dates (`_champions_code`).
+
     Heuristics, in order:
-    1. Any Mega form -> the default Champions reg (MC; Megas are Champions-only).
+    1. Any Mega form, any held Mega Stone (`items`), or a Stat Point spread
+       (`sp_spread`: an `SPs:` line, or an `EVs:` line on the 0-32 / 66 scale)
+       -> the Champions reg. Megas and SPs exist only in Champions.
     2. Any name in the Champions allowlist BUT illegal in mainline (e.g. an
-       NCP-only mon) -> the default Champions reg (MC).
+       NCP-only mon) -> the Champions reg.
     3. Count Pokemon that are restricted in mainline regs:
-       - 0 restricteds -> the active 0-restrict reg (`reg_f` first, then `reg_h`)
+       - 0 restricteds -> the regulation live today when every name is legal
+         there (Champions since April 2026), else `reg_f`, then `reg_h`
        - 1 restricted  -> `reg_g`
-       - 2+ restricteds -> `reg_i` (the modern 2-restrict format), then `reg_f`
+       - 2+ restricteds -> `reg_i`
     4. If a mentioned Pokemon is banned in every regulation -> return None
        primary with a `notes` field flagging the illegal mention.
 
@@ -228,12 +240,24 @@ def infer_format_from_pokemon(
 
     champ_code = _champions_code(cfg)
 
-    # 1. Mega forms => Champions (current default regulation)
+    # 1. Mega forms, Mega Stones or Stat Point spreads => Champions
+    from ..calc.mega_evolution import is_mega_stone
+
     megas = [n for n in norm_names if _is_mega_form(n)]
-    if megas and champ_code:
+    stones = [i for i in (items or []) if is_mega_stone(i)]
+    if megas:
         reasons.append(
             f"Mega form(s) detected ({', '.join(megas)}) — Megas are Champions-only."
         )
+    if stones:
+        reasons.append(
+            f"Mega Stone(s) held ({', '.join(str(s) for s in stones)}) — Megas are Champions-only."
+        )
+    if sp_spread:
+        reasons.append(
+            "Stat Point spread (0-32 per stat, 66 total) — Stat Points are Champions-only."
+        )
+    if reasons and champ_code:
         return {
             "regulation": champ_code,
             "confidence": "high",
@@ -327,28 +351,31 @@ def infer_format_from_pokemon(
             "No restricted Pokemon mentioned — matches a 0-restricted format."
         )
 
-    # Current-meta hint: tournaments through May 2026 are predominantly Reg I,
-    # transitioning to Reg MA Champions in June (Turin onward). For teams that
-    # could plausibly fit either Champions or a mainline 0-restrict reg, surface
-    # Champions as a likely-popular alternative so callers can ask.
+    # A 0-restricted team whose every Pokemon is legal in Champions could be
+    # either format. Use is_pokemon_legal (base-form / mega-suffix aware) so
+    # legal form names ("rotom-wash", "manectric-mega") count. When the
+    # regulation live today is Champions (SV left official play in June 2026),
+    # Champions becomes the answer and the mainline regs the alternatives;
+    # otherwise Champions is only offered as an alternative.
     if (
         bucket == 0
         and not illegal_seen
         and champ_code
-        and champ_code not in alternatives
         and primary != champ_code
+        and norm_names
+        and all(cfg.is_pokemon_legal(n, champ_code) for n in norm_names)
     ):
-        # Use is_pokemon_legal (base-form / mega-suffix aware) instead of raw
-        # set membership so legal Champions form names ("rotom-wash",
-        # "manectric-mega") don't drop the Champions code as an alternative.
-        if norm_names and all(
-            cfg.is_pokemon_legal(n, champ_code) for n in norm_names
-        ):
+        if cfg.get_format_system(cfg.active_regulation()) == "champions":
+            alternatives = [c for c in [primary, *alternatives] if c and c != champ_code]
+            primary = champ_code
+            reasons.append(
+                f"Every Pokemon is legal in {champ_code}, the regulation live today."
+            )
+        elif champ_code not in alternatives:
             alternatives.append(champ_code)
             reasons.append(
                 "All mentioned Pokemon are also legal in Pokemon Champions — "
-                "consider it if this is a recent team (Champions is the most "
-                "popular current format from June 2026 onward)."
+                "consider it if this is a recent team."
             )
 
     confidence = "high" if restricteds_seen else "medium"
@@ -368,6 +395,9 @@ def infer_format_from_pokemon(
 def auto_detect_regulation(
     pokemon_names: list[str],
     config: Optional[RegulationConfig] = None,
+    *,
+    items: Optional[list[Optional[str]]] = None,
+    sp_spread: bool = False,
 ) -> dict:
     """Auto-detect the regulation from mentioned Pokemon and apply it.
 
@@ -398,7 +428,7 @@ def auto_detect_regulation(
             "regulation": cfg.current_regulation,
         }
 
-    result = infer_format_from_pokemon(pokemon_names, cfg)
+    result = infer_format_from_pokemon(pokemon_names, cfg, items=items, sp_spread=sp_spread)
     primary = result.get("regulation")
     confidence = result.get("confidence", "low")
 

@@ -308,12 +308,21 @@ class TestEvsLineAsSps:
         assert build.sps is None
         assert build.evs.attack == 32
 
-    def test_no_hint_defaults_to_mainline_session(self):
-        # Without a champions session or Mega mention, detection resolves
-        # mainline and the small EV spread stays an EV spread.
+    def test_no_hint_follows_live_champions_regulation(self):
+        # Garchomp is Champions-legal and the regulation live today (dated
+        # default) is Champions, so the SP-scale EVs: line is read as SPs.
+        parsed = parse_showdown_pokemon(self.SHOWDOWN_CHAMPIONS_PASTE)
+        build = parsed_to_pokemon_build(parsed, self.BS, ["dragon", "ground"])
+        assert build.format_system == "champions"
+        assert build.sps.attack == 32
+
+    def test_mainline_session_keeps_evs(self):
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+        get_regulation_config().set_session_regulation("reg_f")
         parsed = parse_showdown_pokemon(self.SHOWDOWN_CHAMPIONS_PASTE)
         build = parsed_to_pokemon_build(parsed, self.BS, ["dragon", "ground"])
         assert build.format_system == "mainline"
+        assert build.evs.attack == 32
 
     def test_mega_species_auto_detects_champions(self):
         paste = (
