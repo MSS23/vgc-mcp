@@ -1,9 +1,17 @@
 """Handlers for team-level workflow tools (checks, imports, fixes, counters, cores)."""
 
+from types import SimpleNamespace
 from typing import Any, Optional
 
-from vgc_mcp_core.formats.showdown import ShowdownParseError, parse_showdown_team
+from vgc_mcp_core.calc.stats import calculate_all_stats
+from vgc_mcp_core.formats.showdown import (
+    ShowdownParseError,
+    has_sp_spread,
+    parse_showdown_team,
+    parsed_to_pokemon_build,
+)
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+from vgc_mcp_core.rules.vgc_rules import validate_team_rules
 from vgc_mcp_core.tools.build_helpers import build_pokemon
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response, success_response
 from vgc_mcp_core.utils.fuzzy import suggest_pokemon_name
@@ -221,62 +229,49 @@ async def import_and_analyze(
                 suggestions=["Paste should contain at least 1 Pokemon in Showdown format"]
             )
 
-        # Load to team if requested
+        parsed = parsed[:6]
+
+        # Detect the format before building, as import_showdown_team does: a held
+        # Mega Stone or a Stat Point spread (an SPs: line, or SP-scale numbers on
+        # the EVs: line of an official Showdown Champions paste) means Champions.
+        detection = None
+        try:
+            from vgc_mcp_core.rules.regulation_router import auto_detect_regulation
+            detection = auto_detect_regulation(
+                [p.species for p in parsed],
+                get_regulation_config(),
+                items=[p.item for p in parsed],
+                sp_spread=any(has_sp_spread(p) for p in parsed),
+            )
+        except Exception:  # noqa: BLE001 — detection must never break an import
+            pass
+
+        # Format-aware builds: SPs -> champions+sps, EVs -> mainline+evs.
+        builds = []
+        import_errors = []
+        for pokemon in parsed:
+            species_name = pokemon.species.lower().replace(" ", "-")
+            try:
+                base_stats = await pokeapi.get_base_stats(species_name)
+                types = await pokeapi.get_pokemon_types(species_name)
+                builds.append(parsed_to_pokemon_build(
+                    pokemon, base_stats, types, extra_kwargs={"name": species_name},
+                ))
+            except Exception as e:  # noqa: BLE001 — report per-Pokemon, keep the rest
+                builds.append(None)
+                import_errors.append(f"{pokemon.species}: {e}")
+
         if load_to_team:
             team_manager.clear()
-            for pokemon in parsed[:6]:  # Max 6
-                # Get Pokemon data from API
-                pokemon_data = await pokeapi.get_pokemon(pokemon.name)
-                if pokemon_data:
-                    from vgc_mcp_core.models.pokemon import (
-                        BaseStats,
-                        EVSpread,
-                        Nature,
-                    )
-
-                    base_stats = BaseStats(
-                        hp=pokemon_data["base_stats"]["hp"],
-                        attack=pokemon_data["base_stats"]["attack"],
-                        defense=pokemon_data["base_stats"]["defense"],
-                        special_attack=pokemon_data["base_stats"]["special_attack"],
-                        special_defense=pokemon_data["base_stats"]["special_defense"],
-                        speed=pokemon_data["base_stats"]["speed"]
-                    )
-
-                    evs = EVSpread(
-                        hp=pokemon.evs.get("hp", 0),
-                        attack=pokemon.evs.get("atk", 0),
-                        defense=pokemon.evs.get("def", 0),
-                        special_attack=pokemon.evs.get("spa", 0),
-                        special_defense=pokemon.evs.get("spd", 0),
-                        speed=pokemon.evs.get("spe", 0)
-                    )
-
-                    try:
-                        nature = Nature(pokemon.nature.lower()) if pokemon.nature else Nature.SERIOUS
-                    except ValueError:
-                        nature = Nature.SERIOUS
-
-                    build = build_pokemon(
-                        name=pokemon_data["name"],
-                        base_stats=base_stats,
-                        types=pokemon_data.get("types", []),
-                        nature=nature,
-                        spread=evs,
-                        ability=pokemon.ability,
-                        item=pokemon.item,
-                        moves=pokemon.moves[:4] if pokemon.moves else [],
-                        tera_type=pokemon.tera_type,
-                        level=50,
-                    )
-
-                    team_manager.add(build)
+            for build in builds:
+                if build is not None:
+                    team_manager.add_pokemon(build)
 
         # Build team summary
         team_summary = []
         for pokemon in parsed[:6]:
             team_summary.append({
-                "name": pokemon.name,
+                "name": pokemon.species,
                 "item": pokemon.item or "None",
                 "ability": pokemon.ability or "Unknown",
                 "nature": pokemon.nature or "Serious",
@@ -284,38 +279,19 @@ async def import_and_analyze(
                 "moves": pokemon.moves[:4] if pokemon.moves else []
             })
 
-        # Legality check
-        config = get_regulation_config()
-        reg = config.current_regulation
-        restricted = config.get_restricted_pokemon(reg)
-        banned = config.get_banned_pokemon(reg)
-        rules = config.get_rules(reg)
-
-        pokemon_names = [p.name.lower() for p in parsed]
-        restricted_count = sum(1 for name in pokemon_names if name in restricted)
-        banned_list = [name for name in pokemon_names if name in banned]
-
+        # Legality: the shared rule check (species allowlist or banlist,
+        # restricted limit, per-reg Mega Stones, item and species clauses).
+        reg = get_regulation_config().current_regulation
+        team_view = SimpleNamespace(
+            slots=[SimpleNamespace(pokemon=b) for b in builds if b is not None]
+        )
+        rules_result = validate_team_rules(team_view, reg)
         legality = {
-            "valid": True,
+            "valid": rules_result.get("valid", False),
             "regulation": reg,
-            "issues": []
+            "issues": rules_result.get("violations")
+            or ([rules_result["error"]] if "error" in rules_result else []),
         }
-
-        if banned_list:
-            legality["valid"] = False
-            legality["issues"].append(f"Banned Pokemon: {', '.join(banned_list)}")
-
-        if restricted_count > rules.get("restricted_limit", 2):
-            legality["valid"] = False
-            legality["issues"].append(
-                f"Too many restricted ({restricted_count}/{rules.get('restricted_limit', 2)})"
-            )
-
-        # Items check
-        items = [p.item for p in parsed if p.item]
-        if len(items) != len(set(items)):
-            legality["valid"] = False
-            legality["issues"].append("Duplicate items (item clause violation)")
 
         # Coverage analysis (basic if team loaded)
         coverage_holes = []
@@ -327,21 +303,16 @@ async def import_and_analyze(
                 covered_types = [t for t, v in analysis["offensive_coverage"].items() if v > 0]
                 coverage_holes = [t for t, v in analysis["offensive_coverage"].items() if v == 0]
 
-        # Speed structure
+        # Speed structure from the format-correct builds
         speed_structure = []
-        for pokemon in parsed[:6]:
-            speed_ev = pokemon.evs.get("spe", 0)
-            pokemon_data = await pokeapi.get_pokemon(pokemon.name)
-            if pokemon_data:
-                base_speed = pokemon_data["base_stats"]["speed"]
-                # Approximate speed stat
-                nature_mod = 1.1 if pokemon.nature and pokemon.nature.lower() in ["jolly", "timid"] else 1.0
-                speed = int((((2 * base_speed + 31 + speed_ev // 4) * 50 // 100) + 5) * nature_mod)
-                speed_structure.append({
-                    "pokemon": pokemon.name,
-                    "speed": speed,
-                    "speed_evs": speed_ev
-                })
+        for pokemon, build in zip(parsed, builds):
+            if build is None:
+                continue
+            speed_structure.append({
+                "pokemon": pokemon.species,
+                "speed": calculate_all_stats(build)["speed"],
+                "format_system": build.format_system,
+            })
 
         speed_structure.sort(key=lambda x: x["speed"], reverse=True)
 
@@ -368,7 +339,9 @@ async def import_and_analyze(
                 "coverage_holes": coverage_holes[:5] if coverage_holes else ["Full coverage!"]
             },
             speed_structure=speed_structure,
-            suggested_improvements=suggestions[:3]
+            suggested_improvements=suggestions[:3],
+            regulation_auto_detected=detection,
+            import_errors=import_errors,
         )
 
     except Exception as e:

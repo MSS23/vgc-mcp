@@ -29,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes the top 20 by usage (was 25).
 
 ### Fixed
+- `import_and_analyze` no longer fails with `'ParsedPokemon' object has no
+  attribute 'name'`. It now runs the same pre-build format detection as
+  `import_showdown_team` and builds through `parsed_to_pokemon_build`, so
+  `SPs:` lines, SP-scale `EVs:` lines and alias Mega Stones (`GarchompiteZ`)
+  import as Champions builds. Legality uses the shared `validate_team_rules`
+  (per-reg Mega Stones included), speeds come from the real stat formula, and
+  the response adds `regulation_auto_detected` and `import_errors`.
 - Reg F allowed 2 restricted Pokemon; it allows none.
 - Reg MA dates were 2026-04-01 to 2026-12-31 and Reg MB started 2026-06-01;
   they are now 2026-04-08 to 2026-06-16 and 2026-06-17 to 2026-09-08. Reg MC

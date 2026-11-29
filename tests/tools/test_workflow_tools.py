@@ -329,3 +329,55 @@ class TestCheckTeamVsThreat:
         result = await fn(threat_pokemon="flutter-mane")
         assert result["success"] is False
         assert "team" in result["message"].lower()
+
+
+class TestImportAndAnalyzeChampions:
+    """import_and_analyze reads Champions pastes (SPs and SP-scale EVs) with alias stones."""
+
+    @pytest.fixture
+    def champions_tools(self):
+        from vgc_mcp_core.models.pokemon import BaseStats
+        from vgc_mcp_core.team.manager import TeamManager
+
+        pokeapi = AsyncMock()
+        pokeapi.get_base_stats.return_value = BaseStats(
+            hp=108, attack=130, defense=95, special_attack=80, special_defense=85, speed=102,
+        )
+        pokeapi.get_pokemon_types.return_value = ["Dragon", "Ground"]
+        team_manager = TeamManager()
+        analyzer = MagicMock()
+        analyzer.get_summary.return_value = {}
+        mcp = FastMCP("test")
+        register_workflow_tools(mcp, pokeapi, AsyncMock(), team_manager, analyzer)
+        fn = {t.name: t for t in mcp._tool_manager._tools.values()}["import_and_analyze"].fn
+        return fn, team_manager
+
+    @pytest.mark.parametrize("spread_line", [
+        "SPs: 2 HP / 32 Atk / 32 Spe",
+        "EVs: 2 HP / 32 Atk / 32 Spe",  # official Showdown Champions paste
+    ])
+    async def test_sp_spread_with_alias_stone(self, champions_tools, spread_line):
+        fn, team_manager = champions_tools
+        paste = f"Garchomp @ GarchompiteZ\n{spread_line}\nJolly Nature\n- Earthquake"
+        result = await fn(paste=paste)
+
+        assert result["success"] is True, result
+        assert result["import_errors"] == []
+        assert result["team"][0]["name"] == "Garchomp"
+        build = team_manager.team.slots[0].pokemon
+        assert build.format_system == "champions"
+        assert (build.sps.hp, build.sps.attack, build.sps.speed) == (2, 32, 32)
+        assert build.evs.attack == 0
+        # floor((102 + 32 + 20) * 1.1) = 169
+        assert result["speed_structure"][0]["speed"] == 169
+        assert result["legality"]["regulation"] == "reg_mc_champs"
+
+    async def test_mainline_evs_stay_evs(self, champions_tools):
+        fn, team_manager = champions_tools
+        paste = "Garchomp @ Life Orb\nEVs: 4 HP / 252 Atk / 252 Spe\nJolly Nature\n- Earthquake"
+        result = await fn(paste=paste)
+
+        assert result["success"] is True, result
+        build = team_manager.team.slots[0].pokemon
+        assert build.format_system == "mainline"
+        assert build.evs.attack == 252
