@@ -40,7 +40,7 @@ class TestVGCRegulations:
         reg = get_regulation("reg_f")
         assert reg is not None
         assert reg.name == "Regulation F"
-        assert reg.restricted_limit == 2
+        assert reg.restricted_limit == 0
 
     def test_reg_g_exists(self):
         """Regulation G should be defined."""

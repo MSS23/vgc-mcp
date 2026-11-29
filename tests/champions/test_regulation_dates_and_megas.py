@@ -1,0 +1,112 @@
+"""Dated default regulation, per-regulation Mega Stones and item/SP format signals."""
+
+from datetime import datetime, timezone
+
+import pytest
+
+from vgc_mcp_core.calc.mega_evolution import is_mega_stone, mega_stone_for_form
+from vgc_mcp_core.rules.regulation_loader import RegulationConfig
+from vgc_mcp_core.rules.regulation_router import infer_format_from_pokemon
+
+
+@pytest.fixture
+def cfg():
+    return RegulationConfig()
+
+
+def utc(*args):
+    return datetime(*args, tzinfo=timezone.utc)
+
+
+class TestDatedDefault:
+    def test_shipped_file_has_no_pin(self, cfg):
+        assert "current_regulation" not in cfg._data
+
+    @pytest.mark.parametrize(
+        "now, expected",
+        [
+            (utc(2026, 4, 8), "reg_ma_champs"),
+            (utc(2026, 6, 16, 23, 59), "reg_ma_champs"),
+            (utc(2026, 6, 17), "reg_mb_champs"),
+            (utc(2026, 9, 8, 23, 59), "reg_mb_champs"),
+            (utc(2026, 9, 9), "reg_mc_champs"),
+            (utc(2026, 12, 1, 23, 59), "reg_mc_champs"),
+        ],
+    )
+    def test_champions_windows(self, cfg, now, expected):
+        assert cfg.active_regulation("champions", now=now) == expected
+
+    def test_after_last_end_keeps_newest_started(self, cfg):
+        # M-C ends 2026-12-01 and M-D is not in the file yet: stay on M-C.
+        assert cfg.active_regulation("champions", now=utc(2026, 12, 2)) == "reg_mc_champs"
+        assert cfg.active_regulation(now=utc(2027, 1, 1)) == "reg_mc_champs"
+
+    def test_current_regulation_today_is_mc(self, cfg):
+        assert cfg.active_regulation(now=utc(2026, 11, 29)) == "reg_mc_champs"
+
+    def test_pin_still_wins(self, cfg):
+        cfg._data["current_regulation"] = "reg_f"
+        assert cfg.current_regulation == "reg_f"
+
+
+    def test_timestamp_end_bound_is_exclusive(self, cfg):
+        cfg._data["regulations"]["reg_mc_champs"]["end_date"] = "2027-03-03T01:59:00Z"
+        assert cfg.active_regulation("champions", now=utc(2027, 3, 3, 1, 58)) == "reg_mc_champs"
+        # Ended, no successor: still the newest started reg.
+        assert cfg.active_regulation("champions", now=utc(2027, 3, 3, 1, 59)) == "reg_mc_champs"
+
+
+class TestRegF:
+    def test_reg_f_allows_no_restricteds(self, cfg):
+        assert cfg.get_regulation("reg_f")["restricted_limit"] == 0
+
+
+class TestMegaStones:
+    def test_is_mega_stone(self):
+        assert is_mega_stone("Garchompite Z")
+        assert is_mega_stone("manectite")
+        assert not is_mega_stone("Eviolite")
+        assert not is_mega_stone("Choice Band")
+        assert not is_mega_stone(None)
+
+    def test_mega_stone_for_form(self):
+        assert mega_stone_for_form("garchomp-mega-z") == "garchompite-z"
+        assert mega_stone_for_form("charizard-mega-y") == "charizardite-y"
+        assert mega_stone_for_form("mega-manectric") == "manectite"
+        assert mega_stone_for_form("garchomp") is None
+
+    def test_mc_only_stones(self, cfg):
+        assert cfg.is_mega_stone_legal("Garchompite Z", "reg_mc_champs")
+        assert not cfg.is_mega_stone_legal("Garchompite Z", "reg_mb_champs")
+        assert not cfg.is_mega_stone_legal("Salamencite", "reg_ma_champs")
+        assert cfg.is_mega_stone_legal("Garchompite", "reg_ma_champs")
+
+    def test_mainline_rejects_every_stone(self, cfg):
+        assert not cfg.is_mega_stone_legal("Manectite", "reg_f")
+        assert cfg.is_mega_stone_legal("Choice Scarf", "reg_f")
+
+    def test_mega_form_legality_follows_stone_list(self, cfg):
+        assert cfg.is_pokemon_legal("garchomp-mega-z", "reg_mc_champs")
+        assert not cfg.is_pokemon_legal("garchomp-mega-z", "reg_mb_champs")
+        assert cfg.is_pokemon_legal("garchomp-mega", "reg_mb_champs")
+
+
+class TestMcRoster:
+    def test_watchog_kept_on_mc(self, cfg):
+        # Kept deliberately: see the PR notes on the Serebii evidence conflict.
+        assert cfg.is_pokemon_legal("watchog", "reg_mc_champs")
+
+
+class TestFormatSignals:
+    def test_held_mega_stone_means_champions(self, cfg):
+        result = infer_format_from_pokemon(["garchomp"], cfg, items=["Garchompite"])
+        assert cfg.get_format_system(result["regulation"]) == "champions"
+        assert result["confidence"] == "high"
+
+    def test_sp_spread_means_champions(self, cfg):
+        result = infer_format_from_pokemon(["incineroar"], cfg, sp_spread=True)
+        assert cfg.get_format_system(result["regulation"]) == "champions"
+
+    def test_non_champions_species_stays_mainline(self, cfg):
+        result = infer_format_from_pokemon(["flutter-mane", "chi-yu"], cfg)
+        assert cfg.get_format_system(result["regulation"]) == "mainline"

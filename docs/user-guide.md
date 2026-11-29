@@ -198,7 +198,7 @@ The tool uses the exact Gen 9 damage formula. If results differ from Showdown:
 
 ### "What format is this for?"
 
-The default is **Pokemon Champions Regulation MC** (Stat Points: 32 per stat,
+The default is the regulation live today, **Pokemon Champions Regulation MC** (Stat Points: 32 per stat,
 66 total, no IVs, Mega Evolution). Mainline VGC Regulations F, G, H and I
 (EVs: 252 per stat, 508 total) are supported too. The server picks the format
 from the Pokemon you mention, or you can just say "Reg F" or "Champions".

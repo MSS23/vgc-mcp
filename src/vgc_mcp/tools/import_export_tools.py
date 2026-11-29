@@ -9,6 +9,7 @@ from pydantic import Field
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
 from vgc_mcp_core.formats.showdown import (
     ShowdownParseError,
+    has_sp_spread,
     parse_showdown_pokemon,
     parse_showdown_team,
     parsed_to_pokemon_build,
@@ -87,11 +88,18 @@ def register_import_export_tools(
                 "types": types
             }
 
-            # Zero-config regulation detection from the imported species.
+            # Zero-config regulation detection from the imported set. The held
+            # item and the spread shape count too: a Mega Stone or a Stat Point
+            # spread means Champions even when the species is not a Mega form.
             try:
                 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
                 from vgc_mcp_core.rules.regulation_router import auto_detect_regulation
-                detection = auto_detect_regulation([parsed.species], get_regulation_config())
+                detection = auto_detect_regulation(
+                    [parsed.species],
+                    get_regulation_config(),
+                    items=[parsed.item],
+                    sp_spread=has_sp_spread(parsed),
+                )
                 result["regulation_auto_detected"] = detection
             except Exception:
                 pass
@@ -155,6 +163,22 @@ def register_import_export_tools(
             if not parsed_team:
                 return error_response(ErrorCodes.PARSE_ERROR, 'No Pokemon found in paste')
 
+            # Zero-config regulation detection, run before the builds so an
+            # official Champions paste (SP-scale numbers on the EVs: line) is
+            # read as Stat Points rather than EVs.
+            detection = None
+            try:
+                from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+                from vgc_mcp_core.rules.regulation_router import auto_detect_regulation
+                detection = auto_detect_regulation(
+                    [p.species for p in parsed_team],
+                    get_regulation_config(),
+                    items=[p.item for p in parsed_team],
+                    sp_spread=any(has_sp_spread(p) for p in parsed_team),
+                )
+            except Exception:
+                pass
+
             results = []
             added_count = 0
             failed_count = 0
@@ -204,16 +228,8 @@ def register_import_export_tools(
                 "team": team_manager.team.get_pokemon_names()
             }
 
-            # Zero-config regulation detection from imported species.
-            try:
-                from vgc_mcp_core.rules.regulation_loader import get_regulation_config
-                from vgc_mcp_core.rules.regulation_router import auto_detect_regulation
-                names = [p.species for p in parsed_team]
-                response["regulation_auto_detected"] = auto_detect_regulation(
-                    names, get_regulation_config()
-                )
-            except Exception:
-                pass
+            if detection is not None:
+                response["regulation_auto_detected"] = detection
 
             return response
 

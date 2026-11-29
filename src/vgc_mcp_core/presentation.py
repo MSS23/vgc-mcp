@@ -57,10 +57,11 @@ Common signals the inference uses:
 
    | What they mention | Inferred regulation |
    |---|---|
-   | Any Mega form (Mega Manectric, Charizard-Mega-Y, etc.) | Champions Reg MC (current default) |
+   | A Mega form, a Mega Stone, or a Stat Point spread | Champions Reg MC (live today) |
    | 1 restricted (Kyogre, Calyrex-Ice, Miraidon, etc.) alone | Reg G |
    | 2 restricteds (Calyrex-Shadow + Koraidon, etc.) | Reg I |
-   | 0 restricteds, no Megas | Reg F (or Reg MC — ask if all are also Champions-legal) |
+   | 0 restricteds, all Champions-legal | Reg MC (Reg F offered as an alternative) |
+   | 0 restricteds, some not in Champions | Reg F |
 
 If the auto-detect returns `action: "low_confidence"` or surfaces alternatives,
 ASK the user which regulation they meant before continuing. Don't guess silently.

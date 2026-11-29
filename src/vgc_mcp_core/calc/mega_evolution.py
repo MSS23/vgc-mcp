@@ -95,3 +95,75 @@ def get_mega_ability(pokemon_name: str) -> str | None:
 def is_mega_form(pokemon_name: str) -> bool:
     """True if the name resolves to a Mega-form species."""
     return get_mega_ability(pokemon_name) is not None
+
+
+# Mega Stone (without its -x/-y/-z suffix) -> base species. Covers every stone
+# usable in a Champions regulation (see `legal_mega_stones` in
+# regulations.json). Names match canonical_names.json item spellings.
+MEGA_STONE_SPECIES: dict[str, str] = {
+    "venusaurite": "venusaur", "charizardite": "charizard", "blastoisinite": "blastoise",
+    "beedrillite": "beedrill", "pidgeotite": "pidgeot", "clefablite": "clefable",
+    "alakazite": "alakazam", "victreebelite": "victreebel", "slowbronite": "slowbro",
+    "gengarite": "gengar", "kangaskhanite": "kangaskhan", "starminite": "starmie",
+    "pinsirite": "pinsir", "gyaradosite": "gyarados", "aerodactylite": "aerodactyl",
+    "dragoninite": "dragonite", "meganiumite": "meganium", "feraligite": "feraligatr",
+    "ampharosite": "ampharos", "steelixite": "steelix", "scizorite": "scizor",
+    "heracronite": "heracross", "skarmorite": "skarmory", "houndoominite": "houndoom",
+    "tyranitarite": "tyranitar", "gardevoirite": "gardevoir", "sablenite": "sableye",
+    "aggronite": "aggron", "medichamite": "medicham", "manectite": "manectric",
+    "sharpedonite": "sharpedo", "cameruptite": "camerupt", "altarianite": "altaria",
+    "banettite": "banette", "chimechite": "chimecho", "absolite": "absol",
+    "glalitite": "glalie", "lopunnite": "lopunny", "garchompite": "garchomp",
+    "lucarionite": "lucario", "abomasite": "abomasnow", "galladite": "gallade",
+    "froslassite": "froslass", "emboarite": "emboar", "excadrite": "excadrill",
+    "audinite": "audino", "chesnaughtite": "chesnaught", "delphoxite": "delphox",
+    "greninjite": "greninja", "floettite": "floette", "meowsticite": "meowstic",
+    "hawluchanite": "hawlucha", "crabominite": "crabominable", "drampanite": "drampa",
+    "chandelurite": "chandelure", "golurkite": "golurk", "scovillainite": "scovillain",
+    "glimmoranite": "glimmora", "raichunite": "raichu", "sceptilite": "sceptile",
+    "blazikenite": "blaziken", "swampertite": "swampert", "mawilite": "mawile",
+    "metagrossite": "metagross", "staraptite": "staraptor", "scolipite": "scolipede",
+    "scraftinite": "scrafty", "eelektrossite": "eelektross", "pyroarite": "pyroar",
+    "malamarite": "malamar", "barbaracite": "barbaracle", "dragalgite": "dragalge",
+    "falinksite": "falinks", "salamencite": "salamence", "golisopite": "golisopod",
+    "baxcalibrite": "baxcalibur",
+}
+
+# Held items that end in "ite" but are not Mega Stones.
+_NOT_MEGA_STONES = {"eviolite", "meteorite", "black-augurite"}
+
+
+def _norm_item(item: str) -> str:
+    return item.lower().strip().replace(" ", "-").replace("'", "")
+
+
+def is_mega_stone(item: str | None) -> bool:
+    """True if a held item is a Mega Stone (e.g. "Garchompite Z", "manectite")."""
+    if not item:
+        return False
+    n = _norm_item(item)
+    if n in _NOT_MEGA_STONES:
+        return False
+    stem = n[:-2] if n[-2:] in ("-x", "-y", "-z") else n
+    return stem in MEGA_STONE_SPECIES or stem.endswith("ite")
+
+
+def mega_stone_for_form(pokemon_name: str) -> str | None:
+    """Mega Stone that produces a Mega form, e.g. "garchomp-mega-z" -> "garchompite-z".
+
+    Accepts the `mega-` prefix shape too. Returns None when the name is not a
+    Mega form or its stone is not in `MEGA_STONE_SPECIES`.
+    """
+    n = pokemon_name.lower().strip().replace(" ", "-")
+    if n.startswith("mega-"):
+        rest = n[len("mega-"):]
+        base, suffix = (rest[:-2], rest[-2:]) if rest[-2:] in ("-x", "-y", "-z") else (rest, "")
+    elif "-mega" in n:
+        base, _, tail = n.partition("-mega")
+        suffix = tail if tail in ("-x", "-y", "-z") else ""
+    else:
+        return None
+    for stone, species in MEGA_STONE_SPECIES.items():
+        if species == base:
+            return stone + suffix
+    return None

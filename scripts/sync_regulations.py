@@ -14,10 +14,12 @@ regulation entry for each one:
   flagged ``"provisional": true`` and its description says so);
 - a mainline reg keeps the previous ban/restricted lists, which usage data
   cannot reveal — review them by hand;
-- the previous reg's ``end_date`` is closed and ``current_regulation`` moves to
-  the new reg when it is in the same family as the current default.
+- the previous reg's ``end_date`` is closed. The server picks the default
+  regulation from the dates, so a file without a ``current_regulation`` pin
+  needs nothing else; a pin, if present, moves to the new reg when it is in
+  the same family.
 
-The router picks the newest Champions reg by ``start_date`` and resolves
+The router picks the Champions reg live today by its dates and resolves
 ``Reg MX`` / ``MX`` phrasings by pattern, so a JSON-only change is enough for
 the server to start serving the new format.
 
@@ -213,7 +215,7 @@ def apply(text: str, new_formats: dict[str, str], species_for: Callable[[str, st
     today = today or date.today()
     data = json.loads(text)
     regs = data["regulations"]
-    current = data["current_regulation"]
+    current = data.get("current_regulation")
     summary: list[str] = []
     for fmt, month in sorted(new_formats.items(), key=lambda kv: kv[1]):
         code, family, _ = code_for(fmt)
@@ -233,7 +235,7 @@ def apply(text: str, new_formats: dict[str, str], species_for: Callable[[str, st
             f"`{prev_code}` now ends {prev_end}"
             + (f"; roster +{len(added)}: {', '.join(added)}" if added else "")
         )
-        if family_of(regs[current]) == family:
+        if current and family_of(regs[current]) == family:
             text = text.replace(f'"current_regulation": "{current}"', f'"current_regulation": "{code}"', 1)
             summary.append(f"- `current_regulation`: `{current}` -> `{code}`")
             current = code

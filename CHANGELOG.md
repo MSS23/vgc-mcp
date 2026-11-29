@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The default regulation now follows each regulation's dates instead of a
+  `current_regulation` pin in `regulations.json` (Reg MC today). End dates may
+  be UTC timestamps. Reg MC ends 2026-12-01; with no newer reg in the file it
+  stays the default after that.
+- Format auto-detect reads a held Mega Stone or a Stat Point spread as
+  Champions, and a 0-restricted team whose Pokemon are all Champions-legal
+  now resolves to the Champions regulation live today (Reg F becomes the
+  alternative). Imports run detection before building, so an official
+  Champions paste's `EVs:` line is read as Stat Points.
+- Mega Stones are checked per regulation (`legal_mega_stones`): Garchompite Z,
+  Absolite Z, Lucarionite Z, Salamencite, Golisopite and Baxcalibrite are Reg
+  MC only, Reg MB adds 16 stones over MA, and mainline regs reject every stone.
 - `export_damage_report` PDFs use the same calc-sheet layout as the Excel
   sheet: one row per target × move with the target's spread and the damage
   roll. The header row repeats when a scenario runs onto another page.
@@ -17,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes the top 20 by usage (was 25).
 
 ### Fixed
+- Reg F allowed 2 restricted Pokemon; it allows none.
+- Reg MA dates were 2026-04-01 to 2026-12-31 and Reg MB started 2026-06-01;
+  they are now 2026-04-08 to 2026-06-16 and 2026-06-17 to 2026-09-08. Reg MC
+  ended 2027-12-31; it now ends 2026-12-01 (Serebii: M-C runs to 2 December).
+- The weekly sync-regulations workflow installs `.[dev]` so its tests run.
 - Bulk calcs and exports showed Champions spreads as `0/0/0/0/0/0`; they now
   show Stat Points with an `SP` suffix, and calc strings use SP values.
 - `export_damage_report` and `calculate_bulk_offensive_calcs` fetched the

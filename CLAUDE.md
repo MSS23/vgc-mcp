@@ -214,12 +214,19 @@ has **Mega Evolution** (one per battle) and **no Terastallization**.
 **Reg MA/MB/MC legality**: `regulations.json::reg_ma_champs` uses an explicit
 `legal_pokemon` allowlist (186 species from Serebii); `reg_mb_champs` is a
 standalone 208-species list (a superset of MA's — 22 MB-only additions);
-`reg_mc_champs` (current default, live 2026-09-09, Smogon format
+`reg_mc_champs` (current default, live 2026-09-09 to 2026-12-01, Smogon format
 `gen9championsvgc2026regmc`) is a 232-species list (MB + 24, incl. Rillaboom,
 Cinderace, Inteleon, Indeedee, Baxcalibur, Salamence, Golisopod) with six new
 Megas (Salamence, Baxcalibur, Golisopod, Absol Z, Garchomp Z, Lucario Z — all
-present in PokeAPI). Generic "Champions" wording and Mega-based auto-detection
-resolve to the newest Champions reg by `start_date` (`regulation_router._champions_code`),
+present in PokeAPI). Dates: M-A 2026-04-08 to 06-16, M-B 06-17 to 09-08.
+`regulations.json` has no `current_regulation` pin: the default is the reg whose
+`start_date`/`end_date` window contains now (`RegulationConfig.active_regulation`;
+an end bound may be a UTC timestamp; after the last reg ends the newest
+started one stays the default, so M-C stays live until M-D is added). Each Champions reg lists its
+`legal_mega_stones`; mainline regs allow none (`is_mega_stone_legal`, checked by
+`validate_team_rules`). Reg F allows 0 restricteds. Generic "Champions" wording,
+Megas, held Mega Stones and Stat Point spreads resolve to the Champions reg live
+today (`regulation_router._champions_code`),
 and "Reg MX" / "MX" phrasings resolve by pattern, so a regulation added only to
 `regulations.json` works end to end. `scripts/sync_regulations.py` (run weekly by
 `.github/workflows/sync-regulations.yml`, which opens a PR) appends such entries

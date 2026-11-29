@@ -642,6 +642,15 @@ def evs_line_looks_like_sps(parsed: ParsedPokemon) -> bool:
     )
 
 
+def has_sp_spread(parsed: ParsedPokemon) -> bool:
+    """True when the paste carries a Champions Stat Point spread.
+
+    That is an ``SPs:`` line, or an ``EVs:`` line on the SP scale (see
+    ``evs_line_looks_like_sps``). Format detection treats it as a Champions signal.
+    """
+    return bool(parsed.sps) or evs_line_looks_like_sps(parsed)
+
+
 def parsed_to_pokemon_build(
     parsed: ParsedPokemon,
     base_stats,

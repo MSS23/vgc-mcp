@@ -54,8 +54,8 @@ def test_two_restricteds_routes_to_reg_i(cfg):
         f"Expected reg_i for 2-restrict team, got {result['regulation']} (alts: {result['alternatives']})"
     )
     assert set(result["restricted_seen"]) == {"calyrex-shadow-rider", "koraidon"}
-    # reg_f is also a 2-restrict format in our JSON, so it should be a fallback
-    assert "reg_f" in result["alternatives"]
+    # Reg F allows no restricteds, so it is never offered for a 2-restrict team
+    assert "reg_f" not in result["alternatives"]
 
 
 def test_zero_restricteds_routes_to_reg_f_first(cfg):
