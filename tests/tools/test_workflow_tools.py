@@ -417,6 +417,22 @@ def _existing_build():
     )
 
 
+def _incineroar_unavailable(name):
+    """get_base_stats side effect: Garchomp builds, Incineroar's lookup fails."""
+    from vgc_mcp_core.models.pokemon import BaseStats
+
+    if name == "incineroar":
+        raise RuntimeError("API unavailable")
+    return BaseStats(hp=108, attack=130, defense=95,
+                     special_attack=80, special_defense=85, speed=102)
+
+
+TWO_MEMBER_PASTE = (
+    GARCHOMP_SP_PASTE
+    + "\n\nIncineroar @ Sitrus Berry\nSPs: 32 HP\nCareful Nature\n- Fake Out"
+)
+
+
 class TestImportFailures:
     """A failed build is a failed import: never a success, never a cleared team."""
 
@@ -431,33 +447,45 @@ class TestImportFailures:
         assert team_manager.size == 1
         assert team_manager.team.slots[0].pokemon.name == "incineroar"
 
-    async def test_partial_failure_reports_only_successes(self):
-        def base_stats(name):
-            if name == "incineroar":
-                raise RuntimeError("API unavailable")
-            from vgc_mcp_core.models.pokemon import BaseStats
-            return BaseStats(hp=108, attack=130, defense=95,
-                             special_attack=80, special_defense=85, speed=102)
+    async def test_partial_failure_is_failure_and_keeps_team(self):
+        fns, team_manager = _garchomp_tools(_incineroar_unavailable)
+        team_manager.add_pokemon(_existing_build())
 
-        fns, team_manager = _garchomp_tools(base_stats)
-        paste = GARCHOMP_SP_PASTE + "\n\nIncineroar @ Sitrus Berry\nSPs: 32 HP\nCareful Nature\n- Fake Out"
-        result = await fns["import_and_analyze"](paste=paste)
+        result = await fns["import_and_analyze"](paste=TWO_MEMBER_PASTE)
 
-        assert result["success"] is True
-        assert result["team_size"] == 1 == team_manager.size
-        assert [p["name"] for p in result["team"]] == ["Garchomp"]
-        assert "1 failed" in result["message"]
-        assert result["legality"]["valid"] is False
-        assert any("Incineroar" in e for e in result["import_errors"])
+        assert result["success"] is False, result
+        assert result["error"] == "api_error"
+        assert any("Incineroar: API unavailable" in e for e in result["import_errors"])
+        assert "not changed" in result["message"]
+        # The seeded team is untouched: not cleared, not replaced by Garchomp.
+        assert team_manager.size == 1
+        assert team_manager.team.slots[0].pokemon.name == "incineroar"
 
-    async def test_rejected_add_is_not_counted(self):
+    async def test_partial_failure_without_load_is_failure(self):
+        fns, team_manager = _garchomp_tools(_incineroar_unavailable)
+        result = await fns["import_and_analyze"](paste=TWO_MEMBER_PASTE, load_to_team=False)
+        assert result["success"] is False
+        assert team_manager.size == 0
+
+    async def test_rejected_add_is_failure_and_keeps_team(self):
         fns, team_manager = _garchomp_tools()
+        team_manager.add_pokemon(_existing_build())
         paste = GARCHOMP_SP_PASTE + "\n\n" + GARCHOMP_SP_PASTE.replace("GarchompiteZ", "Life Orb")
         result = await fns["import_and_analyze"](paste=paste)
 
-        assert result["team_size"] == 1 == team_manager.size
-        assert len(result["speed_structure"]) == 1
-        assert result["import_errors"], result
+        assert result["success"] is False, result
+        assert result["error"] == "species_clause_violation"
+        assert team_manager.size == 1
+        assert team_manager.team.slots[0].pokemon.name == "incineroar"
+
+    async def test_full_import_replaces_team(self):
+        fns, team_manager = _garchomp_tools()
+        team_manager.add_pokemon(_existing_build())
+        result = await fns["import_and_analyze"](paste=TWO_MEMBER_PASTE)
+
+        assert result["success"] is True, result
+        assert result["team_size"] == 2 == team_manager.size
+        assert result["import_errors"] == []
 
 
 class TestPasteChecks:
@@ -488,6 +516,18 @@ class TestPasteChecks:
         result = await fns["full_team_check"]()
         assert result["pokemon"] == ["incineroar"]
         assert "legality" in result
+
+    async def test_full_team_check_partial_failure_is_not_legal(self):
+        fns, team_manager = _garchomp_tools(_incineroar_unavailable)
+        result = await fns["full_team_check"](paste=TWO_MEMBER_PASTE)
+
+        assert any("Incineroar: API unavailable" in e for e in result["import_errors"])
+        assert result["legality"]["valid"] is False, result
+        assert "None - team is legal" not in result["legality"]["issues"]
+        assert any("unconfirmed" in i for i in result["legality"]["issues"])
+        assert result["tournament_ready"] is False
+        assert "Team is tournament legal" not in result["strengths"]
+        assert team_manager.size == 0
 
     async def test_full_team_check_build_failure(self):
         fns, _ = _garchomp_tools(RuntimeError("API unavailable"))

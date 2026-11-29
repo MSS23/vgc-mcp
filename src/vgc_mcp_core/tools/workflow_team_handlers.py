@@ -10,6 +10,7 @@ from vgc_mcp_core.formats.showdown import (
     parse_showdown_team,
     parsed_to_pokemon_build,
 )
+from vgc_mcp_core.models.team import Team, TeamSlot
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
 from vgc_mcp_core.rules.vgc_rules import validate_team_rules
 from vgc_mcp_core.tools.build_helpers import build_pokemon
@@ -153,6 +154,11 @@ async def full_team_check(
         legality_issues = list(rules_result.get("violations") or [])
         if "error" in rules_result:
             legality_issues.append(rules_result["error"])
+        if import_errors:
+            # Legality of a paste we could not fully build is unconfirmed.
+            legality_issues.append(
+                f"Not checked: {len(import_errors)} Pokemon failed to import, legality unconfirmed"
+            )
         scores["legality"] = max(0, 100 - 30 * len(legality_issues))
 
         is_legal = len(legality_issues) == 0
@@ -260,18 +266,34 @@ async def import_and_analyze(
         error, imported, import_errors, detection = await _build_paste(pokeapi, paste)
         if error:
             return error
-        parsed_count = len(imported) + len(import_errors)
+        if import_errors:
+            # Any failed build fails the import; the loaded team is untouched.
+            return error_response(
+                ErrorCodes.API_ERROR,
+                f"Could not build {len(import_errors)} of "
+                f"{len(imported) + len(import_errors)} Pokemon; the loaded team was not changed",
+                suggestions=["Check the species names, or retry if PokeAPI is unavailable"],
+                import_errors=import_errors,
+            )
+
+        # Stage the whole replacement before clearing, so a rejected add
+        # (e.g. species clause) cannot leave a half-replaced team.
+        staged = Team()
+        for pokemon, build in imported:
+            can_add, reason = staged.can_add(build)
+            if not can_add:
+                return error_response(
+                    ErrorCodes.SPECIES_CLAUSE if "Species" in reason else ErrorCodes.INVALID_PARAMETER,
+                    f"{pokemon.species}: {reason}; the loaded team was not changed",
+                    suggestions=["Remove the duplicate Pokemon from the paste and import again"],
+                    import_errors=[f"{pokemon.species}: {reason}"],
+                )
+            staged.slots.append(TeamSlot(pokemon=build, slot_index=len(staged.slots)))
 
         if load_to_team:
             team_manager.clear()
-            loaded = []
-            for pokemon, build in imported:
-                added, reason, _ = team_manager.add_pokemon(build)
-                if added:
-                    loaded.append((pokemon, build))
-                else:
-                    import_errors.append(f"{pokemon.species}: {reason}")
-            imported = loaded
+            for _, build in imported:
+                team_manager.add_pokemon(build)
 
         builds = [b for _, b in imported]
 
@@ -294,11 +316,8 @@ async def import_and_analyze(
         issues = list(rules_result.get("violations") or [])
         if "error" in rules_result:
             issues.append(rules_result["error"])
-        if import_errors:
-            # Legality of a team we could not fully import is unconfirmed.
-            issues.append(f"Not checked: {len(import_errors)} Pokemon failed to import")
         legality = {
-            "valid": rules_result.get("valid", False) and not import_errors,
+            "valid": rules_result.get("valid", False),
             "regulation": reg,
             "issues": issues,
         }
@@ -337,8 +356,7 @@ async def import_and_analyze(
             suggestions.append("Team looks solid! Consider testing matchups against top meta threats.")
 
         return success_response(
-            f"Imported {len(imported)} Pokemon"
-            + (f" ({parsed_count - len(imported)} failed)" if import_errors else ""),
+            f"Imported {len(imported)} Pokemon",
             team=team_summary,
             team_size=len(imported),
             loaded_to_team=load_to_team,
