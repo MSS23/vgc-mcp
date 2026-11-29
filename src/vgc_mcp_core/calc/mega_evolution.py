@@ -134,7 +134,10 @@ _NOT_MEGA_STONES = {"eviolite", "meteorite", "black-augurite"}
 
 
 def _norm_item(item: str) -> str:
-    return item.lower().strip().replace(" ", "-").replace("'", "")
+    # Canonical normalizer, so Showdown's "GarchompiteZ" matches "garchompite-z".
+    from ..utils.normalize import normalize_item
+
+    return normalize_item(item.strip()).replace("'", "")
 
 
 def is_mega_stone(item: str | None) -> bool:

@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   they are now 2026-04-08 to 2026-06-16 and 2026-06-17 to 2026-09-08. Reg MC
   ended 2027-12-31; it now ends 2026-12-01 (Serebii: M-C runs to 2 December).
 - The weekly sync-regulations workflow installs `.[dev]` so its tests run.
+- Showdown's concatenated Mega Stone names (`GarchompiteZ`, `CharizarditeX`)
+  skipped Mega Stone detection and per-regulation legality; they now go
+  through `normalize_item` like the spaced names.
 - Bulk calcs and exports showed Champions spreads as `0/0/0/0/0/0`; they now
   show Stat Points with an `SP` suffix, and calc strings use SP values.
 - `export_damage_report` and `calculate_bulk_offensive_calcs` fetched the

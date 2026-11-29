@@ -5,8 +5,11 @@ from datetime import datetime, timezone
 import pytest
 
 from vgc_mcp_core.calc.mega_evolution import is_mega_stone, mega_stone_for_form
-from vgc_mcp_core.rules.regulation_loader import RegulationConfig
+from vgc_mcp_core.models.pokemon import BaseStats, Nature, PokemonBuild
+from vgc_mcp_core.models.team import Team, TeamSlot
+from vgc_mcp_core.rules.regulation_loader import RegulationConfig, reset_regulation_config
 from vgc_mcp_core.rules.regulation_router import infer_format_from_pokemon
+from vgc_mcp_core.rules.vgc_rules import validate_team_rules
 
 
 @pytest.fixture
@@ -50,10 +53,17 @@ class TestDatedDefault:
 
 
     def test_timestamp_end_bound_is_exclusive(self, cfg):
-        cfg._data["regulations"]["reg_mc_champs"]["end_date"] = "2027-03-03T01:59:00Z"
+        regs = cfg._data["regulations"]
+        regs["reg_mc_champs"]["end_date"] = "2027-03-03T01:59:00Z"
+        # An older reg still "live" at the boundary: if M-C's end were
+        # inclusive, M-C (started later) would win; exclusive hands it over.
+        regs["reg_test_overlap"] = {
+            "format_system": "champions",
+            "start_date": "2026-01-01",
+            "end_date": "2027-12-31",
+        }
         assert cfg.active_regulation("champions", now=utc(2027, 3, 3, 1, 58)) == "reg_mc_champs"
-        # Ended, no successor: still the newest started reg.
-        assert cfg.active_regulation("champions", now=utc(2027, 3, 3, 1, 59)) == "reg_mc_champs"
+        assert cfg.active_regulation("champions", now=utc(2027, 3, 3, 1, 59)) == "reg_test_overlap"
 
 
 class TestRegF:
@@ -81,6 +91,16 @@ class TestMegaStones:
         assert not cfg.is_mega_stone_legal("Salamencite", "reg_ma_champs")
         assert cfg.is_mega_stone_legal("Garchompite", "reg_ma_champs")
 
+    @pytest.mark.parametrize("alias", ["GarchompiteZ", "garchompitez", "garchompite-z"])
+    def test_concatenated_alias_matches_canonical(self, cfg, alias):
+        assert is_mega_stone(alias)
+        assert cfg.is_mega_stone_legal(alias, "reg_mc_champs")
+        assert not cfg.is_mega_stone_legal(alias, "reg_mb_champs")
+        assert not cfg.is_mega_stone_legal(alias, "reg_f")
+
+    def test_charizardite_alias_rejected_in_mainline(self, cfg):
+        assert not cfg.is_mega_stone_legal("CharizarditeX", "reg_f")
+
     def test_mainline_rejects_every_stone(self, cfg):
         assert not cfg.is_mega_stone_legal("Manectite", "reg_f")
         assert cfg.is_mega_stone_legal("Choice Scarf", "reg_f")
@@ -103,6 +123,10 @@ class TestFormatSignals:
         assert cfg.get_format_system(result["regulation"]) == "champions"
         assert result["confidence"] == "high"
 
+    def test_held_stone_alias_means_champions(self, cfg):
+        result = infer_format_from_pokemon(["garchomp"], cfg, items=["GarchompiteZ"])
+        assert cfg.get_format_system(result["regulation"]) == "champions"
+
     def test_sp_spread_means_champions(self, cfg):
         result = infer_format_from_pokemon(["incineroar"], cfg, sp_spread=True)
         assert cfg.get_format_system(result["regulation"]) == "champions"
@@ -110,3 +134,34 @@ class TestFormatSignals:
     def test_non_champions_species_stays_mainline(self, cfg):
         result = infer_format_from_pokemon(["flutter-mane", "chi-yu"], cfg)
         assert cfg.get_format_system(result["regulation"]) == "mainline"
+
+
+class TestTeamValidationStoneAliases:
+    @pytest.fixture(autouse=True)
+    def _fresh_config(self):
+        reset_regulation_config()
+        yield
+        reset_regulation_config()
+
+    @staticmethod
+    def _team(item):
+        build = PokemonBuild(
+            name="garchomp",
+            base_stats=BaseStats(
+                hp=108, attack=130, defense=95,
+                special_attack=80, special_defense=85, speed=102,
+            ),
+            nature=Nature.JOLLY,
+            types=["dragon", "ground"],
+            item=item,
+        )
+        return Team(name="t", slots=[TeamSlot(pokemon=build, slot_index=0)])
+
+    @pytest.mark.parametrize("reg", ["reg_mb_champs", "reg_f"])
+    def test_alias_stone_rejected(self, reg):
+        result = validate_team_rules(self._team("GarchompiteZ"), reg)
+        assert any("Mega Stone not usable" in v for v in result["violations"]), result
+
+    def test_alias_stone_allowed_in_mc(self):
+        result = validate_team_rules(self._team("GarchompiteZ"), "reg_mc_champs")
+        assert not any("Mega Stone" in v for v in result["violations"]), result
