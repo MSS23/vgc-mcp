@@ -381,3 +381,135 @@ class TestImportAndAnalyzeChampions:
         build = team_manager.team.slots[0].pokemon
         assert build.format_system == "mainline"
         assert build.evs.attack == 252
+
+
+GARCHOMP_SP_PASTE = "Garchomp @ GarchompiteZ\nSPs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\n- Earthquake"
+
+
+def _garchomp_tools(get_base_stats_side_effect=None):
+    """Registered workflow tools over a real TeamManager and a mocked PokeAPI."""
+    from vgc_mcp_core.models.pokemon import BaseStats
+    from vgc_mcp_core.team.manager import TeamManager
+
+    pokeapi = AsyncMock()
+    pokeapi.get_base_stats.return_value = BaseStats(
+        hp=108, attack=130, defense=95, special_attack=80, special_defense=85, speed=102,
+    )
+    if get_base_stats_side_effect is not None:
+        pokeapi.get_base_stats.side_effect = get_base_stats_side_effect
+    pokeapi.get_pokemon_types.return_value = ["Dragon", "Ground"]
+    team_manager = TeamManager()
+    analyzer = MagicMock()
+    analyzer.get_summary.return_value = {}
+    mcp = FastMCP("test")
+    register_workflow_tools(mcp, pokeapi, AsyncMock(), team_manager, analyzer)
+    return {t.name: t.fn for t in mcp._tool_manager._tools.values()}, team_manager
+
+
+def _existing_build():
+    from vgc_mcp_core.models.pokemon import BaseStats, EVSpread, Nature, PokemonBuild
+
+    return PokemonBuild(
+        name="incineroar",
+        base_stats=BaseStats(hp=95, attack=115, defense=90,
+                             special_attack=80, special_defense=90, speed=60),
+        nature=Nature.CAREFUL, evs=EVSpread(), types=["Fire", "Dark"],
+    )
+
+
+class TestImportFailures:
+    """A failed build is a failed import: never a success, never a cleared team."""
+
+    async def test_no_builds_is_failure_and_keeps_team(self):
+        fns, team_manager = _garchomp_tools(RuntimeError("API unavailable"))
+        team_manager.add_pokemon(_existing_build())
+
+        result = await fns["import_and_analyze"](paste=GARCHOMP_SP_PASTE)
+
+        assert result["success"] is False
+        assert "API unavailable" in result["import_errors"][0]
+        assert team_manager.size == 1
+        assert team_manager.team.slots[0].pokemon.name == "incineroar"
+
+    async def test_partial_failure_reports_only_successes(self):
+        def base_stats(name):
+            if name == "incineroar":
+                raise RuntimeError("API unavailable")
+            from vgc_mcp_core.models.pokemon import BaseStats
+            return BaseStats(hp=108, attack=130, defense=95,
+                             special_attack=80, special_defense=85, speed=102)
+
+        fns, team_manager = _garchomp_tools(base_stats)
+        paste = GARCHOMP_SP_PASTE + "\n\nIncineroar @ Sitrus Berry\nSPs: 32 HP\nCareful Nature\n- Fake Out"
+        result = await fns["import_and_analyze"](paste=paste)
+
+        assert result["success"] is True
+        assert result["team_size"] == 1 == team_manager.size
+        assert [p["name"] for p in result["team"]] == ["Garchomp"]
+        assert "1 failed" in result["message"]
+        assert result["legality"]["valid"] is False
+        assert any("Incineroar" in e for e in result["import_errors"])
+
+    async def test_rejected_add_is_not_counted(self):
+        fns, team_manager = _garchomp_tools()
+        paste = GARCHOMP_SP_PASTE + "\n\n" + GARCHOMP_SP_PASTE.replace("GarchompiteZ", "Life Orb")
+        result = await fns["import_and_analyze"](paste=paste)
+
+        assert result["team_size"] == 1 == team_manager.size
+        assert len(result["speed_structure"]) == 1
+        assert result["import_errors"], result
+
+
+class TestPasteChecks:
+    """full_team_check and fix_team_issues build pastes through the import path."""
+
+    async def test_full_team_check_champions_paste(self):
+        fns, team_manager = _garchomp_tools()
+        result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
+
+        assert result["pokemon"] == ["garchomp"]
+        assert result["legality"]["valid"] is True, result
+        assert result["legality"]["regulation"] == "reg_mc_champs"
+        assert team_manager.size == 0  # a paste check never loads the team
+
+    async def test_full_team_check_flags_illegal_stone(self):
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+
+        fns, _ = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_mb_champs")
+        result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
+
+        assert result["legality"]["valid"] is False
+        assert any("Mega Stone" in i for i in result["legality"]["issues"])
+
+    async def test_full_team_check_loaded_team(self):
+        fns, team_manager = _garchomp_tools()
+        team_manager.add_pokemon(_existing_build())
+        result = await fns["full_team_check"]()
+        assert result["pokemon"] == ["incineroar"]
+        assert "legality" in result
+
+    async def test_full_team_check_build_failure(self):
+        fns, _ = _garchomp_tools(RuntimeError("API unavailable"))
+        result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
+        assert result["success"] is False
+
+    async def test_fix_team_issues_paste(self):
+        fns, team_manager = _garchomp_tools()
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
+
+        assert result["team_size"] == 1
+        assert result["regulation"] == "reg_mc_champs"
+        assert "incomplete_team" in result["priority_order"]
+        assert team_manager.size == 0
+
+    async def test_fix_team_issues_loaded_team(self):
+        fns, team_manager = _garchomp_tools()
+        team_manager.add_pokemon(_existing_build())
+        result = await fns["fix_team_issues"]()
+        assert result["team_size"] == 1
+
+    async def test_fix_team_issues_build_failure(self):
+        fns, _ = _garchomp_tools(RuntimeError("API unavailable"))
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
+        assert result["success"] is False

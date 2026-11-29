@@ -36,6 +36,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   import as Champions builds. Legality uses the shared `validate_team_rules`
   (per-reg Mega Stones included), speeds come from the real stat formula, and
   the response adds `regulation_auto_detected` and `import_errors`.
+- `import_and_analyze` no longer reports a failed import as a success. When
+  no Pokemon can be built it returns a structured `api_error` and leaves the
+  loaded team untouched. On a partial failure the headline, `team_size`,
+  team summary and speeds cover only the Pokemon actually loaded (additions
+  `TeamManager` rejects are listed in `import_errors`, not counted), and
+  `legality.valid` is false because the full team was not checked.
+- `full_team_check(paste=...)` and `fix_team_issues(paste=...)` no longer
+  crash on `ParsedPokemon.name` / the missing `get_rules`. They build pastes
+  through the same detect-then-build path as `import_and_analyze`, without
+  loading the team. `full_team_check` legality now uses `validate_team_rules`
+  (allowlists and per-reg Mega Stones included); `fix_team_issues` reports
+  Pokemon off a Champions allowlist and failed imports. Both are now marked
+  open-world, since a paste fetches species data from PokeAPI.
 - Reg F allowed 2 restricted Pokemon; it allows none.
 - Reg MA dates were 2026-04-01 to 2026-12-31 and Reg MB started 2026-06-01;
   they are now 2026-04-08 to 2026-06-16 and 2026-06-17 to 2026-09-08. Reg MC
