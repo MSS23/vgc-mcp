@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
-    branches: [main]
+    branches: [main, dev]
 
 # Least privilege: no job here writes to the repo. Render deploys via its own
 # GitHub App (see render.yaml), not via a token from this workflow.
