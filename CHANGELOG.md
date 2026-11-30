@@ -10,8 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The default regulation now follows each regulation's dates instead of a
   `current_regulation` pin in `regulations.json` (Reg MC today). End dates may
-  be UTC timestamps. Reg MC ends 2026-12-01; with no newer reg in the file it
-  stays the default after that.
+  be UTC timestamps. Reg MC uses the official window, 2026-09-09T02:00Z to
+  2026-12-02T02:00Z (end exclusive); with no newer reg in the file it stays
+  the default after that.
 - Format auto-detect reads a held Mega Stone or a Stat Point spread as
   Champions, and a 0-restricted team whose Pokemon are all Champions-legal
   now resolves to the Champions regulation live today (Reg F becomes the

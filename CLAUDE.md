@@ -214,7 +214,7 @@ has **Mega Evolution** (one per battle) and **no Terastallization**.
 **Reg MA/MB/MC legality**: `regulations.json::reg_ma_champs` uses an explicit
 `legal_pokemon` allowlist (186 species from Serebii); `reg_mb_champs` is a
 standalone 208-species list (a superset of MA's — 22 MB-only additions);
-`reg_mc_champs` (current default, live 2026-09-09 to 2026-12-01, Smogon format
+`reg_mc_champs` (current default, live 2026-09-09T02:00Z to 2026-12-02T02:00Z exclusive, Smogon format
 `gen9championsvgc2026regmc`) is a 232-species list (MB + 24, incl. Rillaboom,
 Cinderace, Inteleon, Indeedee, Baxcalibur, Salamence, Golisopod) with six new
 Megas (Salamence, Baxcalibur, Golisopod, Absol Z, Garchomp Z, Lucario Z — all
