@@ -53,7 +53,8 @@ credential in this repository to leak.
 
 ## CI — the five gates
 
-All five run in parallel on every push to `main` and every PR targeting it.
+All five run in parallel on every push to `main` or `dev` and every PR targeting
+either. `deploy-verify` stays `main`-only.
 
 ### 1. `test` — the actual gate
 
