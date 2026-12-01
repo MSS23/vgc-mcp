@@ -9,6 +9,7 @@ clients without MCP Apps lose nothing.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
 import logging
@@ -20,10 +21,16 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from vgc_mcp.ui import register_ui_resources, tool_meta
-from vgc_mcp.ui.sprites import sprite_url
+from vgc_mcp.ui.sprites import sprite_url, sprite_urls
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
 from vgc_mcp_core.api.smogon import SmogonStatsClient
-from vgc_mcp_core.calc.mega_evolution import is_mega_stone
+from vgc_mcp_core.calc.conversion import (
+    EV_MAX_PER_STAT,
+    EV_MAX_TOTAL,
+    SP_MAX_PER_STAT,
+    SP_MAX_TOTAL,
+)
+from vgc_mcp_core.calc.mega_evolution import MEGA_STONE_SPECIES, is_mega_stone
 from vgc_mcp_core.calc.speed_control import apply_speed_modifier, apply_stage_modifier
 from vgc_mcp_core.calc.stats import calculate_speed
 from vgc_mcp_core.calc.stats_champions import calculate_speed_sp
@@ -35,16 +42,22 @@ from vgc_mcp_core.formats.showdown import (
     parse_showdown_pokemon,
     parsed_to_pokemon_build,
 )
-from vgc_mcp_core.models.pokemon import Nature, PokemonBuild
+from vgc_mcp_core.models.move import GEN9_SPECIAL_MOVES
+from vgc_mcp_core.models.pokemon import Nature, PokemonBuild, get_nature_modifier
 from vgc_mcp_core.models.team import Team, TeamSlot
-from vgc_mcp_core.rules.format_detect import detect_champions_format
+from vgc_mcp_core.rules.format_detect import detect_champions_format, inferred_regulation
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
 from vgc_mcp_core.rules.regulation_router import infer_format_from_pokemon, resolve_regulation
 from vgc_mcp_core.rules.vgc_rules import get_regulation, validate_team_rules
 from vgc_mcp_core.team.manager import TeamManager
 from vgc_mcp_core.tools import damage_handlers
 from vgc_mcp_core.utils.errors import ErrorCodes, api_error, error_response
-from vgc_mcp_core.utils.normalize import normalize_item, normalize_pokemon_name
+from vgc_mcp_core.utils.normalize import (
+    normalize_ability,
+    normalize_item,
+    normalize_move,
+    normalize_pokemon_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -97,17 +110,159 @@ def _is_error(result: dict[str, Any]) -> bool:
     return result.get("success") is False or ("error" in result and "damage" not in result)
 
 
-def parse_spread(value: Optional[str]) -> dict[str, int] | None:
-    """'HP/Atk/Def/SpA/SpD/Spe' -> {stat: value}. Raises ValueError when malformed."""
+_SPREAD_RE = re.compile(r"^(?:([a-z]+)\s+)?(\d+(?:\s*/\s*\d+){5})(?:\s*(sps?|evs?))?$", re.I)
+
+
+def parse_spread(value: Optional[str], *, champions: bool = False) -> dict[str, Any] | None:
+    """'[Nature] HP/Atk/Def/SpA/SpD/Spe [SP|EV]' -> {"values", "unit", "nature"}.
+
+    An SP/EV suffix wins. Without one, a Champions calc reads values that are
+    all <= 32 as Stat Points and anything larger as EVs (which
+    calculate_damage_output converts to SP); mainline always reads EVs.
+    Raises ValueError naming the broken cap.
+    """
     if value is None or not value.strip():
         return None
-    parts = [p.strip() for p in value.split("/")]
-    if len(parts) != 6 or not all(p.isdigit() for p in parts):
-        raise ValueError(f"spread {value!r} must be six numbers 'HP/Atk/Def/SpA/SpD/Spe'")
-    nums = [int(p) for p in parts]
-    if any(n > 252 for n in nums):
-        raise ValueError(f"spread {value!r} has a value above 252")
-    return dict(zip(_STATS, nums))
+    m = _SPREAD_RE.match(value.strip())
+    if not m:
+        raise ValueError(
+            f"spread {value!r} must be six numbers 'HP/Atk/Def/SpA/SpD/Spe', "
+            "optionally with a nature before and SP or EV after"
+        )
+    nature_word, numbers, suffix = m.groups()
+    nums = [int(p) for p in numbers.split("/")]
+    nature = None
+    if nature_word:
+        try:
+            nature = Nature(nature_word.lower()).value
+        except ValueError:
+            raise ValueError(f"unknown nature {nature_word!r} in spread {value!r}") from None
+    if suffix:
+        unit = suffix[:2].upper()
+    else:
+        unit = "SP" if champions and max(nums) <= SP_MAX_PER_STAT else "EV"
+    per, total = (SP_MAX_PER_STAT, SP_MAX_TOTAL) if unit == "SP" else (EV_MAX_PER_STAT, EV_MAX_TOTAL)
+    name = "Stat Points" if unit == "SP" else "EVs"
+    if max(nums) > per:
+        raise ValueError(f"spread {value!r}: {name} must be 0-{per} per stat")
+    if sum(nums) > total:
+        raise ValueError(f"spread {value!r}: {name} total {sum(nums)} is above {total}")
+    if unit == "SP" and not champions:
+        raise ValueError(
+            f"spread {value!r} is Stat Points, but this calc uses a mainline regulation "
+            "with EVs (0-252 per stat, 508 total). Pass EVs, or set a Champions regulation."
+        )
+    return {"values": dict(zip(_STATS, nums)), "unit": unit, "nature": nature}
+
+
+# --------------------------------------------------------------------------- editor options
+
+_STAT_ABBR = {"attack": "Atk", "defense": "Def", "special_attack": "SpA",
+              "special_defense": "SpD", "speed": "Spe"}
+
+
+def _nature_options() -> list[dict[str, Any]]:
+    out = []
+    for n in Nature:
+        mods = {s: get_nature_modifier(n, s) for s in _STAT_ABBR}
+        plus = next((_STAT_ABBR[s] for s, v in mods.items() if v > 1), None)
+        minus = next((_STAT_ABBR[s] for s, v in mods.items() if v < 1), None)
+        out.append({"name": n.value.title(), "plus": plus, "minus": minus})
+    return out
+
+
+NATURE_OPTIONS = _nature_options()
+
+# Curated VGC items the editor always offers; usage items and Mega Stones are added per species.
+VGC_ITEMS = [
+    "Choice Scarf", "Choice Band", "Choice Specs", "Life Orb", "Focus Sash", "Sitrus Berry",
+    "Assault Vest", "Leftovers", "Safety Goggles", "Covert Cloak", "Clear Amulet",
+    "Booster Energy", "Expert Belt", "Rocky Helmet", "Weakness Policy", "Mirror Herb",
+    "Light Clay", "Mystic Water", "Charcoal", "Miracle Seed", "Magnet", "Never-Melt Ice",
+    "Black Belt", "Poison Barb", "Soft Sand", "Sharp Beak", "Twisted Spoon", "Silver Powder",
+    "Hard Stone", "Spell Tag", "Dragon Fang", "Black Glasses", "Metal Coat", "Silk Scarf",
+    "Fairy Feather",
+]
+_NO_ITEM = {"none", "no-item", "nothing"}
+OPTIONS_DEADLINE_S = 3.0  # editor suggestions; well inside the card's 30 s tools/call timeout
+
+
+def _dedupe(names: list[Optional[str]], cap: int) -> list[str]:
+    seen: set[str] = set()
+    out = []
+    for n in names:
+        key = (n or "").lower().replace(" ", "-")
+        if n and key not in seen:
+            seen.add(key)
+            out.append(n)
+    return out[:cap]
+
+
+def mega_stones_for(species: str, reg_code: str) -> list[str]:
+    """Legal Mega Stones in ``reg_code`` whose base species is ``species``."""
+    base = normalize_pokemon_name(species).split("-mega")[0]
+    stones = get_regulation_config().get_legal_mega_stones(reg_code) or set()
+    return sorted(
+        _pretty(s) or s for s in stones
+        if MEGA_STONE_SPECIES.get(s[:-2] if s[-2:] in ("-x", "-y", "-z") else s) == base
+    )
+
+
+# --------------------------------------------------------------------------- engine input
+
+
+def _item_arg(value: Optional[str]) -> Optional[str]:
+    item = normalize_item(value) if value else None
+    return None if item in _NO_ITEM else item
+
+
+def engine_kwargs(args: dict[str, Any], champions: bool) -> dict[str, Any]:
+    """render_damage_calc params -> calculate_damage_output kwargs (no toggles/stages).
+
+    Spreads go through parse_spread (raises ValueError): Stat Points as the
+    engine's own ``*_sps`` string, EVs as ``*_evs`` (converted to SP by the
+    engine in Champions, exactly as calculate_damage_output does).
+    """
+    atk = parse_spread(args.get("attacker_spread"), champions=champions)
+    dfn = parse_spread(args.get("defender_spread"), champions=champions)
+    kwargs: dict[str, Any] = {
+        "attacker_name": args["attacker_name"],
+        "defender_name": args["defender_name"],
+        "move_name": args["move_name"],
+        "attacker_nature": args.get("attacker_nature") or (atk or {}).get("nature"),
+        "defender_nature": args.get("defender_nature") or (dfn or {}).get("nature"),
+        "attacker_item": _item_arg(args.get("attacker_item")),
+        "defender_item": _item_arg(args.get("defender_item")),
+        "attacker_ability": normalize_ability(a) if (a := args.get("attacker_ability")) else None,
+        "defender_ability": normalize_ability(d) if (d := args.get("defender_ability")) else None,
+        "attacker_tera_type": args.get("attacker_tera_type"),
+        "defender_tera_type": args.get("defender_tera_type"),
+        "weather": args.get("weather"),
+        "terrain": args.get("terrain"),
+        "is_spread": bool(args.get("is_spread")),
+        "use_smogon_spreads": args.get("use_smogon_spreads", True),
+        "num_defender_spreads": 1,
+    }
+    for side, spread in (("attacker", atk), ("defender", dfn)):
+        if not spread:
+            continue
+        if spread["unit"] == "SP":  # the engine's own Stat Point parameter
+            kwargs[f"{side}_sps"] = "/".join(str(spread["values"][st]) for st in _STATS)
+        else:
+            for stat, value in spread["values"].items():
+                kwargs[f"{side}_{_EV_PARAM[stat]}"] = value
+    return kwargs
+
+
+def hits_defense(move_name: str, physical: bool) -> bool:
+    """True when the move is resolved against Defense: physical moves, plus the
+    special moves calc/damage.py sends at Defense (Psyshock, Psystrike, Secret Sword)."""
+    return physical or bool(GEN9_SPECIAL_MOVES.get(normalize_move(move_name), {}).get("targets_physical_defense"))
+
+
+def investment_grid(champions: bool) -> list[int]:
+    """Every investment that can change a stat: 0-32 SP, or EVs 0, 4, 12, ... 252."""
+    return list(range(SP_MAX_PER_STAT + 1)) if champions else [0] + list(range(4, EV_MAX_PER_STAT + 1, 8))
 
 
 # --------------------------------------------------------------------------- damage
@@ -220,6 +375,9 @@ def damage_markdown(data: dict[str, Any]) -> str:
         f"**Move:** {mv['display']} ({mv['type']}, {mv['category']}, {mv['base_power']} BP)",
         f"**Effectiveness:** {data['effectiveness']['text']}",
     ]
+    if data.get("regulation"):
+        units = "Stat Points (SP)" if data["spread_unit"] == "SP" else "EVs"
+        lines.append(f"**Regulation:** {data['regulation']['name']}; spreads are {units}")
     field = [f"{k.title()}: {v}" for k, v in data["field"].items() if v]
     if field:
         lines.append("**Field:** " + ", ".join(field))
@@ -228,6 +386,9 @@ def damage_markdown(data: dict[str, Any]) -> str:
         # A model takeaway is about the opening calc; server ones exist per variant.
         about = f" (for {active['label']})" if data["takeaway_source"] == "model" else ""
         lines.append(f"**Takeaway{about}:** {data['takeaway']}")
+    if data.get("survival"):
+        sv = data["survival"]
+        lines.append(f"**Survive this hit:** {sv['label']}. {sv['note']}")
     lines += [
         "",
         f"Shown first: {active['label']}",
@@ -313,6 +474,7 @@ def build_speed_views(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 "display": r["display"],
                 "name": r["name"],
                 "sprite_url": r.get("sprite_url"),
+                "sprite_urls": r.get("sprite_urls", []),
                 "types": r.get("types", []),
                 "base_speed": r["base_speed"],
                 "stat_speed": r["stat_speed"],
@@ -362,7 +524,7 @@ def _slot_view(index: int, build: PokemonBuild) -> dict[str, Any]:
         "slot": index + 1,
         "species": build.name,
         "display": format_showdown_species(build.name),
-        "sprite_url": sprite_url(build.name),
+        "sprite_url": sprite_url(build.name), "sprite_urls": sprite_urls(build.name),
         "types": list(build.types),
         "item": item,
         "ability": _pretty(build.ability),
@@ -409,6 +571,82 @@ def team_markdown(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+async def solve(data: dict[str, Any], champions: bool, physical: bool, run: Any, hits_def: bool) -> dict[str, Any]:
+    """Minimum HP + the stat the move hits (Def, or SpD for most special moves;
+    ``hits_def`` comes from hits_defense) for the defender to survive every
+    roll of the card's active variant, keeping its nature, item, ability, Tera,
+    stages, field and other stats. Budget = cap minus the other four stats.
+
+    Same engine call as the card, on the card's resolved ``inputs``. For each HP
+    step a binary search finds the least defense (damage falls as defense
+    rises), then the smallest total wins, ties going to more HP.
+    """
+    inputs, caps = data["inputs"], data["spread_caps"]
+    unit, active = caps["unit"], next(v for v in data["variants"] if v["key"] == data["active_variant"])
+    def_idx = 2 if hits_def else 4
+    stat = "Def" if hits_def else "SpD"
+    current = [int(x) for x in (inputs["defender_spread"] or "0/0/0/0/0/0").split()[0].split("/")]
+    budget = caps["total"] - sum(v for i, v in enumerate(current) if i not in (0, def_idx))
+    grid = investment_grid(champions)
+    nature = inputs.get("defender_nature") or "Serious"
+    cache: dict[tuple[int, int], dict[str, Any]] = {}
+
+    async def hit(hp: int, dv: int) -> dict[str, Any]:
+        if (hp, dv) not in cache:
+            spread = list(current)
+            spread[0], spread[def_idx] = hp, dv
+            kwargs = engine_kwargs({**inputs, "defender_spread": "/".join(map(str, spread)) + f" {unit}"}, champions)
+            r = await run(kwargs, active["crit"], active["helping_hand"], active["screen"], physical)
+            if _is_error(r):
+                raise ValueError(r.get("message") or "damage engine error")
+            cache[(hp, dv)] = r
+        return cache[(hp, dv)]
+
+    async def survives(hp: int, dv: int) -> bool:
+        r = await hit(hp, dv)
+        return int(r["damage"]["max"]) < int(r["defender_hp"])
+
+    best: Optional[tuple[int, int]] = None
+    for hp in grid:
+        if hp > budget:
+            break
+        options = [d for d in grid if hp + d <= budget]
+        if not options or not await survives(hp, options[-1]):
+            continue
+        lo, hi = 0, len(options) - 1
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if await survives(hp, options[mid]):
+                hi = mid
+            else:
+                lo = mid + 1
+        cand = (hp, options[lo])
+        if best is None or sum(cand) < sum(best) or (sum(cand) == sum(best) and cand[0] > best[0]):
+            best = cand
+    toggles = active["label"] if active["label"] != "None" else "no toggles"
+    base = {"unit": unit, "stat": stat, "nature": nature.title(), "budget": budget,
+            "variant": active["key"], "variant_label": toggles,
+            "note": f"For the shown calc ({toggles}); other toggles are not included. "
+                    f"Keeps the defender's other stats, so {budget} {unit} are available for HP + {stat}."}
+    if best is None:
+        return {**base, "survives": False, "hp": None, "defense": None, "spread": None,
+                "label": f"Can't survive this hit with any HP / {stat} spread within {budget} {unit} "
+                         f"({nature.title()}); change the nature, item or Tera, or free up other stats."}
+    hp, dv = best
+    r = await hit(hp, dv)
+    spread = list(current)
+    spread[0], spread[def_idx] = hp, dv
+    defender_hp = int(r["defender_hp"])
+    lo_pct, hi_pct = pct_of(int(r["damage"]["min"]), defender_hp), pct_of(int(r["damage"]["max"]), defender_hp)
+    unit_word = "SPs" if unit == "SP" else "EVs"
+    return {**base, "survives": True, "hp": hp, "defense": dv,
+            "spread": "/".join(map(str, spread)), "spread_input": "/".join(map(str, spread)) + f" {unit}",
+            "defender_hp": defender_hp, "min_percent": lo_pct, "max_percent": hi_pct,
+            "already_survives": int(active["max_damage"]) < int(data["defender"]["hp"]),
+            "label": f"{hp} HP / {dv} {stat} {unit_word} ({nature.title()}) -> survives 100% "
+                     f"({fmt_pct(lo_pct)}-{fmt_pct(hi_pct)})"}
+
+
 def register_render_tools(
     mcp: FastMCP,
     pokeapi: PokeAPIClient,
@@ -418,15 +656,46 @@ def register_render_tools(
     """Register the three MCP Apps render tools and their ui:// resources."""
     register_ui_resources(mcp)
 
+    async def usage(name: str) -> dict[str, list[str]]:
+        """Top usage moves/items/abilities for the editor; empty when there is no data."""
+        try:
+            u = await smogon.get_pokemon_usage(name) if smogon else None
+        except Exception as exc:  # noqa: BLE001 - options are an affordance, never fail the card
+            logger.debug("damage card: no usage for %s: %s", name, exc)
+            u = None
+        u = u or {}
+        return {k: list(u.get(k) or {})[:12] for k in ("moves", "items", "abilities")}
+
+    async def editor_options(atk: str, dfn: str) -> tuple[Any, Any, list[str], list[str]]:
+        """Usage + abilities for both sides at once, within OPTIONS_DEADLINE_S. Suggestions
+        are an affordance: on a slow network the card gets minimal options, not a timeout."""
+        empty: dict[str, list[str]] = {"moves": [], "items": [], "abilities": []}
+        try:
+            got = await asyncio.wait_for(
+                asyncio.gather(usage(atk), usage(dfn), abilities(atk), abilities(dfn)), OPTIONS_DEADLINE_S
+            )
+            return got[0], got[1], got[2], got[3]
+        except Exception as exc:  # noqa: BLE001 - incl. TimeoutError
+            logger.debug("damage card: editor options skipped: %r", exc)
+            return empty, empty, [], []
+
+    async def abilities(name: str) -> list[str]:
+        try:
+            return [_pretty(a) or a for a in await pokeapi.get_pokemon_abilities(name)]
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("damage card: no abilities for %s: %s", name, exc)
+            return []
+
     @mcp.tool(
         title="Render Damage Calc Card",
         annotations=_RENDER_ANNOTATIONS,
         meta=tool_meta("damage-calc"),
         description=(
-            "Interactive damage calc card: sprites, effectiveness, HP bar with the min-max band, KO badge, "
-            "all 16 rolls, and Crit / Helping Hand / Screen toggles (all 8 combinations "
-            "precomputed with the same engine as calculate_damage_output). "
-            + _RENDER_NOTE
+            "Interactive damage calc card: sprites, HP bar, KO badge, 16 rolls, Crit / Helping "
+            "Hand / Screen toggles (8 variants, same engine as calculate_damage_output). Spreads "
+            "follow the session regulation: Stat Points in Champions, EVs in mainline ('SP'/'EV' "
+            "suffix optional). The user can edit the matchup and solve a survival spread in the "
+            "card; edits reach you via ui/update-model-context. " + _RENDER_NOTE
         ),
     )
     async def render_damage_calc(
@@ -437,9 +706,9 @@ def register_render_tools(
             description="Your short tactical takeaway, shown on the card", max_length=1000,
         )] = "",
         attacker_nature: Annotated[Optional[str], Field(description="Attacker nature; Smogon's most common if omitted")] = None,
-        attacker_spread: Annotated[Optional[str], Field(description="Attacker 'HP/Atk/Def/SpA/SpD/Spe' EVs, or Stat Points in Champions")] = None,
+        attacker_spread: Annotated[Optional[str], Field(description="Attacker 'HP/Atk/Def/SpA/SpD/Spe': Stat Points (0-32, 66 total) in Champions, EVs in mainline; optional 'SP'/'EV' suffix and leading nature")] = None,
         defender_nature: Annotated[Optional[str], Field(description="Defender nature; Smogon's most common if omitted")] = None,
-        defender_spread: Annotated[Optional[str], Field(description="Defender 'HP/Atk/Def/SpA/SpD/Spe' EVs, or Stat Points in Champions")] = None,
+        defender_spread: Annotated[Optional[str], Field(description="Defender 'HP/Atk/Def/SpA/SpD/Spe': Stat Points (0-32, 66 total) in Champions, EVs in mainline; optional 'SP'/'EV' suffix and leading nature")] = None,
         attacker_item: Annotated[Optional[str], Field(description="Attacker item")] = None,
         defender_item: Annotated[Optional[str], Field(description="Defender item")] = None,
         attacker_ability: Annotated[Optional[str], Field(description="Attacker ability")] = None,
@@ -455,55 +724,59 @@ def register_render_tools(
         attacker_stage: Annotated[int, Field(ge=-6, le=6, description="Attacker's stage on the attacking stat (-1 for Intimidate)")] = 0,
         defender_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's stage on the defending stat")] = 0,
         use_smogon_spreads: Annotated[bool, Field(description="Fill unset natures/spreads/items from Smogon usage")] = True,
+        solve_survival: Annotated[bool, Field(description="Also find the defender's minimum HP + Def/SpD investment to survive the shown hit (the card's Survive button)")] = False,
     ) -> CallToolResult:
+        # Same read-only format resolution calculate_damage_output runs, so the
+        # spread unit here always matches the engine's (the v2 bug: SP strings
+        # went in as *_evs and the engine converted 28 SP HP to 4 SP).
+        cfg = get_regulation_config()
+        champions = detect_champions_format(attacker_name, defender_name)
+        reg_code = cfg.session_regulation or inferred_regulation() or cfg.current_regulation
+        if (cfg.get_format_system(reg_code) == "champions") != champions:
+            reg_code = cfg.current_regulation
+        params = {
+            "attacker_name": attacker_name, "defender_name": defender_name, "move_name": move_name,
+            "attacker_nature": attacker_nature, "attacker_spread": attacker_spread,
+            "defender_nature": defender_nature, "defender_spread": defender_spread,
+            "attacker_item": attacker_item, "defender_item": defender_item,
+            "attacker_ability": attacker_ability, "defender_ability": defender_ability,
+            "attacker_tera_type": attacker_tera_type, "defender_tera_type": defender_tera_type,
+            "weather": weather, "terrain": terrain, "is_spread": is_spread,
+            "use_smogon_spreads": use_smogon_spreads,
+        }
         try:
-            atk_spread = parse_spread(attacker_spread)
-            def_spread = parse_spread(defender_spread)
+            base_kwargs = engine_kwargs(params, champions)
         except ValueError as e:
             return _error(error_response(ErrorCodes.INVALID_PARAMETER, str(e)))
 
-        base_kwargs: dict[str, Any] = {
-            "attacker_name": attacker_name,
-            "defender_name": defender_name,
-            "move_name": move_name,
-            "attacker_nature": attacker_nature,
-            "defender_nature": defender_nature,
-            "attacker_item": attacker_item,
-            "defender_item": defender_item,
-            "attacker_ability": attacker_ability,
-            "defender_ability": defender_ability,
-            "attacker_tera_type": attacker_tera_type,
-            "defender_tera_type": defender_tera_type,
-            "weather": weather,
-            "terrain": terrain,
-            "is_spread": is_spread,
-            "use_smogon_spreads": use_smogon_spreads,
-            "num_defender_spreads": 1,
-        }
-        for side, spread in (("attacker", atk_spread), ("defender", def_spread)):
-            for stat, value in (spread or {}).items():
-                base_kwargs[f"{side}_{_EV_PARAM[stat]}"] = value
+        # Which defensive stat the move hits, set once the move is known. Screens and the
+        # attacker's stage follow the category; the defender's stage follows the stat hit.
+        hit: dict[str, bool] = {"def": True}
 
-        async def calc(crit: bool, hh: bool, screen_on: bool, physical: bool) -> dict[str, Any]:
+        async def run(kwargs: dict[str, Any], crit: bool, hh: bool, screen_on: bool, physical: bool) -> dict[str, Any]:
             return await damage_handlers.calculate_damage_output(
                 pokeapi,
                 smogon,
-                **base_kwargs,
+                **kwargs,
                 critical_hit=crit,
                 helping_hand=hh,
                 reflect=screen_on and physical,
                 light_screen=screen_on and not physical,
                 attacker_attack_stage=attacker_stage if physical else 0,
                 attacker_special_attack_stage=0 if physical else attacker_stage,
-                defender_defense_stage=defender_stage if physical else 0,
-                defender_special_defense_stage=0 if physical else defender_stage,
+                defender_defense_stage=defender_stage if hit["def"] else 0,
+                defender_special_defense_stage=0 if hit["def"] else defender_stage,
             )
+
+        async def calc(crit: bool, hh: bool, screen_on: bool, physical: bool) -> dict[str, Any]:
+            return await run(base_kwargs, crit, hh, screen_on, physical)
 
         try:
             # Category decides the screen and which stat the stages apply to.
             move = await pokeapi.get_move(move_name, user_name=attacker_name)
             physical = getattr(getattr(move, "category", None), "value", "physical") == "physical"
             screen_label = "Reflect" if physical else "Light Screen"
+            hit["def"] = hits_defense(move_name, physical)
 
             responses: dict[str, dict[str, Any]] = {}
             for crit, hh, scr in itertools.product((False, True), repeat=3):
@@ -566,7 +839,7 @@ def register_render_tools(
                 "attacker": {
                     "name": attacker_name,
                     "display": format_showdown_species(attacker_name),
-                    "sprite_url": sprite_url(attacker_name),
+                    "sprite_url": sprite_url(attacker_name), "sprite_urls": sprite_urls(attacker_name),
                     "types": list(atk_types),
                     "nature": atk_nature,
                     "spread": atk_set,
@@ -577,7 +850,7 @@ def register_render_tools(
                 "defender": {
                     "name": defender_name,
                     "display": def_display,
-                    "sprite_url": sprite_url(defender_name),
+                    "sprite_url": sprite_url(defender_name), "sprite_urls": sprite_urls(defender_name),
                     "types": list(def_types),
                     "nature": def_nature,
                     "spread": def_set,
@@ -593,6 +866,7 @@ def register_render_tools(
                     "category": str(active.get("move_category") or "").title(),
                     "base_power": active.get("base_power"),
                     "is_spread": is_spread,
+                    "defending_stat": "Def" if hit["def"] else "SpD",
                 },
                 "effectiveness": eff,
                 "field": {"weather": weather, "terrain": terrain},
@@ -608,6 +882,59 @@ def register_render_tools(
                 },
                 "data_source": active.get("data_source"),
             }
+            unit = "SP" if champions else "EV"
+            caps = (SP_MAX_PER_STAT, SP_MAX_TOTAL) if champions else (EV_MAX_PER_STAT, EV_MAX_TOTAL)
+            data["attacker"]["spread_unit"] = data["defender"]["spread_unit"] = unit
+            data["spread_unit"] = unit
+            data["regulation"] = {
+                "code": reg_code,
+                "name": cfg.get_regulation(reg_code).get("name", reg_code),
+                "format_system": "champions" if champions else "mainline",
+            }
+            atk_usage, def_usage, atk_abilities, def_abilities = await editor_options(attacker_name, defender_name)
+            # The engine's resolved set, so tools/call with these inputs reproduces this card.
+            data["inputs"] = {
+                "attacker_name": attacker_name,
+                "defender_name": defender_name,
+                "move_name": move_display,
+                "attacker_nature": atk_nature or None,
+                "attacker_spread": f"{atk_set.split()[0]} {unit}" if atk_set else None,
+                "attacker_item": data["attacker"]["item"],
+                "attacker_ability": data["attacker"]["ability"],
+                "attacker_tera_type": data["attacker"]["tera_type"],
+                "defender_nature": def_nature or None,
+                "defender_spread": f"{def_set.split()[0]} {unit}" if def_set else None,
+                "defender_item": data["defender"]["item"],
+                "defender_ability": data["defender"]["ability"],
+                "defender_tera_type": data["defender"]["tera_type"],
+                "weather": weather,
+                "terrain": terrain,
+                "is_spread": is_spread,
+                "attacker_stage": attacker_stage,
+                "defender_stage": defender_stage,
+                "critical_hit": critical_hit,
+                "helping_hand": helping_hand,
+                "screen": screen,
+                "use_smogon_spreads": False,
+            }  # regulation and unit live in data["regulation"] / data["spread_caps"]: not tool params
+            data["spread_caps"] = {"unit": unit, "per_stat": caps[0], "total": caps[1]}
+            data["tera_allowed"] = not champions  # Champions has Mega Evolution, no Tera
+            data["natures"] = NATURE_OPTIONS
+            data["move_options"] = _dedupe([move_display, *atk_usage["moves"]], 12)
+            data["item_options"] = {
+                side: _dedupe([
+                    data[side]["item"],
+                    *(mega_stones_for(name, reg_code) if champions else []),
+                    *u["items"], *VGC_ITEMS,
+                ], 60)
+                for side, name, u in (("attacker", attacker_name, atk_usage), ("defender", defender_name, def_usage))
+            }
+            data["ability_options"] = {
+                "attacker": _dedupe([data["attacker"]["ability"], *atk_abilities, *atk_usage["abilities"]], 8),
+                "defender": _dedupe([data["defender"]["ability"], *def_abilities, *def_usage["abilities"]], 8),
+            }
+            if solve_survival:
+                data["survival"] = await solve(data, champions, physical, run, hit["def"])
             return _result(damage_markdown(data), data)
         except Exception as e:  # noqa: BLE001 - surface as a structured tool error
             return _error(api_error("damage engine", str(e)))
@@ -764,7 +1091,7 @@ def register_render_tools(
                 rows.append({
                     "name": e.name,
                     "display": format_showdown_species(e.name),
-                    "sprite_url": sprite_url(e.name),
+                    "sprite_url": sprite_url(e.name), "sprite_urls": sprite_urls(e.name),
                     "nature": nature.value.title(),
                     "speed_investment": e.speed_investment,
                     "item": _pretty(e.item),

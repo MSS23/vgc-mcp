@@ -4,8 +4,12 @@ Pure functions, no network. The cards load these images from
 ``SPRITE_ORIGIN`` (declared in each card's CSP ``resourceDomains``) and fall
 back to a type-coloured monogram when an image is missing.
 
-The gen5 set is used everywhere: unlike ``home-centered`` it also has the
-newer Champions Megas (Baxcalibur-Mega, Garchomp-Mega-Z, ...).
+Each Pokemon gets a fallback chain: the animated ``ani`` GIF, then the
+``gen5`` PNG, then the ``dex`` PNG. All three sets share one id convention
+(checked live, Dec 2026). ``ani`` and ``dex`` lack the newer Champions Megas
+(Garchomp-Mega-Z, Baxcalibur-Mega, Golisopod-Mega, ...) and some formes, while
+``gen5`` has them, so the card walks the chain on image errors and ends on a
+monogram. With reduced motion the card tries the PNGs before the GIF.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from vgc_mcp_core.formats.showdown import _SPACED_SPECIES, _SPECIES_EXACT_OVERRI
 
 SPRITE_ORIGIN = "https://play.pokemonshowdown.com"
 SPRITE_BASE = f"{SPRITE_ORIGIN}/sprites/gen5/"
+SPRITE_SETS = (("ani", "gif"), ("gen5", "png"), ("dex", "png"))
 
 # Hyphenated base species whose Showdown id joins the parts ("chi-yu" ->
 # "chiyu"); anything after one of these is a forme ("mr-mime-galar").
@@ -70,7 +75,13 @@ def sprite_id(name: Optional[str]) -> Optional[str]:
     return f"{base_id}-{forme_id}" if forme_id else base_id
 
 
-def sprite_url(name: Optional[str]) -> Optional[str]:
-    """Absolute gen5 sprite URL for ``name``, or None when it cannot be resolved."""
+def sprite_urls(name: Optional[str]) -> list[str]:
+    """Fallback chain for ``name``: ani GIF, gen5 PNG, dex PNG (empty if unresolvable)."""
     sid = sprite_id(name)
-    return f"{SPRITE_BASE}{sid}.png" if sid else None
+    return [f"{SPRITE_ORIGIN}/sprites/{d}/{sid}.{ext}" for d, ext in SPRITE_SETS] if sid else []
+
+
+def sprite_url(name: Optional[str]) -> Optional[str]:
+    """First URL of the chain (the animated GIF), or None when it cannot be resolved."""
+    urls = sprite_urls(name)
+    return urls[0] if urls else None

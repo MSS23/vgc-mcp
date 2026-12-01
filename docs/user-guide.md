@@ -191,7 +191,19 @@ answers show up as an interactive card instead of plain text:
   move and how effective it is, the modifiers applied, an in-game style HP bar
   labelled "HP left" and "Damage", the KO verdict and all 16 rolls. Tap the
   **What-if toggles** (Crit, Helping Hand, Reflect / Light Screen) to see the
-  numbers change instantly. Tap a roll to ask about it.
+  numbers change instantly. Tap a roll to ask about it. Open **Customize
+  matchup** to change the move, items, abilities, natures, spreads (Stat
+  Points in Champions, EVs in mainline), stat stages (with a "-1 Intimidate"
+  shortcut), Tera (mainline only), weather, terrain or single/spread target,
+  then tap **Recalculate**. The card reruns the calc and the assistant sees the
+  new matchup. If your app can't run tools from a card, it shows the exact
+  matchup to ask the assistant for instead. Tap **Survive this hit** to get
+  the smallest HP + Defense (or Sp. Def) investment that lives the hit shown,
+  for example `19 HP / 32 Def SPs (Careful) -> survives 100%`, then **Apply
+  spread** to try it. It keeps your other stats, so it says so when there is
+  not enough left. **Ask Claude to optimize** sends the matchup to the chat.
+  Sprites are animated where Showdown has them, and still if your device asks
+  for reduced motion.
 - **Team card** (`render_team_card`): your six Pokémon with sprites, items
   and Tera or Mega badges, plus the regulation and whether the team is legal
   (with the reasons if not). Tap a Pokémon to open its nature, EV or Stat

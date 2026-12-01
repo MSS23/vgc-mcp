@@ -84,7 +84,7 @@
     view.order.forEach(function (e, i) {
       var row = el("li", "tier box" + (e.is_yours ? " you" : ""));
       row.appendChild(el("span", "rank", i + 1));
-      row.appendChild(A.sprite(e.display, e.sprite_url, e.types, true));
+      row.appendChild(A.sprite(e.display, e.sprite_urls || e.sprite_url, e.types, true));
       var mid = el("div");
       mid.style.minWidth = "0";
       mid.appendChild(el("div", "name", e.display + (e.is_yours ? " (you)" : "")));

@@ -242,7 +242,7 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
 ## render_tools  (3 tools)
 
-- **`render_damage_calc`** ★ — Interactive damage calc card: sprites, effectiveness, HP bar with the min-max band, KO badge, all 16 rolls, and Crit / Helping Hand / Screen
+- **`render_damage_calc`** ★ — Interactive damage calc card: sprites, HP bar, KO badge, 16 rolls, Crit / Helping Hand / Screen toggles (8 variants, same engine as calculat
 - **`render_speed_tiers`** ★ — Interactive speed ladder with Normal, Tailwind (ally Speed x2) and Trick Room (slowest first) views: base and effective Speed, Scarf / Boost
 - **`render_team_card`** ★ — Interactive team card: six slots (species, item, ability, Tera or Mega Stone, nature and EV/SP spread, moves) with the regulation and the sa
 

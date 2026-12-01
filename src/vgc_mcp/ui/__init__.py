@@ -19,6 +19,12 @@ from vgc_mcp.ui.sprites import SPRITE_ORIGIN
 
 UI_MIME_TYPE = "text/html;profile=mcp-app"
 
+# Hosts cache ui:// resources by URI (Claude kept serving the v1 card after v2
+# shipped), so the version is part of every URI. Bump it whenever any file in
+# this package that reaches the HTML changes (cards, bridge.js, base.css);
+# tests/test_mcp_apps_v3.py fails until the bump and its recorded hash agree.
+UI_ASSET_VERSION = "v3"
+
 # card id -> (resource title, description)
 CARDS: dict[str, tuple[str, str]] = {
     "damage-calc": (
@@ -46,7 +52,8 @@ RESOURCE_UI_META: dict[str, Any] = {
 
 
 def resource_uri(card: str) -> str:
-    return f"ui://vgc-mcp/{card}.html"
+    """Versioned card URI, e.g. ``ui://vgc-mcp/damage-calc/v3.html``."""
+    return f"ui://vgc-mcp/{card}/{UI_ASSET_VERSION}.html"
 
 
 def tool_meta(card: str) -> dict[str, Any]:

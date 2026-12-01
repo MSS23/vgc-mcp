@@ -216,7 +216,19 @@ desktop, ChatGPT):
 
 - `render_damage_calc`: HP bar with the min-max band, KO badge, all 16 rolls,
   and Crit / Helping Hand / Screen toggles. All 8 combinations are computed up
-  front, so the toggles work offline.
+  front, so the toggles work offline. A collapsible **Customize matchup** panel
+  edits the move, items, abilities, natures, spreads, stat stages, Tera (not in
+  Champions), weather, terrain and single/spread target; **Recalculate** runs
+  the tool again through the host (`tools/call`) and tells the model the new
+  matchup. Spreads follow the session regulation like `calculate_damage_output`:
+  Stat Points (0-32, 66 total) in Champions, EVs in mainline, with optional
+  `SP`/`EV` suffix and leading nature (`Adamant 2/32/0/0/0/32 SP`).
+  **Survive this hit** (`solve_survival=true`) finds the defender's minimum
+  HP + Def/SpD investment to live every roll of the shown toggle set, keeping
+  its other stats; **Apply spread** puts it in the card and recalculates.
+  **Ask Claude to optimize** posts the matchup to the chat (`ui/message`).
+  Every edit, recalc or solve sends the full matchup to the model with
+  `ui/update-model-context`.
 - `render_team_card`: six slots (item, ability, Tera or Mega Stone, nature,
   EV or SP spread, moves) with the regulation and a legality badge.
 - `render_speed_tiers`: a speed ladder with Normal, Tailwind and Trick Room
@@ -227,9 +239,12 @@ The data tools (`calculate_damage_output`, `validate_team_legality`,
 calls a render tool to present the answer. Every render tool also returns the
 full result as text, so other clients see the same numbers. Clicking a roll,
 slot or toggle tells the model what the user is looking at. The cards are
-static HTML served as `ui://vgc-mcp/*.html` resources. Their only network
+static HTML served as versioned `ui://vgc-mcp/<card>/<version>.html` resources
+(`UI_ASSET_VERSION` in `src/vgc_mcp/ui/__init__.py`; bump it whenever a card,
+`bridge.js` or `base.css` changes, because hosts cache by URI). Their only network
 requests are Pokemon Showdown sprites (declared in each resource's CSP
-`resourceDomains`; a missing sprite falls back to a type-coloured monogram).
+`resourceDomains`): the animated GIF, then the gen5 PNG, then the dex PNG,
+then a type-coloured monogram. With reduced motion the PNGs come first.
 Every card fills the chat width, stacks on phones (under 520px) and has
 44px tap targets, in light and dark themes.
 

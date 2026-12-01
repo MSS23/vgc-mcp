@@ -21,12 +21,13 @@ from vgc_mcp.tools.render_tools import (
     variant_headline,
 )
 from vgc_mcp.ui import CARDS, load_card_html, resource_uri
-from vgc_mcp.ui.sprites import SPRITE_BASE, sprite_id, sprite_url
+from vgc_mcp.ui.sprites import SPRITE_BASE, sprite_id, sprite_url, sprite_urls
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
 from vgc_mcp_core.models.move import Move, MoveCategory
 from vgc_mcp_core.models.pokemon import BaseStats
 
 ORIGIN = "https://play.pokemonshowdown.com"
+ANI = f"{ORIGIN}/sprites/ani/"
 UI_DIR = Path(__file__).resolve().parents[1] / "src" / "vgc_mcp" / "ui"
 
 V2_BASES = {
@@ -137,7 +138,8 @@ def test_csp_on_list_and_read(which):
 ])
 def test_sprite_ids(name, sid):
     assert sprite_id(name) == sid
-    assert sprite_url(name) == f"{SPRITE_BASE}{sid}.png"
+    assert sprite_url(name) == f"{ANI}{sid}.gif"
+    assert sprite_urls(name)[1] == f"{SPRITE_BASE}{sid}.png"
 
 
 def test_sprite_url_shape_and_empty():
@@ -147,14 +149,15 @@ def test_sprite_url_shape_and_empty():
 
 async def test_every_card_payload_carries_sprite_urls(tools):
     dmg = (await tools["render_damage_calc"].fn(**GARCHOMP_EQ)).structuredContent
-    assert dmg["attacker"]["sprite_url"] == f"{SPRITE_BASE}garchomp.png"
-    assert dmg["defender"]["sprite_url"] == f"{SPRITE_BASE}incineroar.png"
+    assert dmg["attacker"]["sprite_url"] == f"{ANI}garchomp.gif"
+    assert dmg["attacker"]["sprite_urls"] == sprite_urls("garchomp")
+    assert dmg["defender"]["sprite_url"] == f"{ANI}incineroar.gif"
     team = (await tools["render_team_card"].fn(paste=PASTE, regulation="reg_f")).structuredContent
-    assert [s["sprite_url"] for s in team["slots"]] == [f"{SPRITE_BASE}fluttermane.png", f"{SPRITE_BASE}incineroar.png"]
+    assert [s["sprite_url"] for s in team["slots"]] == [f"{ANI}fluttermane.gif", f"{ANI}incineroar.gif"]
     spd = (await tools["render_speed_tiers"].fn(entries=[{"name": "flutter-mane"}, {"name": "amoonguss"}])).structuredContent
     assert all(e["sprite_url"] for e in spd["entries"])
     for view in spd["views"].values():
-        assert all(e["sprite_url"].startswith(SPRITE_BASE) for e in view["order"])
+        assert all(e["sprite_url"].startswith(ANI) and len(e["sprite_urls"]) == 3 for e in view["order"])
 
 
 # ------------------------------------------------------ percentages
@@ -288,7 +291,7 @@ def test_card_markup_rules(card):
     assert "innerHTML" not in html
     assert "width: 100%" in html and "max-width: 720px" not in html
     assert 'referrerpolicy", "no-referrer"' in html and 'loading = "lazy"' in html
-    assert "url.indexOf(SPRITE_PREFIX) !== 0" in html
+    assert "u.indexOf(SPRITE_PREFIX) === 0" in html
     assert f'SPRITE_PREFIX = "{ORIGIN}/sprites/"' in html
 
 
@@ -391,7 +394,7 @@ async def test_speed_rows_carry_types(tools):
     for view in data["views"].values():
         assert all(e["types"] for e in view["order"])
     assert "Garchomp [Dragon/Ground]" in text and "Incineroar [Fire/Dark]" in text
-    assert "A.sprite(e.display, e.sprite_url, e.types, true)" in load_card_html("speed-tiers")
+    assert "A.sprite(e.display, e.sprite_urls || e.sprite_url, e.types, true)" in load_card_html("speed-tiers")
 
 
 async def test_speed_ladder_survives_type_lookup_failure(team_manager):

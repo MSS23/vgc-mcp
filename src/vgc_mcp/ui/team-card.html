@@ -69,7 +69,7 @@
     if (!s) { box.classList.add("hidden"); return; }
     box.classList.remove("hidden");
     var head = el("div", "row");
-    head.appendChild(A.sprite(s.display, s.sprite_url, s.types));
+    head.appendChild(A.sprite(s.display, s.sprite_urls || s.sprite_url, s.types));
     var who = el("div");
     who.appendChild(el("div", "name", "Slot " + s.slot + ": " + s.display));
     var types = el("div", "row");
@@ -116,7 +116,7 @@
       b.setAttribute("aria-expanded", S.sel === i ? "true" : "false");
       b.setAttribute("aria-controls", "detail");
       b.setAttribute("aria-label", "Slot " + s.slot + ": " + slotText(s) + ". Show details");
-      b.appendChild(A.sprite(s.display, s.sprite_url, s.types));
+      b.appendChild(A.sprite(s.display, s.sprite_urls || s.sprite_url, s.types));
       var info = el("div", "info");
       info.appendChild(el("div", "name", s.display));
       var types = el("div", "row");
