@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGC speed tiers</title>
+<style>
+/*VGC_BASE_CSS*/
+.ladder { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.tier { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; padding: 6px 8px; }
+.tier.you { outline: 2px solid var(--vgc-accent); }
+.tier .rank { color: var(--vgc-fg-2); font-size: 12px; }
+.tier .name { font-weight: 600; }
+.tier .spe { font: 600 14px var(--vgc-mono); text-align: right; }
+.bar { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: var(--vgc-bg); overflow: hidden; }
+.bar > div { height: 100%; background: var(--vgc-accent); }
+.tier.tie .spe { color: var(--vgc-warn); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="waiting" class="waiting">Waiting for speed data…</div>
+  <div id="app" class="hidden">
+    <div class="row" id="views" role="tablist"></div>
+    <div class="small muted" id="viewnote"></div>
+    <div class="ladder" id="ladder" role="list"></div>
+    <div id="reasoning" class="takeaway hidden"></div>
+  </div>
+</div>
+<script>
+/*VGC_BRIDGE_JS*/
+(function () {
+  "use strict";
+  var A = window.VGCApp, el = A.el;
+  var LABELS = { normal: "Normal", tailwind: "Tailwind", trick_room: "Trick Room" };
+  var S = { data: null, view: "normal" };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function describe(view) {
+    return view.order.map(function (e, i) {
+      return (i + 1) + ". " + e.display + " " + e.effective_speed + (e.tie ? " (tie)" : "");
+    }).join(", ");
+  }
+
+  function render() {
+    var d = S.data, view = d.views[S.view];
+    var tabs = $("views");
+    A.clear(tabs);
+    ["normal", "tailwind", "trick_room"].forEach(function (k) {
+      var b = el("button", "chip", LABELS[k]);
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-pressed", S.view === k ? "true" : "false");
+      b.addEventListener("click", function () {
+        S.view = k;
+        render();
+        A.updateModelContext("User switched the speed ladder to " + LABELS[k] + ". Move order: " + describe(d.views[k]) + ".",
+          { card: "speed_tiers", view: k, order: d.views[k].order });
+      });
+      tabs.appendChild(b);
+    });
+    $("viewnote").textContent = view.note || "";
+    var max = 1;
+    view.order.forEach(function (e) { if (e.effective_speed > max) max = e.effective_speed; });
+    var lad = $("ladder");
+    A.clear(lad);
+    view.order.forEach(function (e, i) {
+      var row = el("div", "tier box" + (e.is_yours ? " you" : "") + (e.tie ? " tie" : ""));
+      row.setAttribute("role", "listitem");
+      row.appendChild(el("span", "rank", i + 1));
+      var mid = el("div");
+      mid.appendChild(el("div", "name", e.display));
+      var tags = el("div", "row small");
+      tags.appendChild(el("span", "muted", "Base " + e.base_speed + " · stat " + e.stat_speed));
+      (e.tags || []).forEach(function (t) { tags.appendChild(el("span", "chip", t)); });
+      if (e.tie) tags.appendChild(el("span", "chip", "Speed tie"));
+      if (e.vs_you) tags.appendChild(el("span", "chip", e.vs_you));
+      mid.appendChild(tags);
+      row.appendChild(mid);
+      row.appendChild(el("span", "spe", e.effective_speed));
+      var bar = el("div", "bar"), fill = el("div");
+      fill.style.width = Math.max(2, Math.round((e.effective_speed / max) * 100)) + "%";
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      lad.appendChild(row);
+    });
+    var rs = $("reasoning");
+    rs.textContent = d.reasoning || "";
+    rs.classList.toggle("hidden", !d.reasoning);
+  }
+
+  A.start({
+    onResult: function (data) {
+      if (!data || !data.views) return;
+      S.data = data;
+      S.view = data.default_view || "normal";
+      $("waiting").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      render();
+    },
+    onError: function () { $("waiting").textContent = "Could not build the speed ladder. See the chat for details."; },
+    onCancelled: function () { $("waiting").textContent = "Cancelled."; }
+  });
+})();
+</script>
+</body>
+</html>

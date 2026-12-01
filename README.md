@@ -58,8 +58,8 @@ The hosted server is free and needs no account or API key.
 
 | Endpoint | What it serves |
 |---|---|
-| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 34 core tools (recommended) |
-| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 206 tools |
+| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 37 core tools (recommended) |
+| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 209 tools |
 | `https://vgc-mcp.onrender.com/sse` | Legacy HTTP+SSE, for older clients |
 
 The core profile covers almost every question and keeps the tool list short,
@@ -192,6 +192,7 @@ drifts from the code).
 | Format and legality | `auto_detect_regulation_from_pokemon`, `set_session_regulation`, `validate_team_legality` |
 | Battle copilot | `start_battle`, `record_turn`, `suggest_next_move`, `end_battle` |
 | Learning | `welcome_new_user`, `show_capabilities`, `explain_vgc_term`, `analyze_replay` |
+| Interactive cards | `render_damage_calc`, `render_team_card`, `render_speed_tiers` |
 
 **Full profile (`/mcp/full`)**, grouped by module:
 
@@ -205,6 +206,29 @@ drifts from the code).
 | Regulation and legality | 19 | `list_available_regulations`, `get_format_rules`, `check_pokemon_legality` |
 | Battle and replays | 6 | `get_battle_state`, `analyze_replay` |
 | Learning, session and routing | 28 | glossary, stored "my Pokémon" context, `what_tool_should_i_use` |
+| Interactive cards (MCP Apps) | 3 | `render_damage_calc`, `render_team_card`, `render_speed_tiers` |
+
+### Interactive cards (MCP Apps)
+
+Three render tools draw an interactive card in the chat in clients that support
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude on web and
+desktop, ChatGPT):
+
+- `render_damage_calc`: HP bar with the min-max band, KO badge, all 16 rolls,
+  and Crit / Helping Hand / Screen toggles. All 8 combinations are computed up
+  front, so the toggles work offline.
+- `render_team_card`: six slots (item, ability, Tera or Mega Stone, nature,
+  EV or SP spread, moves) with the regulation and a legality badge.
+- `render_speed_tiers`: a speed ladder with Normal, Tailwind and Trick Room
+  views, condition tags and speed-tie flags.
+
+The data tools (`calculate_damage_output`, `validate_team_legality`,
+`compare_speed`, ...) stay UI-free. The model does the work with them, then
+calls a render tool to present the answer. Every render tool also returns the
+full result as text, so other clients see the same numbers. Clicking a roll,
+slot or toggle tells the model what the user is looking at. The cards are
+static HTML served as `ui://vgc-mcp/*.html` resources and make no network
+requests.
 
 ---
 

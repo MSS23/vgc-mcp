@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- MCP Apps interactive cards (spec 2026-01-26). Three new core tools,
+  `render_damage_calc`, `render_team_card` and `render_speed_tiers`, render a
+  damage card (HP bar, KO badge, 16 rolls, Crit / Helping Hand / Screen toggles
+  with all 8 combinations precomputed), a team card (six slots, regulation,
+  legality) and a speed ladder (Normal / Tailwind / Trick Room) in Claude and
+  ChatGPT. They return `structuredContent` plus a full text fallback; the cards
+  are `ui://vgc-mcp/*.html` resources served on `/mcp` and `/mcp/full`. Data
+  tools are unchanged. The damage handler gained an internal `critical_hit`
+  flag (default off) for the Crit variants. 209 tools; the core profile is 37.
+  `render_team_card` rejects a paste with more than 6 Pokemon instead of
+  truncating it, and every card's text fallback lists all displayed values
+  (types, modifiers, remaining HP, per-toggle headlines, each roll's % of HP).
 - `scripts/apply_regulation.py` adds a Champions regulation from its official
   roster in one command. The new entry is a superset of a parent regulation,
   the parent's end is closed at the new start, and the script prints the

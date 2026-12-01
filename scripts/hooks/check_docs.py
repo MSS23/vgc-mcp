@@ -34,6 +34,7 @@ DOC_MAP: dict[str, list[str]] = {
     "src/vgc_mcp/tools/": ["docs/api-reference.md", "README.md (tool tables)"],
     "src/vgc_mcp/profiles.py": ["README.md", "CLAUDE.md", "smithery.yaml"],
     "src/vgc_mcp/server.py": ["docs/deploy.md", "CLAUDE.md (Architecture)"],
+    "src/vgc_mcp/ui/": ["docs/user-guide.md (Interactive cards)", "README.md (Interactive cards)"],
     "src/vgc_mcp_core/presentation.py": ["CLAUDE.md (Damage Calculation Output Format)"],
     "src/vgc_mcp_core/rules/": ["CLAUDE.md (Reg MA/MB/MC)", "docs/vgc-guide.md"],
     "src/vgc_mcp_core/data/regulations.json": ["CLAUDE.md (Reg MA/MB/MC)", "docs/user-guide.md"],

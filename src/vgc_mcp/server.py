@@ -240,7 +240,7 @@ REGISTERED_TOOL_COUNT = len(mcp._tool_manager._tools)
 def _build_core_server(full: FastMCP) -> FastMCP:
     """Second server over the same registered tools, limited to CORE_TOOLS.
 
-    Tool and prompt objects are shared, not re-registered, so both servers run
+    Tool, prompt and resource objects are shared, not re-registered, so both servers run
     the same code and per-session state (keyed by the MCP request context)
     behaves identically on either endpoint.
     """
@@ -252,6 +252,9 @@ def _build_core_server(full: FastMCP) -> FastMCP:
     for name in sorted(CORE_TOOLS):
         core._tool_manager._tools[name] = full._tool_manager._tools[name]
     core._prompt_manager._prompts.update(full._prompt_manager._prompts)
+    # MCP Apps cards (ui:// resources) must be readable on /mcp too.
+    core._resource_manager._resources.update(full._resource_manager._resources)
+    core._resource_manager._templates.update(full._resource_manager._templates)
     return core
 
 

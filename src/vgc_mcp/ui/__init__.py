@@ -1,0 +1,85 @@
+"""MCP Apps UI resources (spec 2026-01-26) for the three render tools.
+
+Each card is a static HTML5 page shipped as package data. ``bridge.js`` and
+``base.css`` are inlined at load time so the page makes zero network requests
+and works under the host's default CSP. Data never goes into the HTML: it
+arrives through the ``ui/notifications/tool-result`` message and the page
+renders it with ``textContent``.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from importlib.resources import files
+from typing import Any, Callable
+
+from mcp.server.fastmcp import FastMCP
+
+UI_MIME_TYPE = "text/html;profile=mcp-app"
+
+# card id -> (resource title, description)
+CARDS: dict[str, tuple[str, str]] = {
+    "damage-calc": (
+        "Damage calc card",
+        "Interactive damage calc: HP bar, KO badge, 16 rolls, Crit/Helping Hand/Screen toggles.",
+    ),
+    "team-card": (
+        "Team card",
+        "Six team slots with items, abilities, Tera or Mega Stone, spreads, moves and legality.",
+    ),
+    "speed-tiers": (
+        "Speed tier ladder",
+        "Speed ladder with Normal, Tailwind and Trick Room views.",
+    ),
+}
+
+
+def resource_uri(card: str) -> str:
+    return f"ui://vgc-mcp/{card}.html"
+
+
+def tool_meta(card: str) -> dict[str, Any]:
+    """Tool ``_meta`` linking a render tool to its card (plus the flat compat key)."""
+    uri = resource_uri(card)
+    return {"ui": {"resourceUri": uri, "visibility": ["model", "app"]}, "ui/resourceUri": uri}
+
+
+def _read(name: str) -> str:
+    return files(__name__).joinpath(name).read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=None)
+def load_card_html(card: str) -> str:
+    """Full HTML document for ``card`` with the shared CSS and bridge inlined."""
+    from vgc_mcp import __version__
+
+    if card not in CARDS:
+        raise KeyError(card)
+    bridge = _read("bridge.js").replace("__VGC_VERSION__", __version__)
+    return (
+        _read(f"{card}.html")
+        .replace("/*VGC_BASE_CSS*/", _read("base.css"))
+        .replace("/*VGC_BRIDGE_JS*/", bridge)
+    )
+
+
+def _reader(card: str) -> Callable[[], str]:
+    # FastMCP treats a function with parameters as a URI template, so bind the
+    # card through a closure instead of an argument.
+    def read() -> str:
+        return load_card_html(card)
+
+    return read
+
+
+def register_ui_resources(mcp: FastMCP) -> None:
+    """Register every card as a ``ui://`` resource on ``mcp``."""
+    for card, (title, description) in CARDS.items():
+        mcp.resource(
+            resource_uri(card),
+            name=card,
+            title=title,
+            description=description,
+            mime_type=UI_MIME_TYPE,
+            meta={"ui": {"prefersBorder": True}},
+        )(_reader(card))
