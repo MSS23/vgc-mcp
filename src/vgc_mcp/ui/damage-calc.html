@@ -72,6 +72,7 @@
 <body>
 <div class="card">
   <div class="topbar"><span id="sync-badge" class="sync-badge"></span><label for="lang" data-i18n="language">Language</label><span id="lang-slot"></span></div>
+  <p id="lang-note" class="small muted hidden"></p>
   <div id="live" class="sr-only" role="status" aria-live="polite"></div>
   <div id="waiting" class="waiting" data-i18n="waiting">Waiting for damage calc data…</div>
   <div id="app" class="hidden">
@@ -90,7 +91,7 @@
       <div class="hpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div>
       <div class="hplabels"><span id="hpleft"></span><span id="hpdmg"></span></div>
       <div class="small muted" id="odds"></div>
-      <div class="rolls" id="rolls" role="group" aria-label="16 damage rolls"></div>
+      <div class="rolls" id="rolls" role="group" aria-label="16 damage rolls" data-i18n-aria="rolls_group"></div>
       <div class="small muted" id="rollinfo"></div>
     </div>
     <div id="takeaway" class="takeaway hidden"></div>
@@ -150,7 +151,7 @@
   "use strict";
   var A = window.VGCApp, el = A.el, t = A.t;
   var S = { data: null, crit: false, hh: false, screen: false, roll: null, edited: false, busy: false,
-            threshold: "100", speed: "", cb: {} };
+            threshold: "100", speed: "", cb: {}, seq: 0, inflight: null, userLang: false, byLang: {} };
   var $ = function (id) { return document.getElementById(id); };
   /* Mirrors render_tools.pct_of / fmt_pct: truncate to 0.1 like the engine. */
   function pctOf(d, hp) { return hp > 0 ? Math.floor((d / hp) * 1000) / 10 : 0; }
@@ -506,13 +507,18 @@
     return s;
   }
   /* Picker groups from structuredContent.pickers (v3 flat lists as a fallback). */
+  /* Option labels follow the card language even before the server answers: values are
+   * canonical English names, so English shows the value; "None" is a label, never a name. */
+  function localOpt(o) {
+    return { value: o.value, label: o.value === "None" ? t("none") : A.lang === "en" ? o.value : o.label || o.value };
+  }
   function groupsFor(list, extra) {
-    var gs = (list || []).map(function (g) { return { label: t(g.key), options: g.options || [] }; });
-    if (extra && extra.length) gs.push({ label: t("all_items"), options: extra });
+    var gs = (list || []).map(function (g) { return { label: t(g.key), options: (g.options || []).map(localOpt) }; });
+    if (extra && extra.length) gs.push({ label: t("all_items"), options: extra.map(localOpt) });
     return gs;
   }
   function flatGroup(values) {
-    return [{ label: t("common"), options: (values || []).map(function (v) { return { value: v, label: v }; }) }];
+    return [{ label: t("common"), options: (values || []).map(function (v) { return localOpt({ value: v, label: v }); }) }];
   }
   function pickerField(id, label, groups, value) {
     var wrap = el("div", "ed-f");
@@ -523,13 +529,33 @@
     wrap.appendChild(S.cb[id].node);
     return wrap;
   }
+  /* Native <select> (browser chevron, works in every sandboxed frame) for short lists like abilities. */
+  function selectField(id, label, groups, value, note) {
+    var wrap = el("div", "ed-f"), l = el("label", null, label), s = el("select"), n = 0;
+    l.setAttribute("for", id);
+    s.id = id;
+    groups.forEach(function (g) {
+      if (!(g.options || []).length) return;
+      var og = document.createElement("optgroup");
+      og.label = g.label;
+      g.options.forEach(function (o) { og.appendChild(opt(o.value, o.label)); n += 1; });
+      s.appendChild(og);
+    });
+    if (!n && value) { s.appendChild(opt(value)); n = 1; note = note || t("ability_unknown"); }
+    if (!n) { s.appendChild(opt("", "—")); note = note || t("ability_unknown"); }
+    s.value = value || (n ? s.options[0].value : "");
+    wrap.appendChild(l);
+    wrap.appendChild(s);
+    wrap.appendChild(el("span", "cb-hint", note || t("n_options", { n: n })));
+    return wrap;
+  }
   function spreadValues(str) {
     var nums = String(str || "").split(" ")[0].split("/");
     return STATS.map(function (_, i) { var n = parseInt(nums[i], 10); return isNaN(n) ? 0 : n; });
   }
 
-  function sideFields(side, d) {
-    var inp = d.inputs, caps = d.spread_caps, pre = "ed-" + side + "-", pk = d.pickers || {};
+  function sideFields(side, d, inp) {
+    var caps = d.spread_caps, pre = "ed-" + side + "-", pk = d.pickers || {};
     var who = side === "attacker" ? t("attacker") : t("defender");
     var fs = el("fieldset", "ed-side");
     fs.appendChild(el("legend", null, who + " · " + d[side].display));
@@ -541,7 +567,8 @@
     var items = pk[side + "_item"] ? groupsFor(pk[side + "_item"], pk.items_all) : flatGroup(["None"].concat((d.item_options || {})[side] || []));
     fs.appendChild(pickerField(pre + "item", t("item"), items, inp[side + "_item"] || "None"));
     var abil = pk[side + "_ability"] ? groupsFor(pk[side + "_ability"]) : flatGroup((d.ability_options || {})[side] || []);
-    fs.appendChild(pickerField(pre + "ability", t("ability"), abil, inp[side + "_ability"] || ""));
+    fs.appendChild(selectField(pre + "ability", t("ability"), abil, inp[side + "_ability"] || d[side].ability || "",
+                               pk[side + "_ability_known"] === false ? t("ability_unknown") : ""));
 
     var sp = el("div", "ed-spread");
     sp.setAttribute("role", "group");
@@ -579,8 +606,8 @@
     fs.appendChild(field(t("stage", { stat: stat }), stageSel));
     var chips = el("div", "chips");
     var presets = side === "attacker"
-      ? [[-1, "-1 Intimidate"], [1, "+1"], [2, "+2"], [0, "Reset"]]
-      : [[1, "+1"], [2, "+2"], [-1, "-1"], [0, "Reset"]];
+      ? [[-1, "-1 " + t("int_toggle")], [1, "+1"], [2, "+2"], [0, t("stage_reset")]]
+      : [[1, "+1"], [2, "+2"], [-1, "-1"], [0, t("stage_reset")]];
     presets.forEach(function (p) {
       var b = el("button", "btn", p[1]);
       b.type = "button";
@@ -598,9 +625,12 @@
     return fs;
   }
 
-  function fillEditor(d) {
+  /* inp: form values to show (default: the tool's inputs); a language switch passes the
+   * current form so unsaved edits survive the rebuild. */
+  function fillEditor(d, inp) {
     var ed = $("editor");
     if (!d.inputs || !d.spread_caps) { ed.classList.add("hidden"); return; }
+    inp = inp || d.inputs;
     ed.classList.remove("hidden");
     var c = d.spread_caps, reg = d.regulation || {};
     $("ed-unit").textContent = (reg.name ? reg.name + ": " : "") +
@@ -609,15 +639,15 @@
     var slot = $("ed-move-slot");
     A.clear(slot);
     var mg = d.pickers && d.pickers.move ? groupsFor(d.pickers.move) : flatGroup(d.move_options);
-    S.cb.move = A.combobox({ id: "ed-move", label: t("move"), groups: mg, value: d.inputs.move_name || d.move.display_en || d.move.display });
+    S.cb.move = A.combobox({ id: "ed-move", label: t("move"), groups: mg, value: inp.move_name || d.move.display_en || d.move.display });
     slot.appendChild(S.cb.move.node);
-    $("ed-target").value = d.inputs.is_spread ? "spread" : "single";
-    $("ed-weather").value = d.inputs.weather || "";
-    $("ed-terrain").value = d.inputs.terrain || "";
+    $("ed-target").value = inp.is_spread ? "spread" : "single";
+    $("ed-weather").value = inp.weather || "";
+    $("ed-terrain").value = inp.terrain || "";
     var sides = $("ed-sides");
     A.clear(sides);
-    sides.appendChild(sideFields("attacker", d));
-    sides.appendChild(sideFields("defender", d));
+    sides.appendChild(sideFields("attacker", d, inp));
+    sides.appendChild(sideFields("defender", d, inp));
     speedPicker(d);
     validate();
   }
@@ -669,7 +699,7 @@
       args[side + "_nature"] = $(pre + "nature").value;
       args[side + "_spread"] = readSpread(side).join("/") + " " + d.spread_caps.unit;
       args[side + "_item"] = (S.cb[pre + "item"] && S.cb[pre + "item"].value()) || "None";
-      var ab = S.cb[pre + "ability"] && S.cb[pre + "ability"].value();
+      var ab = $(pre + "ability").value;
       if (ab) args[side + "_ability"] = ab;
       var sv = $(pre + "stage").value;
       if (sv !== "") args[side + "_stage"] = parseInt(sv, 10) || 0; /* omitted = auto */
@@ -681,6 +711,53 @@
     if (tr) args.terrain = tr;
     return args;
   }
+
+  /* The editor's current values in `inputs` shape (auto stage / no Tera / no weather kept explicit). */
+  function formInputs() {
+    var a = editedArgs(), f = {};
+    Object.keys(S.data.inputs).forEach(function (k) { f[k] = S.data.inputs[k]; });
+    Object.keys(a).forEach(function (k) { f[k] = a[k]; });
+    ["attacker", "defender"].forEach(function (side) {
+      var sv = $("ed-" + side + "-stage").value, tera = $("ed-" + side + "-tera");
+      f[side + "_stage"] = sv === "" ? null : parseInt(sv, 10) || 0;
+      if (tera) f[side + "_tera_type"] = tera.value || null;
+      f[side + "_ability"] = a[side + "_ability"] || null;
+    });
+    f.weather = a.weather || null;
+    f.terrain = a.terrain || null;
+    return f;
+  }
+
+  /* What decides the numbers: the tool arguments minus the language and the client-side
+   * toggles (every toggle variant is already in the payload). */
+  /* Cache key: every tool argument except the language. Solver flags are read from the
+   * payload itself (solverArgs), so a request and the card it produced key the same way. */
+  var SOLVER_KEYS = ["solve_survival", "survival_threshold", "speed_target", "solve_ko", "meta_check"];
+  function solverArgs(d) {
+    var a = {};
+    if (d && d.survival) {
+      a.solve_survival = true;
+      a.survival_threshold = String(d.survival.threshold || "100");
+      if (d.survival.speed && d.survival.speed.target) a.speed_target = String(d.survival.speed.target);
+    }
+    if (d && d.ko_solver && d.ko_solver.goal) a.solve_ko = d.ko_solver.goal;
+    if (d && d.meta_check) a.meta_check = true;
+    return a;
+  }
+  function withSolvers(args, d) {
+    var a = {};
+    Object.keys(args).forEach(function (k) { if (SOLVER_KEYS.indexOf(k) < 0) a[k] = args[k]; });
+    var sv = solverArgs(d);
+    Object.keys(sv).forEach(function (k) { a[k] = sv[k]; });
+    return a;
+  }
+  function sigOf(args) {
+    var keep = {};
+    Object.keys(args).sort().forEach(function (k) { if (k !== "lang") keep[k] = args[k]; });
+    return JSON.stringify(keep);
+  }
+  /* The card as shown: the form plus the solvers behind the payload on screen. */
+  function formSig() { return sigOf(withSolvers(editedArgs(), S.data)); }
 
   /* One line a user can paste back to Claude when the host can't run the tool. */
   function summarize(a) {
@@ -753,8 +830,28 @@
    * re-renders from the tool's structuredContent. */
   function recalc(opts) {
     opts = opts || {};
-    if (S.busy || !validate()) return;
-    var args = editedArgs();
+    /* A language switch never waits: it supersedes the call in flight (keeping its solver
+     * flags) so a slow older response can't land after it. Anything else waits its turn. */
+    if (opts.lang && S.busy && S.inflight) {
+      var merged = {};
+      Object.keys(S.inflight).forEach(function (k) { merged[k] = S.inflight[k]; });
+      merged.lang = opts.lang;
+      opts = merged;
+    } else if (S.busy && !opts.lang) return;
+    if (!validate()) {
+      if (!opts.lang) return;
+      /* Invalid form: no call, but whatever is in flight is now stale (it would reset the edit). */
+      S.seq += 1;
+      S.inflight = null;
+      setBusy(false);
+      langNote();
+      return;
+    }
+    var token = ++S.seq;
+    S.inflight = opts;
+    /* A plain language switch re-runs the solvers already on screen, so the new-language
+     * card shows the same results (and keys the same as the cache). */
+    var args = Object.keys(opts).join() === "lang" ? withSolvers(editedArgs(), S.data) : editedArgs();
     if (opts.solve) {
       args.solve_survival = true;
       args.survival_threshold = S.threshold;
@@ -768,7 +865,13 @@
     S.metaBusy = !!opts.meta;
     setBusy(true);
     A.callTool("render_damage_calc", args).then(function (data) {
+      if (token !== S.seq) return; /* superseded by a newer request (e.g. another language) */
       if (!data || !data.variants) throw new Error("The tool returned no card data");
+      S.inflight = null;
+      $("lang-note").classList.add("hidden");
+      /* One copy per language, tagged with the inputs that produced it; a switch only
+       * reuses a copy whose inputs match the form (see applyLanguage). */
+      S.byLang[data.lang || "en"] = { data: data, sig: sigOf(withSolvers(args, data)) };
       S.data = data;
       S.edited = !opts.lang || S.edited;
       S.roll = null;
@@ -789,8 +892,10 @@
         opts.intimidate ? "User turned the defender's Intimidate " + (S.intimidate !== false ? "on" : "off") :
         opts.applied ? "User applied the solved spread and recalculated" : "User edited the damage card and recalculated");
     }).catch(function (err) {
+      if (token !== S.seq) return;
+      S.inflight = null;
       setBusy(false);
-      if (opts.lang) return; /* labels already switched; names stay as they were */
+      if (opts.lang) { langNote(); return; } /* labels already switched; names stay as they were */
       if (err && (err.code === "unsupported" || err.code === "timeout")) {
         var fb = $("ed-fallback");
         fb.textContent = (err.code === "timeout" ? t("timed_out") : t("no_host")) +
@@ -809,9 +914,8 @@
     if (!text) return;
     A.copyText(text, $("copy-fallback")).then(function (r) {
       if (r !== "copied") return;
-      var label = btn.textContent;
       btn.textContent = t("copied");
-      setTimeout(function () { btn.textContent = label; }, 1500);
+      setTimeout(function () { btn.textContent = t(btn.getAttribute("data-i18n")); }, 1500);
     });
   }
   $("copy-paste").addEventListener("click", function () { copyFrom($("copy-paste"), S.data && S.data.pokepaste && S.data.pokepaste.both); });
@@ -843,26 +947,55 @@
       fb.classList.remove("hidden");
     });
   });
-  /* Language: labels switch at once; names come back localized via tools/call. */
-  $("lang-slot").appendChild(A.langSelect("lang", function (code) {
-    $("lang").setAttribute("aria-label", A.t("language"));
+  /* Every label, synchronously, from the inlined table: data-i18n / data-i18n-aria nodes
+   * (A.setLang), then the JS-built ones (render + editor rebuilt from the current form,
+   * so unsaved edits survive). Never waits on the server; English restores English. */
+  function applyLanguage(code) {
+    var form = S.data && S.data.inputs && $("ed-attacker-s0") ? formInputs() : null;
+    var sig = form ? formSig() : null;
     A.setLang(code);
+    $("lang").value = A.lang;
+    $("lang").setAttribute("aria-label", t("language"));
+    /* Messages built in the old language go; they'd stay untranslated otherwise. */
+    ["ed-error", "ed-fallback", "copy-fallback", "lang-note"].forEach(function (id) { $(id).classList.add("hidden"); });
+    $("ed-status").textContent = "";
     if (!S.data) return;
+    /* Names already known in this language, but only for the exact matchup in the form:
+     * never roll back an edited item / spread / result to an older copy. */
+    var hit = S.byLang[A.lang];
+    if (hit && sig !== null && hit.sig === sig) S.data = hit.data;
     render();
-    fillEditor(S.data);
+    fillEditor(S.data, form);
+    if (S.busy) setBusy(true); /* busy labels in the new language */
+  }
+  function langNote() {
+    var n = $("lang-note");
+    n.textContent = t("names_later");
+    n.classList.remove("hidden");
+    A.announce(n.textContent);
+  }
+  /* Language: labels switch at once; names come back localized via tools/call with the
+   * explicit code ("en" included), guarded by a request token. */
+  $("lang-slot").appendChild(A.langSelect("lang", function (code) {
+    S.userLang = true;
+    applyLanguage(code);
+    $("lang-note").classList.add("hidden");
+    if (!S.data) return;
     if (A.canCallTools() && S.data.inputs) recalc({ lang: code });
-    else pushState("User switched the damage card to " + code);
+    else { langNote(); pushState("User switched the damage card to " + A.lang); }
   }));
 
   A.start({
     onInput: function (args) {
       if (S.data || !args) return;
-      $("waiting").textContent = "Calculating " + (args.attacker_name || "") + " vs " + (args.defender_name || "") + "…";
+      $("waiting").textContent = t("calculating", { a: args.attacker_name || "", d: args.defender_name || "" });
     },
     onResult: function (data) {
       if (!data || !data.variants) return;
+      /* A replayed result in another language never overrides the user's choice. */
+      if (S.userLang && S.data && (data.lang || "en") !== A.lang) return;
       S.data = data;
-      A.setLang(data.lang || "en");
+      if (!S.userLang) A.setLang(data.lang || "en");
       $("lang").value = A.lang;
       $("lang").setAttribute("aria-label", t("language"));
       S.intimidate = (data.inputs || {}).apply_intimidate !== false;
@@ -876,6 +1009,8 @@
       $("app").classList.remove("hidden");
       render();
       fillEditor(data);
+      S.byLang = {};
+      if (data.inputs && data.spread_caps) S.byLang[data.lang || "en"] = { data: data, sig: formSig() }; /* S.data is data */
     },
     onError: function () { $("waiting").textContent = t("calc_failed"); },
     onCancelled: function () { $("waiting").textContent = t("cancelled"); }

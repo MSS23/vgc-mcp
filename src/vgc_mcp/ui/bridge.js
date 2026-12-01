@@ -12,6 +12,7 @@
   var TOOL_TIMEOUT_MS = 30000; /* 8 calcs plus a Render free-plan cold start */
   var CONTEXT_TIMEOUT_MS = 10000; /* ui/update-model-context answer, else "not synced" */
   var lastSize = { width: 0, height: 0 };
+  var syncState = null; /* last trackSync outcome {ok, time}, re-rendered on a language switch */
   var SPRITE_PREFIX = "https://play.pokemonshowdown.com/sprites/";
   var I18N = /*VGC_I18N*/null; /* card labels in 9 languages, inlined from ui/i18n_strings.json */
 
@@ -58,6 +59,14 @@
   function reducedMotion() {
     try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
     catch (e) { return false; }
+  }
+
+  /* Sync pill text from the stored outcome, in the current language. */
+  function paintSync() {
+    var badge = document.getElementById("sync-badge");
+    if (!badge || !syncState) return;
+    badge.textContent = syncState.ok ? window.VGCApp.t("synced", { time: syncState.time }) : window.VGCApp.t("not_synced");
+    badge.className = "sync-badge " + (syncState.ok ? "synced" : "unsynced");
   }
 
   function notify(method, params) {
@@ -176,8 +185,8 @@
         if (!badge) return ok;
         if (ok) {
           var d = new Date(), hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
-          badge.textContent = A.t("synced", { time: hh + ":" + mm });
-          badge.className = "sync-badge synced";
+          syncState = { ok: true, time: hh + ":" + mm };
+          paintSync();
           if (!reducedMotion()) {
             badge.classList.remove("pulse");
             void badge.offsetWidth; /* restart the pulse */
@@ -185,8 +194,8 @@
           }
           A.announce(badge.textContent);
         } else if (host) {
-          badge.textContent = A.t("not_synced");
-          badge.className = "sync-badge unsynced";
+          syncState = { ok: false };
+          paintSync();
         }
         return ok;
       });
@@ -264,6 +273,7 @@
       for (var i = 0; i < nodes.length; i++) nodes[i].textContent = window.VGCApp.t(nodes[i].getAttribute("data-i18n"));
       nodes = document.querySelectorAll("[data-i18n-aria]");
       for (var j = 0; j < nodes.length; j++) nodes[j].setAttribute("aria-label", window.VGCApp.t(nodes[j].getAttribute("data-i18n-aria")));
+      paintSync();
     },
     /* <select> of the 9 card languages, each named in its own language. */
     langSelect: function (id, onChange) {
@@ -280,17 +290,20 @@
       s.addEventListener("change", function () { onChange(s.value); });
       return s;
     },
-    /* Accessible searchable combobox (ARIA 1.2 pattern): the input filters, the
-     * listbox holds grouped options, aria-activedescendant follows the arrow keys.
-     * Only listed options can be chosen; typed text never becomes the value
-     * (blur / Escape restore the selected option's label). o = {id, label, groups:
+    /* Accessible searchable dropdown (ARIA 1.2 combobox): a bordered field with a
+     * chevron button; clicking or focusing it opens the full grouped list at once,
+     * typing filters, aria-activedescendant follows the arrow keys. Only listed
+     * options can be chosen; typed text never becomes the value (blur / Escape
+     * restore the selected option's label). o = {id, label, groups:
      * [{label, options: [{value, label}]}], value, onChange}. */
     combobox: function (o) {
       var A = window.VGCApp, MAX = 300;
       var wrap = A.el("div", "cb");
+      var row = A.el("div", "cb-row");
       var input = A.el("input", "cb-input");
+      var btn = A.el("button", "cb-btn");
       var list = A.el("ul", "cb-list hidden");
-      var lbId = o.id + "-lb", flat = [], active = -1, selected = null, open = false;
+      var lbId = o.id + "-lb", flat = [], active = -1, selected = null, open = false, total = 0;
       input.id = o.id;
       input.type = "text";
       input.setAttribute("role", "combobox");
@@ -306,8 +319,13 @@
       if (o.label) list.setAttribute("aria-label", o.label);
       function fold(s) { return String(s || "").normalize("NFKC").toLowerCase().replace(/[\s\-_'’.·・]/g, ""); }
       (o.groups || []).forEach(function (g) {
-        (g.options || []).forEach(function (op) { if (!selected && op.value === o.value) selected = op; });
+        (g.options || []).forEach(function (op) { total += 1; if (!selected && op.value === o.value) selected = op; });
       });
+      /* The chevron is a pointer affordance; keyboard users open with ArrowDown / focus. */
+      btn.type = "button";
+      btn.tabIndex = -1;
+      btn.setAttribute("aria-label", A.t("show_options"));
+      btn.setAttribute("aria-controls", lbId);
       input.value = selected ? selected.label : "";
       function highlight(i) {
         active = i;
@@ -350,7 +368,7 @@
           list.appendChild(grp);
         });
         if (!flat.length) {
-          var none = A.el("li", "cb-empty", A.t("no_match"));
+          var none = A.el("li", "cb-empty", A.t(total ? "no_match" : "no_options"));
           none.setAttribute("role", "presentation");
           list.appendChild(none);
         }
@@ -377,8 +395,14 @@
         if (o.onChange) o.onChange(op.value);
       }
       input.addEventListener("input", function () { show(input.value); });
-      input.addEventListener("focus", function () { input.select && input.select(); });
+      input.addEventListener("focus", function () { input.select && input.select(); if (!open) show(""); });
       input.addEventListener("click", function () { if (!open) show(""); });
+      btn.addEventListener("mousedown", function (ev) { ev.preventDefault(); /* keep focus where it is */ });
+      btn.addEventListener("click", function () {
+        if (open) { hide(true); return; }
+        if (document.activeElement !== input) input.focus(); /* focus opens the list */
+        if (!open) show("");
+      });
       input.addEventListener("keydown", function (ev) {
         if (ev.key === "ArrowDown") { ev.preventDefault(); if (!open) show(""); else highlight(Math.min(active + 1, flat.length - 1)); }
         else if (ev.key === "ArrowUp") { ev.preventDefault(); if (open) highlight(Math.max(active - 1, 0)); }
@@ -387,8 +411,11 @@
         else if (ev.key === "Tab") { if (open) hide(true); }
       });
       input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input) hide(true); }, 0); });
-      wrap.appendChild(input);
+      row.appendChild(input);
+      row.appendChild(btn);
+      wrap.appendChild(row);
       wrap.appendChild(list);
+      wrap.appendChild(A.el("span", "cb-hint", A.t("n_options", { n: total })));
       return {
         node: wrap,
         input: input,

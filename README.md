@@ -236,7 +236,14 @@ desktop, ChatGPT):
   (9 languages; localized names accepted on all three cards). Copy Pokepaste /
   Copy matchup buttons use the server-built `pokepaste` and `matchup_text`, a
   "Synced to Claude" pill confirms each `ui/update-model-context`, and one
-  polite live region announces results for screen readers. The defender's
+  polite live region announces results for screen readers. v5 (card URIs
+  `.../v5.html`) fixes the language switch (labels swap client-side at once;
+  names follow through a request-token-guarded `tools/call` with an explicit
+  `lang`, so a slow older answer can't land after a newer choice) and makes the
+  pickers real dropdowns: moves and items open their full list on click (chevron,
+  option count), abilities are a native `<select>` of the species' abilities from
+  an offline table (`scripts/build_species_abilities.py`), so they never wait
+  on PokeAPI or Smogon. The defender's
   Intimidate is applied to the attacker by default (`apply_intimidate`; Defiant,
   Competitive, Guard Dog, Clear Amulet and blockers handled) with a badge and
   toggle; any explicit `attacker_stage` (0 included) overrides it.

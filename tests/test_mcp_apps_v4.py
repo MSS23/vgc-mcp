@@ -431,7 +431,8 @@ def test_card_uses_comboboxes_not_free_text():
         assert marker in html, marker
     assert "<datalist" not in html and 'list="ed-move-list"' not in html
     # values sent to the tool come from the chosen option, never the typed text
-    assert "S.cb.move.value()" in html and 'S.cb[pre + "item"].value()' in html and 'S.cb[pre + "ability"].value()' in html
+    # v5: abilities are a native <select> of the species' abilities (value = a listed option)
+    assert "S.cb.move.value()" in html and 'S.cb[pre + "item"].value()' in html and '$(pre + "ability").value' in html
     assert '$("ed-move").value' not in html and '$(pre + "item").value' not in html
     assert "input.value = selected ? selected.label" in html  # blur / Escape restore the chosen option
     assert re.search(r"\.cb-opt \{[^}]*min-height: 44px", html)
@@ -552,11 +553,12 @@ def test_no_new_model_visible_tools():
 # ------------------------------------------------------------- D6: v4 URIs
 
 
-def test_card_uris_are_v4():
-    assert UI_ASSET_VERSION == "v4"
-    assert resource_uri("damage-calc") == "ui://vgc-mcp/damage-calc/v4.html"
-    assert resource_uri("team-card") == "ui://vgc-mcp/team-card/v4.html"
-    assert resource_uri("speed-tiers") == "ui://vgc-mcp/speed-tiers/v4.html"
+def test_card_uris_are_versioned():
+    # v5 bumped the cards (language switch fix, dropdown pickers); hosts cache by URI
+    assert UI_ASSET_VERSION == "v5"
+    assert resource_uri("damage-calc") == "ui://vgc-mcp/damage-calc/v5.html"
+    assert resource_uri("team-card") == "ui://vgc-mcp/team-card/v5.html"
+    assert resource_uri("speed-tiers") == "ui://vgc-mcp/speed-tiers/v5.html"
 
 
 # ------------------------------------------------------------- addendum A: accessibility
@@ -602,9 +604,12 @@ def test_synced_badge_only_after_success():
     html = load_card_html("damage-calc")
     start = html.index("trackSync: function")
     body = html[start:html.index("copyText: function", start)]
-    ok_at, synced_at = body.index("if (ok) {"), body.index('A.t("synced"')
+    # v5: the pill text is painted from the stored outcome (paintSync), so a language switch repaints it
+    ok_at, synced_at = body.index("if (ok) {"), body.index("syncState = { ok: true")
     assert ok_at < synced_at < body.index("} else if (host) {")
-    assert 'A.t("not_synced")' in body and "reducedMotion()" in body and "A.announce(badge.textContent)" in body
+    assert "syncState = { ok: false }" in body and "reducedMotion()" in body and "A.announce(badge.textContent)" in body
+    paint = html[html.index("function paintSync"):html.index("function notify")]
+    assert 'VGCApp.t("synced"' in paint and 'VGCApp.t("not_synced")' in paint
     assert "prefers-reduced-motion: reduce) { .sync-badge.pulse { animation: none; }" in html
 
 

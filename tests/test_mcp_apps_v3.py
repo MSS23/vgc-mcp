@@ -25,7 +25,7 @@ RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-c
 # Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js,
 # base.css or i18n_strings.json (inlined into every card) changes, then record
 # the new version and hash here.
-RECORDED_UI = ("v4", "ecf5f42022d4a1f24d67a1c40491c543f128abfc7a578215165d8a444d68593d")
+RECORDED_UI = ("v5", "f4a01f0d5ae35f530140b481e732320505c808f0460130517483fc4f690fd846")
 
 
 def ui_assets_hash() -> str:
@@ -310,7 +310,7 @@ def test_editor_markup():
     assert 'class="alert hidden" role="alert"' in html
     assert 'aria-busy' in html
     for control in ("ed-move", "ed-weather", "ed-terrain", "ed-target", '"nature"', '"item"', '"ability"',
-                    '"stage"', '"tera"', "-1 Intimidate", "spread_caps", "per_stat"):
+                    '"stage"', '"tera"', '"-1 " + t("int_toggle")', "spread_caps", "per_stat"):
         assert control in html, control
     assert '"recalc with: "' in html
     assert "For your edited matchup" in html  # model takeaway never presented as the edited result
@@ -581,7 +581,8 @@ async def test_stalled_smogon_does_not_stall_the_card(review_api, team_manager, 
     assert asyncio.get_running_loop().time() - started < 2
     data = result.structuredContent
     assert not result.isError and data["move_options"] == ["Psyshock"]
-    assert data["ability_options"]["attacker"] == ["Trace"]
+    # v5: abilities come from the offline table, so a stalled Smogon no longer empties them
+    assert data["ability_options"]["attacker"] == ["Trace", "Synchronize", "Telepathy"]
 
 
 def test_roll_inspect_keeps_the_full_matchup():

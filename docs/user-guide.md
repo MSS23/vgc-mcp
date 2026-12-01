@@ -211,11 +211,15 @@ answers show up as an interactive card instead of plain text:
   first, then fits the bulk in what is left, or says it can't do both.
   **KO this target** finds the least Attack / Sp. Atk to OHKO or 2HKO the
   defender, with **Apply attacker spread**. **Check vs meta** runs the
-  defender against the top 8 attackers in current usage. Moves, items and
-  abilities are picked from searchable lists, so a typo can't slip in. Use
-  the **Language** menu for English, 日本語, Español, 한국어, Français, Deutsch,
-  Italiano, 简体中文 or 繁體中文; you can also just type Pokémon, moves and items
-  in your language.
+  defender against the top 8 attackers in current usage. Moves and items are
+  dropdowns: tap the field or its arrow to see the whole list (common picks
+  first, then every move the Pokémon learns or every legal item, including
+  its Mega Stones), or type to filter. Abilities are a plain dropdown of that
+  Pokémon's own abilities. Use the **Language** menu for English, 日本語,
+  Español, 한국어, Français, Deutsch, Italiano, 简体中文 or 繁體中文: every label
+  switches at once, and names follow a moment later (if that fails, they
+  update on your next recalc). You can also just type Pokémon, moves and
+  items in your language.
   **Copy Pokepaste** copies both sets for Showdown's teambuilder and **Copy
   matchup** copies a one-line calc. If the defender has Intimidate, the card
   applies it to the attacker (shown as a badge such as "Intimidate (-1 Atk)" or
