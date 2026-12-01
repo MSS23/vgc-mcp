@@ -274,7 +274,7 @@ def test_roll_pct_matches_card_rounding():
 
 
 def test_parse_spread():
-    assert parse_spread("4/252/0/0/0/252")["attack"] == 252
+    assert parse_spread("4/252/0/0/0/252")["values"]["attack"] == 252
     assert parse_spread(None) is None
     with pytest.raises(ValueError):
         parse_spread("4/252/0/0/0/300")

@@ -8,6 +8,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- MCP Apps v3: the damage card has a collapsible **Customize matchup** panel
+  (move, items with the species' legal Mega Stones, abilities, all 25 natures,
+  SP or EV spread with caps checked in the card and on the server, attack and
+  defense stages with a "-1 Intimidate" chip, Tera outside Champions, weather,
+  terrain, single or spread target). **Recalculate** calls
+  `render_damage_calc` through the host (`tools/call`, 30 s timeout), redraws
+  the whole card, and sends the edited matchup to the model with
+  `ui/update-model-context`. Errors show inline without clearing the card;
+  hosts without `serverTools` get the exact matchup to ask for. The payload
+  adds `inputs` (callable as-is), `move_options`, `item_options`,
+  `ability_options`, `natures`, `spread_caps`, `spread_unit`, `regulation`
+  and `tera_allowed`; option lists stay out of the text fallback.
+- Damage card survival solver: **Survive this hit** calls `render_damage_calc`
+  with the new `solve_survival` flag, which finds the defender's minimum
+  HP + Def (physical) / SpD (special) investment to survive every roll of the
+  active toggle set with the same engine call (SP 0-32 or EV 0/4/12..252 steps;
+  the defender's other stats are kept, so the budget is what they leave), or
+  says it can't. **Apply spread** loads it and recalculates; **Ask Claude to
+  optimize** sends the matchup as a `ui/message`. Edits, recalcs and solves
+  push the full matchup (both sets, move, field, stages, Tera, toggles,
+  regulation, result, solver result) via `ui/update-model-context`.
+  Psyshock, Psystrike and Secret Sword are solved, staged and labelled on
+  Def (the engine's `targets_physical_defense` flag), tapping a roll keeps
+  the full matchup in that context update, and editor suggestions (usage and
+  abilities) load concurrently within 3 s so a slow Smogon fetch can't push
+  the card past its timeout.
+- Card sprites fall back from the Showdown animated GIF to the gen5 PNG, the
+  dex PNG and the monogram (`sprite_urls` in every card payload); reduced
+  motion tries the PNGs first. The ani and dex sets lack the newer Champions
+  Megas, which gen5 has.
 - MCP Apps cards v2 polish: Pokemon Showdown sprites on all three cards
   (`sprite_url` per Pokemon in `structuredContent`, resolved by
   `vgc_mcp/ui/sprites.py`; type-coloured monogram fallback), declared through
@@ -50,6 +80,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a Docker image that is not published.
 
 ### Fixed
+- `render_damage_calc` read Champions Stat Point spreads as EVs: it passed
+  `2/32/0/0/0/32` through the `*_evs` parameters, which the engine converts
+  EV to SP, so 28 HP SP became 4 (Incineroar 174 HP instead of 198). It now
+  resolves the format like `calculate_damage_output`, sends SPs as `*_sps`,
+  accepts `SP`/`EV` suffixes and a leading nature, and rejects SP over 32 or
+  66 total, EVs over 252 or 508 total, and SPs in a mainline regulation.
+  The unit is shown on the card, in `spread_unit` and in the text fallback.
+- Hosts kept showing a cached older card after an update. Card URIs are now
+  versioned (`ui://vgc-mcp/damage-calc/v3.html`, from `UI_ASSET_VERSION`); a
+  test fails if `ui/*` assets change without a version bump.
 - Damage card percentages disagreed (headline 76.7%, badge 76.8%): the card
   re-rounded half-up while the engine truncates like Showdown. Headline, KO
   badge, HP bar, rolls and text now share one truncating helper, and the

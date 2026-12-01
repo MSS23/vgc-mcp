@@ -100,7 +100,7 @@ src/
 └── vgc_mcp/              # MCP server (209 tools) — entry: vgc-mcp / vgc-mcp-http
     ├── server.py         # FastMCP setup, registration, core + full servers, HTTP app
     ├── profiles.py       # CORE_TOOLS (served at /mcp) and FULL_TOOL_COUNT
-    ├── ui/               # MCP Apps cards (ui://vgc-mcp/*.html) for render_tools.py
+    ├── ui/               # MCP Apps cards (ui://vgc-mcp/<card>/<UI_ASSET_VERSION>.html) for render_tools.py
     └── tools/            # Thin register_*_tools(mcp, deps) wrappers
                           # Auto-discovered by tools/__init__.py
 ```
@@ -111,11 +111,23 @@ Never add UI meta to a data tool. Render tools reuse the data engines, return a
 `CallToolResult` with `structuredContent` plus a Markdown text block holding
 every displayed value, and point at static `ui/*.html` cards (bridge and CSS
 inlined at load, data rendered with `textContent` only). The only network
-fetch is Showdown sprites (`ui/sprites.py`, gen5 set), allowed by
-`_meta.ui.csp.resourceDomains` on each resource; `<img>` is built in JS with a
-monogram fallback. Damage percentages go through `pct_of`/`fmt_pct` (truncate
+fetch is Showdown sprites (`ui/sprites.py`: `sprite_urls` is the ani GIF ->
+gen5 PNG -> dex PNG chain, `sprite_url` its first entry), allowed by
+`_meta.ui.csp.resourceDomains` on each resource; `<img>` is built in JS and
+walks the chain on error, ending on a monogram (PNGs first under reduced
+motion). Damage percentages go through `pct_of`/`fmt_pct` (truncate
 like the engine), mirrored by `pctOf`/`fmtPct` in the card.
 `_build_core_server` copies resources so `/mcp` serves the cards.
+Card URIs carry `UI_ASSET_VERSION` (`ui/__init__.py`) because hosts cache by
+URI: bump it and the recorded hash in `tests/test_mcp_apps_v3.py` whenever any
+`ui/*` asset changes. The damage card's Customize panel re-calls
+`render_damage_calc` via `tools/call` (`VGCApp.callTool` in `bridge.js`) with
+the payload's `inputs`; spreads go through `parse_spread`, which picks SP vs EV
+with the same `detect_champions_format` the engine uses and passes SPs as
+`*_sps` (never as `*_evs`, which the engine would convert). The card's
+Survive button passes `solve_survival=true`; `render_tools.solve` searches HP x
+Def/SpD on the same engine call with the card's resolved `inputs` (no new tool,
+so no UI meta on a data tool).
 
 **Where to put new code:**
 - New calc/data logic → `vgc_mcp_core/`

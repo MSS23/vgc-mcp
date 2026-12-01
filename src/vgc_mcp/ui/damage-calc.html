@@ -26,6 +26,33 @@
 .roll.ko { border: 2px solid var(--bad-bg); }
 .roll[aria-pressed="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
 .roll[aria-pressed="true"] .p { color: var(--btn-on-fg); }
+/* Customize matchup editor */
+.editor { margin-top: 12px; padding: 0; }
+.editor > summary { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; font-weight: 700; cursor: pointer; list-style: none; color: var(--btn-fg); }
+.editor > summary::-webkit-details-marker { display: none; }
+.editor > summary::before { content: "▸"; margin-right: 8px; }
+.editor[open] > summary::before { content: "▾"; }
+.editor > summary:focus-visible, .editor input:focus-visible, .editor select:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
+.ed-body { padding: 0 12px 12px; }
+.ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.ed-side { border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 8px 10px; margin: 0; min-width: 0; }
+.ed-side legend { font-weight: 700; padding: 0 4px; }
+.ed-f { display: block; margin-top: 8px; min-width: 0; }
+.ed-f > span { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin-bottom: 2px; }
+.editor input, .editor select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); font: inherit; }
+.ed-spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ed-spread label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chips .btn { min-height: 44px; padding: 4px 10px; font-size: 13px; }
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+#survive-box .btn { min-height: 44px; }
+#sv-out:empty { display: none; }
+.btn.primary { min-height: 44px; background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
+.btn[disabled] { opacity: .6; cursor: not-allowed; }
+.alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bad-bg); color: var(--bad-fg); font-weight: 600; }
+.note { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--tag-bg); color: var(--tag-fg); white-space: pre-wrap; }
+.ed-msg { min-height: 1em; font-size: 12px; font-weight: 600; margin-top: 4px; color: var(--vgc-fg-2); }
+.ed-msg.bad { color: var(--vgc-fg); text-decoration: underline wavy var(--bad-bg); }
 @media (max-width: 520px) {
   .vs { grid-template-columns: minmax(0, 1fr); }
   .vs .mid { justify-self: center; transform: rotate(90deg); }
@@ -58,6 +85,34 @@
       <div class="small muted" id="rollinfo"></div>
     </div>
     <div id="takeaway" class="takeaway hidden"></div>
+    <div class="section box" id="survive-box">
+      <p class="label">Survive this hit</p>
+      <div class="ed-actions">
+        <button type="button" class="btn" id="sv-solve">Survive this hit</button>
+        <button type="button" class="btn primary hidden" id="sv-apply">Apply spread</button>
+        <button type="button" class="btn" id="sv-ask">Ask Claude to optimize</button>
+      </div>
+      <p id="sv-out" class="small" aria-live="polite"></p>
+    </div>
+    <div id="ed-error" class="alert hidden" role="alert"></div>
+    <div id="ed-fallback" class="note hidden"></div>
+    <details class="editor box" id="editor">
+      <summary id="editor-summary">Customize matchup</summary>
+      <div class="ed-body">
+        <p class="small muted" id="ed-unit"></p>
+        <div class="ed-grid">
+          <label class="ed-f"><span>Move</span><input id="ed-move" list="ed-move-list" autocomplete="off"><datalist id="ed-move-list"></datalist></label>
+          <label class="ed-f"><span>Target</span><select id="ed-target"><option value="single">Single target</option><option value="spread">Spread (2 targets, 0.75x)</option></select></label>
+          <label class="ed-f"><span>Weather</span><select id="ed-weather"><option value="">None</option><option value="sun">Sun</option><option value="rain">Rain</option><option value="sand">Sand</option><option value="snow">Snow</option></select></label>
+          <label class="ed-f"><span>Terrain</span><select id="ed-terrain"><option value="">None</option><option value="electric">Electric</option><option value="grassy">Grassy</option><option value="psychic">Psychic</option><option value="misty">Misty</option></select></label>
+        </div>
+        <div class="ed-grid section" id="ed-sides"></div>
+        <div class="ed-actions">
+          <button type="button" class="btn primary" id="ed-recalc">Recalculate</button>
+          <span class="small muted" id="ed-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+    </details>
   </div>
 </div>
 <script>
@@ -65,7 +120,7 @@
 (function () {
   "use strict";
   var A = window.VGCApp, el = A.el;
-  var S = { data: null, crit: false, hh: false, screen: false, roll: null };
+  var S = { data: null, crit: false, hh: false, screen: false, roll: null, edited: false, busy: false };
   var $ = function (id) { return document.getElementById(id); };
   /* Mirrors render_tools.pct_of / fmt_pct: truncate to 0.1 like the engine. */
   function pctOf(d, hp) { return hp > 0 ? Math.floor((d / hp) * 1000) / 10 : 0; }
@@ -92,7 +147,7 @@
     A.clear(node);
     node.appendChild(el("p", "label", role));
     var head = el("div", "mon-head");
-    head.appendChild(A.sprite(mon.display || mon.name, mon.sprite_url, mon.types));
+    head.appendChild(A.sprite(mon.display || mon.name, mon.sprite_urls || mon.sprite_url, mon.types));
     var who = el("div");
     who.appendChild(el("div", "name", mon.display || mon.name));
     var types = el("div", "row");
@@ -120,11 +175,7 @@
       S[name] = !S[name];
       S.roll = null;
       render();
-      var v = active();
-      A.updateModelContext(
-        "User toggled the damage card to: " + modsLabel() + ". " + v.headline + " (" + v.min_damage + "-" + v.max_damage + " damage).",
-        { card: "damage_calc", active_variant: v.key, crit: S.crit, helping_hand: S.hh, screen: S.screen, result: v }
-      );
+      pushState("User toggled the damage card to " + modsLabel());
       var again = document.querySelector('#toggles button[data-k="' + name + '"]');
       if (again) again.focus();
     });
@@ -196,10 +247,13 @@
         S.roll = i;
         render();
         rl.children[i].focus();
+        /* Context updates replace each other, so keep the whole matchup and add the roll. */
+        var st = fullState();
+        st.structured.inspected_roll = { index: i + 1, damage: r, percent: p, kos: kos };
         A.updateModelContext(
-          "User is inspecting roll " + (i + 1) + "/16 (" + modsLabel() + "): " + r + " damage = " +
-            fmtPct(p) + " of " + d.defender.display + "'s " + hp + " HP" + (kos ? " (KOs)." : " (survives)."),
-          { card: "damage_calc", active_variant: v.key, roll_index: i + 1, damage: r, defender_hp: hp }
+          "User is inspecting roll " + (i + 1) + "/16: " + r + " damage = " + fmtPct(p) + " of " +
+            d.defender.display + "'s " + hp + " HP" + (kos ? " (KOs). " : " (survives). ") + st.text,
+          st.structured
         );
       });
       rl.appendChild(b);
@@ -209,13 +263,321 @@
     /* Server takeaways follow the toggles; a model takeaway describes the opening calc. */
     var tk = $("takeaway"), note = d.takeaway || "";
     if (d.takeaway_source === "server") note = v.takeaway || note;
+    if (S.edited && note) note = "For your edited matchup: " + note;
     else if (note && v.key !== d.active_variant) {
       var first = d.variants.filter(function (x) { return x.key === d.active_variant; })[0];
       note = "About the opening calc (" + (first ? first.label : "no toggles") + "): " + note;
     }
     tk.textContent = note;
     tk.classList.toggle("hidden", !note);
+    var sv = d.survival;
+    $("sv-out").textContent = sv ? sv.label + ". " + sv.note : "";
+    $("sv-apply").classList.toggle("hidden", !(sv && sv.survives));
   }
+
+  /* ------------------------------------------------ Customize matchup editor
+   * Recalculate sends tools/call render_damage_calc through the host, re-renders
+   * the whole card from the new structuredContent, then tells the model via
+   * ui/update-model-context. Built with DOM APIs only; values never become markup. */
+  var STATS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
+  var TERA = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground",
+              "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy", "Stellar"];
+
+  function opt(value, label) {
+    var o = document.createElement("option");
+    o.value = value;
+    o.textContent = label === undefined ? value : label;
+    return o;
+  }
+  function field(label, control) {
+    var l = el("label", "ed-f");
+    l.appendChild(el("span", null, label));
+    l.appendChild(control);
+    return l;
+  }
+  function select(id, options, value) {
+    var s = el("select");
+    s.id = id;
+    options.forEach(function (o) { s.appendChild(o); });
+    s.value = value === null || value === undefined ? "" : String(value);
+    return s;
+  }
+  /* Free text with suggestions (custom moves, items, abilities): <input list> + <datalist>. */
+  function combo(id, values, value) {
+    var wrap = document.createDocumentFragment();
+    var i = el("input");
+    i.id = id;
+    i.setAttribute("list", id + "-list");
+    i.setAttribute("autocomplete", "off");
+    i.value = value || "";
+    var dl = el("datalist");
+    dl.id = id + "-list";
+    (values || []).forEach(function (v) { dl.appendChild(opt(v)); });
+    wrap.appendChild(i);
+    wrap.appendChild(dl);
+    return wrap;
+  }
+  function spreadValues(str) {
+    var nums = String(str || "").split(" ")[0].split("/");
+    return STATS.map(function (_, i) { var n = parseInt(nums[i], 10); return isNaN(n) ? 0 : n; });
+  }
+
+  function sideFields(side, d) {
+    var inp = d.inputs, caps = d.spread_caps, pre = "ed-" + side + "-";
+    var who = side === "attacker" ? "Attacker" : "Defender";
+    var fs = el("fieldset", "ed-side");
+    fs.appendChild(el("legend", null, who + " · " + d[side].display));
+    var natures = (d.natures || []).map(function (n) {
+      return opt(n.name, n.plus ? n.name + " (+" + n.plus + " −" + n.minus + ")" : n.name + " (neutral)");
+    });
+    fs.appendChild(field("Nature", select(pre + "nature", natures, inp[side + "_nature"] || "Serious")));
+    fs.appendChild(field("Item", combo(pre + "item", ["None"].concat((d.item_options || {})[side] || []), inp[side + "_item"] || "None")));
+    fs.appendChild(field("Ability", combo(pre + "ability", (d.ability_options || {})[side] || [], inp[side + "_ability"] || "")));
+
+    var sp = el("div", "ed-spread");
+    sp.setAttribute("role", "group");
+    sp.setAttribute("aria-label", who + " spread in " + caps.unit);
+    spreadValues(inp[side + "_spread"]).forEach(function (n, i) {
+      var l = el("label", null, STATS[i] + " " + caps.unit);
+      var box = el("input");
+      box.type = "number";
+      box.min = "0";
+      box.max = String(caps.per_stat);
+      box.step = "1";
+      box.inputMode = "numeric";
+      box.id = pre + "s" + i;
+      box.value = String(n);
+      box.addEventListener("input", validate);
+      l.appendChild(box);
+      sp.appendChild(l);
+    });
+    var sf = el("div", "ed-f");
+    sf.appendChild(el("span", null, "Spread (" + caps.unit + ": 0-" + caps.per_stat + " each, " + caps.total + " total)"));
+    sf.appendChild(sp);
+    var msg = el("div", "ed-msg");
+    msg.id = pre + "msg";
+    msg.setAttribute("aria-live", "polite");
+    sf.appendChild(msg);
+    fs.appendChild(sf);
+
+    var special = d.move.category === "Special";
+    var stat = side === "attacker" ? (special ? "SpA" : "Atk") : (d.move.defending_stat || (special ? "SpD" : "Def"));
+    var stages = [];
+    for (var s = 6; s >= -6; s--) stages.push(opt(String(s), (s > 0 ? "+" : "") + s));
+    var stageSel = select(pre + "stage", stages, inp[side + "_stage"] || 0);
+    fs.appendChild(field(stat + " stage", stageSel));
+    var chips = el("div", "chips");
+    var presets = side === "attacker"
+      ? [[-1, "-1 Intimidate"], [1, "+1"], [2, "+2"], [0, "Reset"]]
+      : [[1, "+1"], [2, "+2"], [-1, "-1"], [0, "Reset"]];
+    presets.forEach(function (p) {
+      var b = el("button", "btn", p[1]);
+      b.type = "button";
+      b.setAttribute("aria-label", who + " " + stat + " stage " + p[1]);
+      b.addEventListener("click", function () { stageSel.value = String(p[0]); });
+      chips.appendChild(b);
+    });
+    fs.appendChild(chips);
+
+    if (d.tera_allowed) {
+      var tera = [opt("", "Not Terastallized")].concat(TERA.map(function (t) { return opt(t, "Tera " + t); }));
+      var cur = inp[side + "_tera_type"] ? String(inp[side + "_tera_type"]) : "";
+      fs.appendChild(field("Tera", select(pre + "tera", tera, cur ? cur.charAt(0).toUpperCase() + cur.slice(1).toLowerCase() : "")));
+    }
+    return fs;
+  }
+
+  function fillEditor(d) {
+    var ed = $("editor");
+    if (!d.inputs || !d.spread_caps) { ed.classList.add("hidden"); return; }
+    ed.classList.remove("hidden");
+    var c = d.spread_caps, reg = d.regulation || {};
+    $("ed-unit").textContent = (reg.name ? reg.name + ": " : "") +
+      (c.unit === "SP" ? "Stat Points" : "EVs") + ", 0-" + c.per_stat + " per stat, " + c.total + " total" +
+      (d.tera_allowed ? "." : ". No Terastallization in this format.");
+    var dl = $("ed-move-list");
+    $("ed-move").value = d.inputs.move_name || d.move.display;
+    A.clear(dl);
+    (d.move_options || []).forEach(function (m) { dl.appendChild(opt(m)); });
+    $("ed-target").value = d.inputs.is_spread ? "spread" : "single";
+    $("ed-weather").value = d.inputs.weather || "";
+    $("ed-terrain").value = d.inputs.terrain || "";
+    var sides = $("ed-sides");
+    A.clear(sides);
+    sides.appendChild(sideFields("attacker", d));
+    sides.appendChild(sideFields("defender", d));
+    validate();
+  }
+
+  function readSpread(side) {
+    var vals = [];
+    for (var i = 0; i < 6; i++) vals.push(Number($("ed-" + side + "-s" + i).value));
+    return vals;
+  }
+  /* Client-side caps; the server re-validates every spread. */
+  function validate() {
+    var c = S.data && S.data.spread_caps, ok = true;
+    if (!c || !$("ed-attacker-s0")) return false;
+    ["attacker", "defender"].forEach(function (side) {
+      var vals = readSpread(side), total = 0, bad = "";
+      vals.forEach(function (n, i) {
+        if (!(n >= 0 && n <= c.per_stat && Math.floor(n) === n)) bad = bad || STATS[i] + " must be a whole number 0-" + c.per_stat + " " + c.unit;
+        total += n;
+      });
+      if (!bad && total > c.total) bad = "Total " + total + " " + c.unit + " is above " + c.total;
+      var msg = $("ed-" + side + "-msg");
+      msg.textContent = bad || "Total " + total + " / " + c.total + " " + c.unit;
+      msg.className = "ed-msg" + (bad ? " bad" : "");
+      if (bad) ok = false;
+    });
+    $("ed-recalc").disabled = S.busy || !ok;
+    return ok;
+  }
+
+  /* Explicit everything (spreads with their unit suffix) and no Smogon fill, so edits are respected. */
+  function editedArgs() {
+    var d = S.data, args = {
+      attacker_name: d.inputs.attacker_name,
+      defender_name: d.inputs.defender_name,
+      move_name: $("ed-move").value.trim() || d.inputs.move_name,
+      is_spread: $("ed-target").value === "spread",
+      critical_hit: S.crit,
+      helping_hand: S.hh,
+      screen: S.screen,
+      use_smogon_spreads: false,
+      takeaway: ""
+    };
+    ["attacker", "defender"].forEach(function (side) {
+      var pre = "ed-" + side + "-";
+      args[side + "_nature"] = $(pre + "nature").value;
+      args[side + "_spread"] = readSpread(side).join("/") + " " + d.spread_caps.unit;
+      args[side + "_item"] = $(pre + "item").value.trim() || "None";
+      var ab = $(pre + "ability").value.trim();
+      if (ab) args[side + "_ability"] = ab;
+      args[side + "_stage"] = parseInt($(pre + "stage").value, 10) || 0;
+      var tera = $(pre + "tera");
+      if (tera && tera.value) args[side + "_tera_type"] = tera.value;
+    });
+    var w = $("ed-weather").value, t = $("ed-terrain").value;
+    if (w) args.weather = w;
+    if (t) args.terrain = t;
+    return args;
+  }
+
+  /* One line a user can paste back to Claude when the host can't run the tool. */
+  function summarize(a) {
+    function side(p, name) {
+      var s = a[p + "_nature"] + " " + a[p + "_spread"] + " " + name;
+      if (a[p + "_item"] && a[p + "_item"] !== "None") s += " @ " + a[p + "_item"];
+      if (a[p + "_ability"]) s += " (" + a[p + "_ability"] + ")";
+      if (a[p + "_tera_type"]) s += " Tera " + a[p + "_tera_type"];
+      if (a[p + "_stage"]) s += " at " + (a[p + "_stage"] > 0 ? "+" : "") + a[p + "_stage"];
+      return s;
+    }
+    var f = [a.is_spread ? "spread move" : "single target"];
+    if (a.weather) f.push(a.weather);
+    if (a.terrain) f.push(a.terrain + " terrain");
+    return side("attacker", S.data.attacker.display) + " " + a.move_name + " vs " +
+      side("defender", S.data.defender.display) + "; " + f.join(", ");
+  }
+
+  /* The whole matchup for ui/update-model-context, so a chat follow-up has the exact state. */
+  function fullState() {
+    var d = S.data, v = active(), inp = d.inputs || {};
+    var toggles = { crit: S.crit, helping_hand: S.hh, screen: S.screen, screen_label: d.screen_label };
+    var text = (inp.attacker_name ? summarize(inp) : d.headline) + ". Regulation: " +
+      ((d.regulation || {}).name || "?") + " (" + (d.spread_unit === "SP" ? "Stat Points" : "EVs") + "). Toggles: " +
+      modsLabel() + ". Result: " + v.headline + " (" + v.min_damage + "-" + v.max_damage + " of " + d.defender.hp +
+      " HP, " + v.ko_label + ")." + (d.survival ? " Survival solver: " + d.survival.label + ". " + d.survival.note : "");
+    return {
+      text: text,
+      structured: {
+        card: "damage_calc", edited: S.edited, regulation: d.regulation, spread_unit: d.spread_unit,
+        attacker: d.attacker, defender: d.defender, move: d.move, field: d.field, inputs: inp,
+        toggles: toggles, active_variant: v.key,
+        result: { headline: v.headline, min_damage: v.min_damage, max_damage: v.max_damage,
+                  min_percent: v.min_percent, max_percent: v.max_percent, ko: v.ko_label, rolls: v.rolls },
+        survival: d.survival || null
+      }
+    };
+  }
+  function pushState(prefix) {
+    var st = fullState();
+    A.updateModelContext(prefix + ": " + st.text, st.structured);
+  }
+
+  function setBusy(on) {
+    S.busy = on;
+    var b = $("ed-recalc");
+    b.setAttribute("aria-busy", on ? "true" : "false");
+    b.textContent = on ? "Recalculating…" : "Recalculate";
+    ["sv-solve", "sv-apply"].forEach(function (id) {
+      $(id).disabled = on;
+      $(id).setAttribute("aria-busy", on ? "true" : "false");
+    });
+    $("app").setAttribute("aria-busy", on ? "true" : "false");
+    $("ed-status").textContent = on ? "Running the damage engine…" : "";
+    validate();
+  }
+
+  /* Recalculate (opts.solve: also run the survival solver). The card's form is the
+   * source of truth; the whole card re-renders from the tool's structuredContent. */
+  function recalc(opts) {
+    opts = opts || {};
+    if (S.busy || !validate()) return;
+    var args = editedArgs();
+    if (opts.solve) args.solve_survival = true;
+    $("ed-error").classList.add("hidden");
+    $("ed-fallback").classList.add("hidden");
+    setBusy(true);
+    A.callTool("render_damage_calc", args).then(function (data) {
+      if (!data || !data.variants) throw new Error("The tool returned no card data");
+      S.data = data;
+      S.edited = true;
+      S.roll = null;
+      var t = data.toggles || {};
+      S.crit = !!t.crit; S.hh = !!t.helping_hand; S.screen = !!t.screen;
+      setBusy(false);
+      render();
+      fillEditor(data);
+      $("ed-status").textContent = "Updated: " + (data.headline || "");
+      pushState(opts.solve ? "User ran the survival solver on the damage card" :
+        opts.applied ? "User applied the survival spread and recalculated" : "User edited the damage card and recalculated");
+    }).catch(function (err) {
+      setBusy(false);
+      if (err && (err.code === "unsupported" || err.code === "timeout")) {
+        var fb = $("ed-fallback");
+        fb.textContent = (err.code === "timeout" ? "The recalculation timed out. " : "This app can't recalculate from the card here. ") +
+          "Ask Claude to " + (opts.solve ? "find the spread that survives " : "recalc with: ") + summarize(args) + ".";
+        fb.classList.remove("hidden");
+      } else {
+        var box = $("ed-error");
+        box.textContent = "Couldn't recalculate: " + ((err && err.message) || "unknown error") + ". The card still shows the last result.";
+        box.classList.remove("hidden");
+      }
+    });
+  }
+  $("ed-recalc").addEventListener("click", function () { recalc(); });
+  $("sv-solve").addEventListener("click", function () { recalc({ solve: true }); });
+  /* One tap: put the solved spread in the defender inputs, then recalculate. */
+  $("sv-apply").addEventListener("click", function () {
+    var sv = S.data && S.data.survival;
+    if (!sv || !sv.spread) return;
+    sv.spread.split("/").forEach(function (n, i) { $("ed-defender-s" + i).value = n; });
+    recalc({ applied: true });
+  });
+  $("sv-ask").addEventListener("click", function () {
+    var st = fullState(), text = "Optimize this damage calc for me: " + st.text;
+    $("ed-fallback").classList.add("hidden");
+    A.updateModelContext("Damage card state: " + st.text, st.structured);
+    A.sendMessage(text).then(function () {
+      $("ed-status").textContent = "Sent to the chat.";
+    }, function () {
+      var fb = $("ed-fallback");
+      fb.textContent = "This app didn't accept a message from the card. Ask Claude: " + text;
+      fb.classList.remove("hidden");
+    });
+  });
 
   A.start({
     onInput: function (args) {
@@ -230,6 +592,7 @@
       $("waiting").classList.add("hidden");
       $("app").classList.remove("hidden");
       render();
+      fillEditor(data);
     },
     onError: function () { $("waiting").textContent = "The calc failed. See the chat for details."; },
     onCancelled: function () { $("waiting").textContent = "Calc cancelled."; }
