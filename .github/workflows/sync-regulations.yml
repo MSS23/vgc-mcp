@@ -1,6 +1,6 @@
 name: Sync regulations
 
-# Weekly check of Smogon's stats listing for a VGC / Champions format that
+# Manual-only (workflow_dispatch) check of Smogon's stats listing for a VGC / Champions format that
 # regulations.json does not know yet. When one appears, scripts/sync_regulations.py
 # appends a provisional regulation and this workflow opens a pull request.
 # Merging it to main runs CI, and Render deploys on green (render.yaml
@@ -11,9 +11,10 @@ name: Sync regulations
 # with contents + pull-requests write as the SYNC_REGULATIONS_TOKEN secret, or
 # close and reopen the bot PR to start CI by hand.
 
+# The weekly schedule was removed to save Actions minutes. Run it from the
+# Actions tab after Smogon posts a month's stats (mid-month).
+
 on:
-  schedule:
-    - cron: "0 9 * * 1" # Mondays 09:00 UTC; Smogon posts a month's stats mid-month
   workflow_dispatch:
 
 permissions:

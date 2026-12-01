@@ -1,10 +1,22 @@
 name: CI
 
+# Docs-only changes skip CI to save Actions minutes. Code, scripts, packaging,
+# Docker, render.yaml and .github/** changes still run it.
 on:
   push:
     branches: [main, dev]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".gitignore"
+      - "LICENSE"
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".gitignore"
+      - "LICENSE"
 
 # Least privilege: no job here writes to the repo. Render deploys via its own
 # GitHub App (see render.yaml), not via a token from this workflow.
@@ -25,10 +37,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Full range of pyproject.toml's requires-python (>=3.11). The 3.12+
-        # f-string nesting that used to break 3.11 was fixed, and the full
-        # suite passes on 3.11.
-        python-version: ["3.11", "3.12", "3.13"]
+        # main (and PRs into main): full range of pyproject.toml's
+        # requires-python (>=3.11). dev (and PRs into dev): 3.13 only, to save
+        # Actions minutes; the full matrix still gates every promotion to main.
+        python-version: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && fromJSON('["3.11","3.12","3.13"]') || fromJSON('["3.13"]') }}
 
     steps:
       - uses: actions/checkout@v7
@@ -198,7 +210,7 @@ jobs:
 
       - name: Boot the container and hit /health
         # Building proves it compiles; this proves the image actually serves.
-        # Same endpoint Render, Fly and keep-alive.yml use.
+        # Same endpoint Render and Fly health-check.
         run: |
           docker run -d --name vgc-mcp-ci -p 8000:8000 vgc-mcp:ci
           for i in $(seq 1 30); do

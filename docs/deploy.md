@@ -393,20 +393,15 @@ MCP endpoints: `https://vgc-mcp.onrender.com/mcp` (core profile) and
 ### Staying awake on the free tier
 
 Render's free plan sleeps after 15 minutes without traffic, and waking takes
-20-60 seconds. The `Keep Render dyno warm` workflow
-(`.github/workflows/keep-alive.yml`) prevents that at no cost:
+20-60 seconds. The repo used to keep it awake with a GitHub Actions workflow
+(`keep-alive.yml`). That workflow was removed to cut Actions minutes, so the
+free service now sleeps when idle and the first request after a pause is slow.
 
-- Each run pings `/health` every 10 minutes for ~5h50m, just under GitHub's
-  6-hour job limit.
-- Its concurrency group keeps one run active and one queued, so GitHub's
-  late-firing schedules still chain into continuous coverage.
-- One always-on free service uses ~744 of the 750 free instance-hours a
-  month, so keep only one free service on the account.
-
-GitHub pauses scheduled workflows after 60 days with no repository activity.
-If that happens, re-enable the workflow in the Actions tab. An external
-5-minute monitor on `/health` (see [Uptime Monitoring](#uptime-monitoring))
-is a good second pinger. A paid plan (`plan: starter`) never sleeps.
+To keep it awake, point an external 5-minute monitor at
+`https://vgc-mcp.onrender.com/health` (see [Uptime Monitoring](#uptime-monitoring)).
+One always-on free service uses ~744 of the 750 free instance-hours a month,
+so keep only one free service on the account. A paid plan (`plan: starter`)
+never sleeps.
 
 ### Troubleshooting a Render deploy
 
