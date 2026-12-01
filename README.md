@@ -228,7 +228,18 @@ desktop, ChatGPT):
   its other stats; **Apply spread** puts it in the card and recalculates.
   **Ask Claude to optimize** posts the matchup to the chat (`ui/message`).
   Every edit, recalc or solve sends the full matchup to the model with
-  `ui/update-model-context`.
+  `ui/update-model-context`. v4 adds `survival_threshold` (16/16 to 13/16
+  rolls, or `avoid_2hko` with Sitrus Berry / Leftovers), freed-SP reporting,
+  `solve_ko` (least Atk/SpA to OHKO or 2HKO), `speed_target` (Speed reserved
+  from a Smogon usage benchmark before the bulk solve), `meta_check` (top 8
+  usage attackers, 5 s limit), searchable move/item/ability pickers and `lang`
+  (9 languages; localized names accepted on all three cards). Copy Pokepaste /
+  Copy matchup buttons use the server-built `pokepaste` and `matchup_text`, a
+  "Synced to Claude" pill confirms each `ui/update-model-context`, and one
+  polite live region announces results for screen readers. The defender's
+  Intimidate is applied to the attacker by default (`apply_intimidate`; Defiant,
+  Competitive, Guard Dog, Clear Amulet and blockers handled) with a badge and
+  toggle; any explicit `attacker_stage` (0 included) overrides it.
 - `render_team_card`: six slots (item, ability, Tera or Mega Stone, nature,
   EV or SP spread, moves) with the regulation and a legality badge.
 - `render_speed_tiers`: a speed ladder with Normal, Tailwind and Trick Room
@@ -241,7 +252,7 @@ full result as text, so other clients see the same numbers. Clicking a roll,
 slot or toggle tells the model what the user is looking at. The cards are
 static HTML served as versioned `ui://vgc-mcp/<card>/<version>.html` resources
 (`UI_ASSET_VERSION` in `src/vgc_mcp/ui/__init__.py`; bump it whenever a card,
-`bridge.js` or `base.css` changes, because hosts cache by URI). Their only network
+`bridge.js`, `base.css` or `i18n_strings.json` changes, because hosts cache by URI). Their only network
 requests are Pokemon Showdown sprites (declared in each resource's CSP
 `resourceDomains`): the animated GIF, then the gen5 PNG, then the dex PNG,
 then a type-coloured monogram. With reduced motion the PNGs come first.

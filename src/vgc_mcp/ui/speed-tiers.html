@@ -30,6 +30,8 @@
 </head>
 <body>
 <div class="card">
+  <div class="topbar"><span id="sync-badge" class="sync-badge"></span><label for="lang" data-i18n="language">Language</label><span id="lang-slot"></span></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite"></div>
   <div id="waiting" class="waiting">Waiting for speed data…</div>
   <div id="app" class="hidden">
     <div class="seg" id="views" role="group" aria-label="Speed view"></div>
@@ -42,8 +44,11 @@
 /*VGC_BRIDGE_JS*/
 (function () {
   "use strict";
-  var A = window.VGCApp, el = A.el;
+  var A = window.VGCApp, el = A.el, t = A.t;
   var LABELS = { normal: "Normal", tailwind: "Tailwind", trick_room: "Trick Room" };
+  /* vs_you comes back in English; map it to the card language. */
+  var REL = { "Moves before you": "moves_before", "Moves after you": "moves_after", "Speed tie with you": "speed_tie" };
+  function nm(e) { return (S.data.lang === A.lang && e.display_local) || e.display; }
   var S = { data: null, view: "normal" };
   var $ = function (id) { return document.getElementById(id); };
 
@@ -64,15 +69,16 @@
     var seg = $("views");
     A.clear(seg);
     ["normal", "tailwind", "trick_room"].forEach(function (k) {
-      var b = el("button", "btn", LABELS[k]);
+      var b = el("button", "btn", t(k));
+      b.setAttribute("aria-label", t(k));
       b.type = "button";
       b.setAttribute("aria-pressed", S.view === k ? "true" : "false");
       b.addEventListener("click", function () {
         S.view = k;
         render();
         seg.children[["normal", "tailwind", "trick_room"].indexOf(k)].focus();
-        A.updateModelContext("User switched the speed ladder to " + LABELS[k] + ". Move order: " + describe(d.views[k]) + ".",
-          { card: "speed_tiers", view: k, order: d.views[k].order });
+        A.trackSync(A.updateModelContext("User switched the speed ladder to " + LABELS[k] + ". Move order: " + describe(d.views[k]) + ".",
+          { card: "speed_tiers", view: k, order: d.views[k].order }));
       });
       seg.appendChild(b);
     });
@@ -87,12 +93,12 @@
       row.appendChild(A.sprite(e.display, e.sprite_urls || e.sprite_url, e.types, true));
       var mid = el("div");
       mid.style.minWidth = "0";
-      mid.appendChild(el("div", "name", e.display + (e.is_yours ? " (you)" : "")));
+      mid.appendChild(el("div", "name", nm(e) + (e.is_yours ? " (" + t("you") + ")" : "")));
       var tags = el("div", "tags small");
-      tags.appendChild(el("span", "muted", "Base " + e.base_speed + " · stat " + e.stat_speed));
+      tags.appendChild(el("span", "muted", t("base") + " " + e.base_speed + " · " + t("stat") + " " + e.stat_speed));
       (e.tags || []).forEach(function (t) { tags.appendChild(el("span", "tag", t)); });
-      if (e.tie && !(e.vs_you && e.vs_you.indexOf("tie") >= 0)) tags.appendChild(el("span", "badge warn", "Speed tie"));
-      if (e.vs_you) tags.appendChild(el("span", relClass(e.vs_you), e.vs_you));
+      if (e.tie && !(e.vs_you && e.vs_you.indexOf("tie") >= 0)) tags.appendChild(el("span", "badge warn", t("speed_tie")));
+      if (e.vs_you) tags.appendChild(el("span", relClass(e.vs_you), REL[e.vs_you] ? t(REL[e.vs_you]) : e.vs_you));
       mid.appendChild(tags);
       row.appendChild(mid);
       var spe = el("div", "spe", e.effective_speed);
@@ -110,11 +116,14 @@
     rs.classList.toggle("hidden", !d.reasoning);
   }
 
+  $("lang-slot").appendChild(A.langSelect("lang", function (code) { A.setLang(code); $("lang").setAttribute("aria-label", t("language")); if (S.data) render(); }));
   A.start({
     onResult: function (data) {
       if (!data || !data.views) return;
       S.data = data;
       S.view = data.default_view || "normal";
+      A.setLang(data.lang || "en");
+      $("lang").value = A.lang;
       $("waiting").classList.add("hidden");
       $("app").classList.remove("hidden");
       render();

@@ -242,8 +242,8 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
 ## render_tools  (3 tools)
 
-- **`render_damage_calc`** ★ — Interactive damage calc card: sprites, HP bar, KO badge, 16 rolls, Crit / Helping Hand / Screen toggles (8 variants, same engine as calculat
-- **`render_speed_tiers`** ★ — Interactive speed ladder with Normal, Tailwind (ally Speed x2) and Trick Room (slowest first) views: base and effective Speed, Scarf / Boost
+- **`render_damage_calc`** ★ — Damage calc card (calculate_damage_output engine): 16 rolls, Crit/HH/Screen toggles, editor with pickers. Spreads: Stat Points in Champions,
+- **`render_speed_tiers`** ★ — Speed ladder: Normal, Tailwind (ally Speed x2) and Trick Room views with base/effective Speed, Scarf/Booster/stage/Paralysis tags, ties and 
 - **`render_team_card`** ★ — Interactive team card: six slots (species, item, ability, Tera or Mega Stone, nature and EV/SP spread, moves) with the regulation and the sa
 
 ## replay_tools  (1 tools)

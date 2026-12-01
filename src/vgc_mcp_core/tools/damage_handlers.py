@@ -292,8 +292,9 @@ async def calculate_damage_output(
     vessel_of_ruin: bool = False,
     attacker_booster_energy: Optional[bool] = None,
     defender_booster_energy: Optional[bool] = None,
-    attacker_attack_stage: int = 0,
-    attacker_special_attack_stage: int = 0,
+    attacker_attack_stage: Optional[int] = None,
+    attacker_special_attack_stage: Optional[int] = None,
+    apply_defender_intimidate: bool = False,
     defender_defense_stage: int = 0,
     defender_special_defense_stage: int = 0,
     aurora_veil: bool = False,
@@ -749,6 +750,24 @@ async def calculate_damage_output(
                         }
                     )
 
+        # Defender Intimidate as a switch-in stage event (opt-in; explicit stages add on top)
+        # A stage the caller passed (even 0) is final; Intimidate only fills an omitted one.
+        explicit = {"atk": attacker_attack_stage is not None, "spa": attacker_special_attack_stage is not None}
+        attacker_attack_stage = attacker_attack_stage or 0
+        attacker_special_attack_stage = attacker_special_attack_stage or 0
+        intimidate = None
+        if apply_defender_intimidate:
+            from vgc_mcp_core.tools.ability_helpers import intimidate_effect
+            intimidate = intimidate_effect(
+                defender_ability=defender_ability, attacker_ability=attacker_ability, attacker_item=attacker_item,
+            )
+            if intimidate:
+                if not explicit["atk"]:
+                    attacker_attack_stage = max(-6, min(6, intimidate["atk"]))
+                if not explicit["spa"]:
+                    attacker_special_attack_stage = max(-6, min(6, intimidate["spa"]))
+                intimidate = {**intimidate, "overridden": [k for k, v in explicit.items() if v]}
+
         # Set up modifiers
         modifiers = DamageModifiers.from_scenario(
             multiple_targets=is_spread,
@@ -953,6 +972,7 @@ async def calculate_damage_output(
 
         # Build response
         response = {
+            "intimidate": intimidate,
             "attacker": attacker_name,
             # Top-level attacker info for LLM visibility
             "attacker_nature": attacker_nature.title(),
