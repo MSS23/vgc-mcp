@@ -1,11 +1,11 @@
 # API Reference
 
-Complete tool catalog for the VGC MCP Server with 206 tools for competitive Pokemon team building.
+Complete tool catalog for the VGC MCP Server with 209 tools for competitive Pokemon team building.
 
 ## Profiles
 
-`/mcp` serves the 34 core tools (starred in [tools-catalog.md](tools-catalog.md));
-`/mcp/full` serves all 206. The seven deprecated aliases were removed; call the
+`/mcp` serves the 37 core tools (starred in [tools-catalog.md](tools-catalog.md));
+`/mcp/full` serves all 209. The seven deprecated aliases were removed; call the
 canonical tool instead:
 
 | Removed | Use instead |
@@ -618,7 +618,7 @@ Valid natures:
 
 ## Complete Tool List
 
-For a complete list of all 206 tools, run in Claude Desktop:
+For a complete list of all 209 tools, run in Claude Desktop:
 
 > "List all your VGC tools"
 

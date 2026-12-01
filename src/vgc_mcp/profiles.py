@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import os
 
-FULL_TOOL_COUNT = 206
+FULL_TOOL_COUNT = 209
 
 CORE_TOOLS: frozenset[str] = frozenset(
     {
@@ -65,6 +65,10 @@ CORE_TOOLS: frozenset[str] = frozenset(
         "show_capabilities",
         "explain_vgc_term",
         "analyze_replay",
+        # MCP Apps interactive cards (presentation only)
+        "render_damage_calc",
+        "render_team_card",
+        "render_speed_tiers",
     }
 )
 

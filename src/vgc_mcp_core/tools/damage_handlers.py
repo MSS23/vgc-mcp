@@ -300,6 +300,7 @@ async def calculate_damage_output(
     friend_guard: bool = False,
     defender_starting_hp_percent: float = 100.0,
     attacker_starting_hp_percent: float = 100.0,
+    critical_hit: bool = False,
 ) -> dict[str, Any]:
     """Handler for the `calculate_damage_output` tool. ⭐ PRIMARY DAMAGE TOOL — use this for ANY damage / KO / survival question."""
     try:
@@ -780,6 +781,7 @@ async def calculate_damage_output(
             special_attack_stage=attacker_special_attack_stage,
             defense_stage=defender_defense_stage,
             special_defense_stage=defender_special_defense_stage,
+            is_critical=critical_hit,
         )
 
         # Calculate damage against multiple defender spreads if available
@@ -856,6 +858,7 @@ async def calculate_damage_output(
                     special_attack_stage=attacker_special_attack_stage,
                     defense_stage=defender_defense_stage,
                     special_defense_stage=defender_special_defense_stage,
+                    is_critical=critical_hit,
                 )
 
                 # Calculate damage for this spread

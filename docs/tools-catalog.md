@@ -1,8 +1,8 @@
 # Tool Catalog
 
-Auto-generated from the running server. **206 tools** organized by module.
+Auto-generated from the running server. **209 tools** organized by module.
 
-★ marks the **34 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
+★ marks the **37 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
 
 To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
@@ -239,6 +239,12 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 ## readiness_tools  (1 tools)
 
 - **`check_tournament_readiness`** — Comprehensive tournament readiness assessment for a full team of 6.
+
+## render_tools  (3 tools)
+
+- **`render_damage_calc`** ★ — Interactive damage calc card: HP bar with the min-max band, KO badge, all 16 rolls, and Crit / Helping Hand / Screen toggles (all 8 combinat
+- **`render_speed_tiers`** ★ — Interactive speed ladder with Normal, Tailwind (ally Speed x2) and Trick Room (slowest first) views: base and effective Speed, Scarf / Boost
+- **`render_team_card`** ★ — Interactive team card: six slots (species, item, ability, Tera or Mega Stone, nature and EV/SP spread, moves) with the regulation and the sa
 
 ## replay_tools  (1 tools)
 

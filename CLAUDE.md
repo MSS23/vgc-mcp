@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Objective:** Give competitive Pokémon players exact answers (damage, spreads, speed, team prep) inside the AI assistant they already use, for both mainline VGC and Pokémon Champions, readable on a phone. **Success:** Calcs match Pokémon Showdown's calculator roll for roll; the format is detected without the user asking; the model picks the right tool first time; the hosted server stays free.
 
-VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 206 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 34-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 206. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the CI catalog-drift gate checks `docs/tools-catalog.md`.
+VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 209 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 37-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 209. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the CI catalog-drift gate checks `docs/tools-catalog.md`.
 
 Supports two parallel format systems:
 - **Mainline VGC** (Reg F/G/H/I) — classic EV system, 0-252 per stat / 508 total
@@ -97,12 +97,21 @@ src/
 │   ├── presentation.py   # MCP server `instructions=` block (phone-width output rules)
 │   └── config.py         # Settings (API URLs, VGC defaults, EV limits)
 │
-└── vgc_mcp/              # MCP server (206 tools) — entry: vgc-mcp / vgc-mcp-http
+└── vgc_mcp/              # MCP server (209 tools) — entry: vgc-mcp / vgc-mcp-http
     ├── server.py         # FastMCP setup, registration, core + full servers, HTTP app
     ├── profiles.py       # CORE_TOOLS (served at /mcp) and FULL_TOOL_COUNT
+    ├── ui/               # MCP Apps cards (ui://vgc-mcp/*.html) for render_tools.py
     └── tools/            # Thin register_*_tools(mcp, deps) wrappers
                           # Auto-discovered by tools/__init__.py
 ```
+
+**MCP Apps (interactive cards)**: `render_damage_calc`, `render_team_card` and
+`render_speed_tiers` (`tools/render_tools.py`) are the only tools with `_meta.ui`.
+Never add UI meta to a data tool. Render tools reuse the data engines, return a
+`CallToolResult` with `structuredContent` plus a Markdown text block holding
+every displayed value, and point at static `ui/*.html` cards (bridge and CSS
+inlined at load, no network, data rendered with `textContent` only).
+`_build_core_server` copies resources so `/mcp` serves the cards.
 
 **Where to put new code:**
 - New calc/data logic → `vgc_mcp_core/`

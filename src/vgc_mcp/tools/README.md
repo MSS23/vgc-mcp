@@ -4,7 +4,7 @@ MCP tools exposed to AI assistants. Each module registers tools via `register_*_
 
 ## Tool Modules
 
-The server registers **206 tools** across these modules (`FULL_TOOL_COUNT` in
+The server registers **209 tools** across these modules (`FULL_TOOL_COUNT` in
 [`../profiles.py`](../profiles.py) pins the total). The per-module list with
 every tool's one-line description is generated from the running server in
 [`docs/tools-catalog.md`](../../../docs/tools-catalog.md); CI fails if it
@@ -112,10 +112,10 @@ return api_error("Smogon", str(e), is_retryable=True)
 Every tool is registered on one server. What a client sees depends on the
 profile:
 
-- **core** (default, `/mcp`): the 34 tools in `CORE_TOOLS` in
+- **core** (default, `/mcp`): the 37 tools in `CORE_TOOLS` in
   [`../profiles.py`](../profiles.py). They cover damage, survival and spreads,
   speed, team prep, usage, legality, the battle copilot, onboarding and export.
-- **full** (`/mcp/full`, or `VGC_MCP_PROFILE=full`): all 206 tools.
+- **full** (`/mcp/full`, or `VGC_MCP_PROFILE=full`): all 209 tools.
 
 The catalog marks core tools with ★. Add a new tool to `CORE_TOOLS` only if
 most users need it.

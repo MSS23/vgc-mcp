@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGC team card</title>
+<style>
+/*VGC_BASE_CSS*/
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
+.slot { text-align: left; cursor: pointer; color: var(--vgc-fg); font: inherit; width: 100%; }
+.slot.sel { outline: 2px solid var(--vgc-accent); }
+.slot .name { font-weight: 600; }
+.slot ul { margin: 4px 0 0; padding-left: 18px; }
+.slot .spread { font: 12px var(--vgc-mono); }
+.issues { margin: 6px 0 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="waiting" class="waiting">Waiting for team data…</div>
+  <div id="app" class="hidden">
+    <div class="row"><span class="title" id="reg"></span><span id="legal" class="badge"></span></div>
+    <ul id="issues" class="issues small"></ul>
+    <div id="grid" class="grid" role="list"></div>
+    <div id="notes" class="takeaway hidden"></div>
+  </div>
+</div>
+<script>
+/*VGC_BRIDGE_JS*/
+(function () {
+  "use strict";
+  var A = window.VGCApp, el = A.el;
+  var S = { data: null, sel: null };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function slotText(s) {
+    var parts = [s.display + (s.item ? " @ " + s.item : "")];
+    if (s.ability) parts.push("Ability: " + s.ability);
+    if (s.mega_stone) parts.push("Mega Stone: " + s.mega_stone);
+    else if (s.tera_type) parts.push("Tera: " + s.tera_type);
+    parts.push(s.nature + " " + s.spread + " " + s.spread_unit);
+    if (s.moves && s.moves.length) parts.push("Moves: " + s.moves.join(", "));
+    return parts.join("; ");
+  }
+
+  function render() {
+    var d = S.data;
+    $("reg").textContent = d.regulation.name || d.regulation.code || "";
+    var legal = $("legal");
+    legal.textContent = d.legality.valid ? "Legal" : "Not legal";
+    legal.className = "badge " + (d.legality.valid ? "good" : "bad");
+    var issues = $("issues");
+    A.clear(issues);
+    (d.legality.violations || []).forEach(function (v) { issues.appendChild(el("li", null, v)); });
+    (d.legality.warnings || []).forEach(function (w) { issues.appendChild(el("li", "muted", w)); });
+    var grid = $("grid");
+    A.clear(grid);
+    d.slots.forEach(function (s, i) {
+      var b = el("button", "slot box" + (S.sel === i ? " sel" : ""));
+      b.type = "button";
+      b.setAttribute("role", "listitem");
+      b.setAttribute("aria-pressed", S.sel === i ? "true" : "false");
+      b.appendChild(el("div", "small muted", "Slot " + s.slot));
+      b.appendChild(el("div", "name", s.display + (s.item ? " @ " + s.item : "")));
+      var types = el("div", "row");
+      (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
+      b.appendChild(types);
+      if (s.ability) b.appendChild(el("div", "small", "Ability: " + s.ability));
+      if (s.mega_stone) b.appendChild(el("div", "small", "Mega Stone: " + s.mega_stone));
+      else if (s.tera_type) {
+        var tr = el("div", "small row", "Tera: ");
+        tr.appendChild(A.typeBadge(s.tera_type));
+        b.appendChild(tr);
+      }
+      b.appendChild(el("div", "small", s.nature + " Nature"));
+      b.appendChild(el("div", "spread", s.spread + " " + s.spread_unit));
+      var ul = el("ul", "small");
+      (s.moves || []).forEach(function (m) { ul.appendChild(el("li", null, m)); });
+      b.appendChild(ul);
+      b.addEventListener("click", function () {
+        S.sel = i;
+        render();
+        A.updateModelContext("User selected team slot " + s.slot + ": " + slotText(s) + ".",
+          { card: "team_card", slot: s, regulation: d.regulation.code, legal: d.legality.valid });
+      });
+      grid.appendChild(b);
+    });
+    var notes = $("notes");
+    notes.textContent = d.notes || "";
+    notes.classList.toggle("hidden", !d.notes);
+  }
+
+  A.start({
+    onResult: function (data) {
+      if (!data || !data.slots) return;
+      S.data = data;
+      $("waiting").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      render();
+    },
+    onError: function () { $("waiting").textContent = "Could not build the team card. See the chat for details."; },
+    onCancelled: function () { $("waiting").textContent = "Cancelled."; }
+  });
+})();
+</script>
+</body>
+</html>

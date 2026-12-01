@@ -8,7 +8,7 @@ and thin MCP tool registration wrappers.
 
 | File | Purpose |
 |------|---------|
-| `server.py` | Stdio and HTTP entrypoints for the 206-tool server |
+| `server.py` | Stdio and HTTP entrypoints for the 209-tool server |
 | `__init__.py` | Package exports |
 | `__main__.py` | `python -m vgc_mcp` entry point |
 
@@ -16,7 +16,8 @@ and thin MCP tool registration wrappers.
 
 | Folder | Purpose |
 |--------|---------|
-| `tools/` | 50 auto-discovered MCP registration modules (206 tools) |
+| `tools/` | 51 auto-discovered MCP registration modules (209 tools) |
+| `ui/` | MCP Apps cards (`ui://vgc-mcp/*.html`) for the three `render_*` tools: static HTML plus a shared postMessage bridge, inlined at load time |
 
 ## Architecture
 

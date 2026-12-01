@@ -4,18 +4,18 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-  # Nightly live smoke test: mocked tests can stay green while a real
+  # Weekly (Monday) live smoke test: mocked tests can stay green while a real
   # upstream (PokeAPI, Smogon) contract breaks production.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # The nightly run must not cancel a post-deploy verification.
-  group: production-${{ github.event_name == 'schedule' && 'nightly' || 'deployment' }}
+  # The weekly run must not cancel a post-deploy verification.
+  group: production-${{ github.event_name == 'schedule' && 'weekly' || 'deployment' }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Nightly runs check whatever is live rather than waiting for a revision.
+      # Scheduled runs check whatever is live rather than waiting for a revision.
       EXPECTED_SHA: ${{ github.event_name != 'schedule' && (github.event.workflow_run.head_sha || github.sha) || '' }}
 
     steps:

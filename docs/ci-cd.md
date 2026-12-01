@@ -14,7 +14,7 @@ git push
 ┌─────────────────────────────────────────────────────────┐
 │  CI  (.github/workflows/ci.yml)                         │
 │  7 jobs, all in parallel:                               │
-│    • test (Python 3.11 / 3.12 / 3.13) + ruff            │
+│    • test (3.11/3.12/3.13 on main, 3.13 on dev) + ruff  │
 │    • typecheck (mypy strict, ratcheting)                │
 │    • catalog-drift                                      │
 │    • docs-freshness (PRs only)                          │
@@ -39,8 +39,9 @@ git push
 │  tests the real MCP endpoint.                           │
 └─────────────────────────────────────────────────────────┘
 
-  Separately, on a schedule:
-  keep-alive.yml — pings /health so the free dyno never sleeps.
+  Separately:
+  deploy-verify.yml also runs weekly (Monday 03:17 UTC).
+  sync-regulations.yml runs only when started by hand.
 ```
 
 The important structural point: **this is pull-based CD, not push-based.** No
@@ -56,10 +57,17 @@ credential in this repository to leak.
 All five run in parallel on every push to `main` or `dev` and every PR targeting
 either. `deploy-verify` stays `main`-only.
 
+**Docs-only changes skip CI.** `ci.yml` has `paths-ignore` for `docs/**`,
+`**/*.md`, `.gitignore` and `LICENSE`, so a push or PR that touches only those
+starts no run. Anything else (`src/`, `tests/`, `scripts/`, `.github/`,
+`Dockerfile`, `pyproject.toml`, `render.yaml`) still runs the full workflow.
+
 ### 1. `test` — the actual gate
 
-Runs the full suite on **Python 3.11, 3.12 and 3.13** (`fail-fast: false`, so
-one version failing still tells you about the others). 1494 tests, ~45s.
+Runs the full suite on **Python 3.11, 3.12 and 3.13** for pushes to `main` and
+PRs into `main` (`fail-fast: false`, so one version failing still tells you
+about the others). Pushes to `dev` and PRs into `dev` run **3.13 only** to save
+Actions minutes; the full matrix still gates every promotion to `main`. 1494 tests, ~45s.
 
 Integration tests that hit live PokeAPI/Smogon are **excluded by default** via
 `addopts = "-m 'not integration'"` in `pyproject.toml`. This is deliberate: CI
@@ -195,7 +203,7 @@ that just passed CI, then smoke-tests the real MCP endpoint. **A green CI run
 tells you nothing about what Render is currently serving** — this is the job
 that closes that gap.
 
-It also runs nightly at 03:17 UTC against whatever is live, so an upstream
+It also runs weekly (Mondays 03:17 UTC) against whatever is live, so an upstream
 change (PokeAPI, Smogon) that breaks real tool calls shows up even when nobody
 pushes. Run it manually any time (it's `workflow_dispatch`-enabled), or locally:
 
@@ -204,21 +212,20 @@ python scripts/verify_production.py
 # Production verified: revision=<sha> profile=core tools=<core> tools_total=<full> url=https://vgc-mcp.onrender.com
 ```
 
-### `keep-alive.yml` — staying awake for free
+### `sync-regulations.yml` — manual only
 
-Render's free tier sleeps after 15 minutes idle, and the 20-60s wake-up breaks
-the Claude connector handshake.
+Checks Smogon's stats listing for a format `regulations.json` does not know and
+opens a PR with a provisional entry. It no longer runs on a schedule: start it
+from the Actions tab (`workflow_dispatch`) after Smogon posts a month's stats.
 
-GitHub delays frequent scheduled workflows (observed: every 4-6 hours), so a
-short ping loop cannot keep the service awake. Instead, each run pings `/health`
-every 10 minutes for ~5h50m, just under the 6-hour job limit, and the
-`keep-alive` concurrency group keeps one run active and one queued. When the
-active run ends, the queued one starts at once, so late schedules still chain
-into continuous coverage. Each run writes a summary table with ping count,
-successes and the slowest response.
+### Keep-alive (removed)
 
-An external 5-minute monitor on `/health` is an optional second pinger, and
-Render's Starter plan never sleeps. Neither is needed for normal use.
+`keep-alive.yml` pinged `/health` around the clock with chained ~6-hour runs.
+It was the largest Actions cost, so it was removed. Render's free tier now
+sleeps after 15 minutes idle, and the 20-60s wake-up can break the first Claude
+connector handshake. To keep it awake, point an external 5-minute pinger (any
+free uptime monitor) at `https://vgc-mcp.onrender.com/health`. Render's
+Starter plan never sleeps.
 
 ---
 
@@ -266,7 +273,7 @@ docker build -t vgc-mcp:ci .                    # requires Docker
 | `Docs are stale` / `CHANGELOG.md not updated` | Code changed without its docs | Do what the message lists, or `[no changelog]` in the PR title for a pure refactor |
 | CI green, `deploy-verify` fails | Render didn't deploy, or deployed a different SHA | Check the Render dashboard; confirm `autoDeployTrigger: checksPass` |
 | Tests fail only on 3.11 | Version-specific syntax | Check f-string nesting — this has bitten before |
-| Connector handshake times out | Free dyno slept | Expected on free tier; see keep-alive caveat above |
+| Connector handshake times out | Free dyno slept | Expected on free tier; retry, or add an external pinger (see Keep-alive above) |
 
 ---
 
