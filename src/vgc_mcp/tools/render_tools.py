@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import itertools
 import json
-import math
+import logging
 import re
 from typing import Annotated, Any, Literal, Optional
 
@@ -20,6 +20,7 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from vgc_mcp.ui import register_ui_resources, tool_meta
+from vgc_mcp.ui.sprites import sprite_url
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
 from vgc_mcp_core.api.smogon import SmogonStatsClient
 from vgc_mcp_core.calc.mega_evolution import is_mega_stone
@@ -44,6 +45,8 @@ from vgc_mcp_core.team.manager import TeamManager
 from vgc_mcp_core.tools import damage_handlers
 from vgc_mcp_core.utils.errors import ErrorCodes, api_error, error_response
 from vgc_mcp_core.utils.normalize import normalize_item, normalize_pokemon_name
+
+logger = logging.getLogger(__name__)
 
 _STATS = ("hp", "attack", "defense", "special_attack", "special_defense", "speed")
 _EV_PARAM = {
@@ -129,35 +132,102 @@ def _variant_label(crit: bool, hh: bool, screen: bool, screen_label: str) -> str
     return " + ".join(parts) if parts else "None"
 
 
-def _pct(x: float) -> str:
+# One percentage rule for the whole card. The engine (and Showdown) truncate
+# damage % to one decimal; v1 re-rounded half-up, so the engine headline said
+# 76.7% while the badge said 76.8%. Everything now goes through pct_of +
+# fmt_pct, mirrored by pctOf / fmtPct in damage-calc.html.
+
+
+def pct_of(damage: int, hp: int) -> float:
+    """Damage as % of HP, truncated to 0.1 exactly like calc/damage.py."""
+    return int((damage / hp) * 1000) / 10 if hp > 0 else 0.0
+
+
+def fmt_pct(x: float) -> str:
     return f"{x:.1f}%"
 
 
+_pct = fmt_pct
+
+
 def roll_pct(roll: int, hp: int) -> str:
-    """Roll as % of HP, rounded half-up like the card's Math.round."""
-    return _pct(math.floor(1000 * roll / hp + 0.5) / 10)
+    """Roll as % of HP, same rule as the card's pctOf."""
+    return fmt_pct(pct_of(roll, hp))
+
+
+def hp_left(percent: float) -> float:
+    """HP left (%) after taking ``percent``; 0 on overkill."""
+    return max(0.0, round(100 - percent, 1))
+
+
+def variant_headline(ko_label: str, move: str, defender: str, min_pct: float, max_pct: float) -> str:
+    """Headline built from the same numbers the KO badge and HP bar show."""
+    if max_pct <= 0:
+        return f"Immune: {move} does {fmt_pct(0)} to {defender}"
+    return f"{ko_label}: {move} does {fmt_pct(min_pct)}-{fmt_pct(max_pct)} to {defender}"
+
+
+def effectiveness(multiplier: Any) -> dict[str, Any]:
+    """Type effectiveness multiplier -> {multiplier, label, text}."""
+    try:
+        m = float(multiplier)
+    except (TypeError, ValueError):
+        m = 1.0
+    label = (
+        "immune" if m == 0 else "not very effective" if m < 1 else "neutral" if m == 1 else "super effective"
+    )
+    text = "Immune (0x)" if m == 0 else f"{label[0].upper()}{label[1:]} ({m:g}x)"
+    return {"multiplier": m, "label": label, "text": text}
+
+
+def default_takeaway(
+    move: str, defender: str, is_spread: bool, eff: dict[str, Any], variant: dict[str, Any]
+) -> str:
+    """Server takeaway when the model gives none: real effectiveness and KO result."""
+    if eff["label"] == "immune":
+        return f"{defender} is immune to {move}."
+    spread = "Spread " if is_spread else ""
+    return (
+        f"{spread}{move} is {eff['label']} ({eff['multiplier']:g}x) against {defender}: "
+        f"{variant['ko_label']} ({fmt_pct(variant['min_percent'])}-{fmt_pct(variant['max_percent'])})."
+    )
+
+
+def _set_parts(line: str) -> tuple[str, str]:
+    """'Jolly 4/252/0/0/0/252 Garchomp @ ...' -> ('Jolly', '4/252/0/0/0/252')."""
+    tokens = (line or "").split()
+    if len(tokens) < 2:
+        return "", ""
+    spread = tokens[1] + (" SP" if len(tokens) > 2 and tokens[2] == "SP" else "")
+    return tokens[0], spread
 
 
 def damage_markdown(data: dict[str, Any]) -> str:
     atk, dfn, mv = data["attacker"], data["defender"], data["move"]
+
     def mon(m: dict[str, Any]) -> str:
-        tera = f", Tera {m['tera_type']}" if m["tera_type"] else ""
-        return f"{m['spread_line']} [{'/'.join(m['types'])}{tera}]"
+        # Item and ability once, nature + spread once (v1 printed them twice).
+        held = " · ".join(x for x in (f"@ {m['item']}" if m["item"] else "", m["ability"] or "") if x)
+        parts = [f"{m['display']} [{'/'.join(m['types'])}]", held, f"{m['nature']} {m['spread']}".strip()]
+        tera = f"; Tera {m['tera_type']}" if m["tera_type"] else ""
+        return " — ".join(p for p in parts if p) + tera
 
     lines = [
         data["headline"],
         "",
         f"**Attacker:** {mon(atk)}",
         f"**Defender:** {mon(dfn)} ({dfn['hp']} HP)",
-        f"**Move:** {mv['display']} ({mv['type']}, {mv['category']}, {mv['base_power']} BP)"
-        + (" spread" if mv["is_spread"] else ""),
+        f"**Move:** {mv['display']} ({mv['type']}, {mv['category']}, {mv['base_power']} BP)",
+        f"**Effectiveness:** {data['effectiveness']['text']}",
     ]
     field = [f"{k.title()}: {v}" for k, v in data["field"].items() if v]
     if field:
         lines.append("**Field:** " + ", ".join(field))
-    if data["takeaway"]:
-        lines.append(f"**Takeaway:** {data['takeaway']}")
     active = next(v for v in data["variants"] if v["key"] == data["active_variant"])
+    if data["takeaway"]:
+        # A model takeaway is about the opening calc; server ones exist per variant.
+        about = f" (for {active['label']})" if data["takeaway_source"] == "model" else ""
+        lines.append(f"**Takeaway{about}:** {data['takeaway']}")
     lines += [
         "",
         f"Shown first: {active['label']}",
@@ -170,15 +240,16 @@ def damage_markdown(data: dict[str, Any]) -> str:
             f"| {v['label']} | {v['min_damage']}-{v['max_damage']} | "
             f"{_pct(v['min_percent'])}-{_pct(v['max_percent'])} | {v['ko_label']} |"
         )
-    lines += ["", "**Per toggle set:** 16 rolls, OHKO% / 2HKO%, HP left, modifiers"]
+    lines += ["", "**Per toggle set:** 16 rolls, OHKO% / 2HKO%, HP left, damage, applied modifiers"]
     for v in data["variants"]:
         rolls = ", ".join(f"{r} ({roll_pct(r, dfn['hp'])})" for r in v["rolls"])
         mods = ", ".join(v["modifiers"]) or "none"
         lines.append(
             f"- {v['label']}: {v['headline']}. Rolls {rolls} "
             f"({_pct(v['ohko_chance'])} / {_pct(v['two_hko_chance'])}); "
-            f"HP left {_pct(v['hp_left_min_percent'])}-{_pct(v['hp_left_max_percent'])}; "
-            f"modifiers: {mods}"
+            f"{v['hp_left_label']}; {v['damage_label']}; "
+            f"applied modifiers: {mods}"
+            + (f"; takeaway: {v['takeaway']}" if v.get("takeaway") else "")
         )
     return "\n".join(lines)
 
@@ -241,6 +312,8 @@ def build_speed_views(rows: list[dict[str, Any]]) -> dict[str, Any]:
             order.append({
                 "display": r["display"],
                 "name": r["name"],
+                "sprite_url": r.get("sprite_url"),
+                "types": r.get("types", []),
                 "base_speed": r["base_speed"],
                 "stat_speed": r["stat_speed"],
                 "effective_speed": r[key],
@@ -269,8 +342,9 @@ def speed_markdown(data: dict[str, Any]) -> str:
                 extra.append(e["vs_you"].lower())
             you = " (you)" if e["is_yours"] else ""
             tail = f" [{', '.join(extra)}]" if extra else ""
+            types = f" [{'/'.join(e['types'])}]" if e.get("types") else ""
             lines.append(
-                f"{i}. {e['display']}{you}: {e['effective_speed']} "
+                f"{i}. {e['display']}{you}{types}: {e['effective_speed']} "
                 f"(base {e['base_speed']}, stat {e['stat_speed']}){tail}"
             )
         lines.append("")
@@ -288,6 +362,7 @@ def _slot_view(index: int, build: PokemonBuild) -> dict[str, Any]:
         "slot": index + 1,
         "species": build.name,
         "display": format_showdown_species(build.name),
+        "sprite_url": sprite_url(build.name),
         "types": list(build.types),
         "item": item,
         "ability": _pretty(build.ability),
@@ -348,7 +423,7 @@ def register_render_tools(
         annotations=_RENDER_ANNOTATIONS,
         meta=tool_meta("damage-calc"),
         description=(
-            "Interactive damage calc card: HP bar with the min-max band, KO badge, "
+            "Interactive damage calc card: sprites, effectiveness, HP bar with the min-max band, KO badge, "
             "all 16 rolls, and Crit / Helping Hand / Screen toggles (all 8 combinations "
             "precomputed with the same engine as calculate_damage_output). "
             + _RENDER_NOTE
@@ -437,6 +512,8 @@ def register_render_tools(
                     return _error(r)
                 responses[_variant_key(crit, hh, scr)] = r
 
+            move_display = _pretty(move_name) or move_name
+            def_display = format_showdown_species(defender_name)
             variants = []
             for crit, hh, scr in itertools.product((False, True), repeat=3):
                 key = _variant_key(crit, hh, scr)
@@ -444,6 +521,9 @@ def register_render_tools(
                 hp = int(r["defender_hp"])
                 rolls = [int(x) for x in r["all_rolls"]]
                 ohko, two = ko_odds(rolls, hp)
+                lo, hi = int(r["damage"]["min"]), int(r["damage"]["max"])
+                min_pct, max_pct = pct_of(lo, hp), pct_of(hi, hp)
+                left_min, left_max = hp_left(max_pct), hp_left(min_pct)
                 variants.append({
                     "key": key,
                     "label": _variant_label(crit, hh, scr, screen_label),
@@ -451,16 +531,20 @@ def register_render_tools(
                     "helping_hand": hh,
                     "screen": scr,
                     "rolls": rolls,
-                    "min_damage": int(r["damage"]["min"]),
-                    "max_damage": int(r["damage"]["max"]),
-                    "min_percent": round(100 * int(r["damage"]["min"]) / hp, 1),
-                    "max_percent": round(100 * int(r["damage"]["max"]) / hp, 1),
+                    "min_damage": lo,
+                    "max_damage": hi,
+                    "min_percent": min_pct,
+                    "max_percent": max_pct,
+                    "range_label": f"{fmt_pct(min_pct)}-{fmt_pct(max_pct)}",
                     "ohko_chance": ohko,
                     "two_hko_chance": two,
                     "ko_label": r["ko_chance"],
-                    "headline": r.get("headline", ""),
-                    "hp_left_min_percent": round(max(0.0, 100 - 100 * int(r["damage"]["max"]) / hp), 1),
-                    "hp_left_max_percent": round(max(0.0, 100 - 100 * int(r["damage"]["min"]) / hp), 1),
+                    "headline": variant_headline(r["ko_chance"], move_display, def_display, min_pct, max_pct),
+                    "hp_left_min_percent": left_min,
+                    "hp_left_max_percent": left_max,
+                    "hp_left_label": f"HP left: {fmt_pct(left_min)}-{fmt_pct(left_max)}",
+                    "damage_label": f"Damage: {fmt_pct(min_pct)}-{fmt_pct(max_pct)}"
+                    + (" (overkill)" if min_pct >= 100 else ""),
                     "modifiers": list(r.get("modifiers") or []),
                 })
 
@@ -469,23 +553,34 @@ def register_render_tools(
             atk_types = await pokeapi.get_pokemon_types(attacker_name)
             def_types = await pokeapi.get_pokemon_types(defender_name)
             spreads_used = active.get("spreads_used") or {}
+            atk_nature, atk_set = _set_parts(spreads_used.get("attacker", ""))
+            def_nature, def_set = _set_parts(spreads_used.get("defender", ""))
+            active_variant = next(v for v in variants if v["key"] == active_key)
+            eff = effectiveness(active.get("type_effectiveness", 1.0))
+            if not takeaway:
+                for v in variants:  # server takeaway follows the toggles
+                    v["takeaway"] = default_takeaway(move_display, def_display, is_spread, eff, v)
             data: dict[str, Any] = {
                 "card": "damage_calc",
-                "headline": active.get("headline", ""),
+                "headline": active_variant["headline"],
                 "attacker": {
                     "name": attacker_name,
                     "display": format_showdown_species(attacker_name),
+                    "sprite_url": sprite_url(attacker_name),
                     "types": list(atk_types),
-                    "spread_line": spreads_used.get("attacker", ""),
+                    "nature": atk_nature,
+                    "spread": atk_set,
                     "item": _pretty(active.get("attacker_item")),
                     "ability": _pretty(active.get("attacker_ability")),
                     "tera_type": _pretty(active.get("attacker_tera")),
                 },
                 "defender": {
                     "name": defender_name,
-                    "display": format_showdown_species(defender_name),
+                    "display": def_display,
+                    "sprite_url": sprite_url(defender_name),
                     "types": list(def_types),
-                    "spread_line": spreads_used.get("defender", ""),
+                    "nature": def_nature,
+                    "spread": def_set,
                     "item": _pretty(active.get("defender_item")),
                     "ability": _pretty(active.get("defender_ability")),
                     "tera_type": _pretty(active.get("defender_tera")),
@@ -493,18 +588,20 @@ def register_render_tools(
                 },
                 "move": {
                     "name": move_name,
-                    "display": _pretty(move_name) or move_name,
+                    "display": move_display,
                     "type": str(active.get("move_type") or "").title(),
                     "category": str(active.get("move_category") or "").title(),
                     "base_power": active.get("base_power"),
                     "is_spread": is_spread,
                 },
+                "effectiveness": eff,
                 "field": {"weather": weather, "terrain": terrain},
                 "screen_label": screen_label,
                 "toggles": {"crit": critical_hit, "helping_hand": helping_hand, "screen": screen},
                 "active_variant": active_key,
                 "variants": variants,
-                "takeaway": takeaway,
+                "takeaway": takeaway or active_variant["takeaway"],
+                "takeaway_source": "model" if takeaway else "server",
                 "showdown_paste": {
                     "attacker": active.get("attacker_showdown_paste"),
                     "defender": active.get("defender_showdown_paste"),
@@ -642,6 +739,11 @@ def register_render_tools(
                 except ValueError:
                     return _error(error_response(ErrorCodes.INVALID_NATURE, f"Invalid nature: {e.nature}"))
                 base = await pokeapi.get_base_stats(e.name)
+                try:  # types only colour the monogram; never fail the ladder over them
+                    types = list(await pokeapi.get_pokemon_types(e.name))
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug("speed card: no types for %s: %s", e.name, exc)
+                    types = []
                 calc_fn = calculate_speed_sp if champions else calculate_speed
                 stat = e.speed or calc_fn(base.speed, 31, e.speed_investment, 50, nature)
                 speed = apply_stage_modifier(stat, e.stage)
@@ -662,10 +764,12 @@ def register_render_tools(
                 rows.append({
                     "name": e.name,
                     "display": format_showdown_species(e.name),
+                    "sprite_url": sprite_url(e.name),
                     "nature": nature.value.title(),
                     "speed_investment": e.speed_investment,
                     "item": _pretty(e.item),
                     "ability": _pretty(e.ability),
+                    "types": types,
                     "base_speed": base.speed,
                     "stat_speed": stat,
                     "normal_speed": speed,

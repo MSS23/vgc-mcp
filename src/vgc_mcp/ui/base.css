@@ -1,13 +1,20 @@
+/* Page colours follow the host; pills, buttons and badges use our own
+ * token pairs so their text always passes WCAG AA (>= 4.5:1) in both themes.
+ * tests/test_mcp_apps_v2.py checks every *-bg / *-fg pair below. */
 :root {
   --vgc-bg: var(--color-background-primary, #ffffff);
-  --vgc-bg-2: var(--color-background-secondary, #f4f5f7);
+  --vgc-bg-2: var(--color-background-secondary, #f3f4f7);
   --vgc-fg: var(--color-text-primary, #1c1d21);
-  --vgc-fg-2: var(--color-text-secondary, #5d6170);
-  --vgc-border: var(--color-border-primary, #dfe1e6);
-  --vgc-accent: var(--color-ring-primary, #3b6fe0);
-  --vgc-good: #1f9d55;
-  --vgc-warn: #c98a0b;
-  --vgc-bad: #d64545;
+  --vgc-fg-2: var(--color-text-secondary, #5b6070);
+  --vgc-border: var(--color-border-primary, #d5d8df);
+  --vgc-focus: #1d4ed8;
+  --tag-bg: #e6e9f0;      --tag-fg: #1f2430;
+  --btn-bg: #ffffff;      --btn-fg: #1e40af;   --btn-border: #3b5bcc;
+  --btn-on-bg: #1d4ed8;   --btn-on-fg: #ffffff;
+  --good-bg: #15803d;     --good-fg: #ffffff;
+  --warn-bg: #fbbf24;     --warn-fg: #3a2600;
+  --bad-bg: #b91c1c;      --bad-fg: #ffffff;
+  --hp-good: #22c55e; --hp-mid: #eab308; --hp-low: #ef4444; --hp-empty: #c9ced8;
   --vgc-radius: var(--border-radius-md, 10px);
   --vgc-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --vgc-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
@@ -15,35 +22,57 @@
 }
 :root[data-theme="dark"] {
   --vgc-bg: var(--color-background-primary, #1d1e22);
-  --vgc-bg-2: var(--color-background-secondary, #2a2c31);
+  --vgc-bg-2: var(--color-background-secondary, #262a33);
   --vgc-fg: var(--color-text-primary, #ececf1);
   --vgc-fg-2: var(--color-text-secondary, #a3a7b3);
-  --vgc-border: var(--color-border-primary, #3a3d44);
+  --vgc-border: var(--color-border-primary, #3d4250);
+  --vgc-focus: #93b4ff;
+  --tag-bg: #2c3343;      --tag-fg: #e8ecf4;
+  --btn-bg: #18202f;      --btn-fg: #bcd0ff;   --btn-border: #6f8fe8;
+  --btn-on-bg: #93b4ff;   --btn-on-fg: #0b1220;
+  --good-bg: #4ade80;     --good-fg: #052e16;
+  --warn-bg: #facc15;     --warn-fg: #2e2100;
+  --bad-bg: #f87171;      --bad-fg: #2a0606;
+  --hp-empty: #3a3f4b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--vgc-bg); color: var(--vgc-fg); font: 14px/1.4 var(--vgc-font); }
-.card { padding: 12px; max-width: 720px; }
+html, body { margin: 0; padding: 0; width: 100%; background: var(--vgc-bg); color: var(--vgc-fg); font: 14px/1.45 var(--vgc-font); overflow-wrap: anywhere; }
+.card { width: 100%; padding: 12px; }
 .muted { color: var(--vgc-fg-2); }
 .small { font-size: 12px; }
-.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .hidden { display: none !important; }
 .waiting { padding: 16px; color: var(--vgc-fg-2); }
-.title { font-weight: 600; font-size: 15px; margin: 0 0 6px; }
-.box { background: var(--vgc-bg-2); border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 10px; }
-.chip { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--vgc-border); font-size: 12px; background: var(--vgc-bg); }
-button.chip { cursor: pointer; color: var(--vgc-fg); font: inherit; font-size: 12px; }
-button.chip[aria-pressed="true"] { background: var(--vgc-accent); color: #fff; border-color: var(--vgc-accent); }
-.badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 12px; color: #fff; background: var(--vgc-fg-2); }
-.badge.good { background: var(--vgc-good); }
-.badge.warn { background: var(--vgc-warn); }
-.badge.bad { background: var(--vgc-bad); }
-.takeaway { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--vgc-accent); background: var(--vgc-bg-2); border-radius: var(--vgc-radius); white-space: pre-wrap; }
-.type { display: inline-block; min-width: 52px; text-align: center; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; color: #fff; background: #777; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
-.type-normal { background: #9fa19f; } .type-fire { background: #e62829; } .type-water { background: #2980ef; }
+.title { font-weight: 700; font-size: 16px; line-height: 1.3; margin: 0 0 10px; }
+.label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vgc-fg-2); margin: 0 0 4px; }
+.box { background: var(--vgc-bg-2); border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 10px; min-width: 0; }
+/* Static info: flat tags, never button-like. */
+.tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: var(--tag-bg); color: var(--tag-fg); }
+/* Clickable: real buttons with a border, hover, pressed state and focus ring. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 2px solid var(--btn-border); background: var(--btn-bg); color: var(--btn-fg); font: inherit; font-weight: 600; cursor: pointer; }
+.btn:hover { filter: brightness(1.08); }
+.btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
+.btn[aria-pressed="true"]::before { content: "✓"; }
+button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
+.badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 13px; background: var(--tag-bg); color: var(--tag-fg); }
+.badge.good { background: var(--good-bg); color: var(--good-fg); }
+.badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.bad { background: var(--bad-bg); color: var(--bad-fg); }
+.takeaway { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--btn-border); background: var(--vgc-bg-2); border-radius: var(--vgc-radius); white-space: pre-wrap; }
+/* Sprites: Showdown gen5 PNGs, or a type-coloured monogram when missing. */
+.sprite { width: 56px; height: 56px; flex: none; object-fit: contain; image-rendering: pixelated; }
+.sprite.sm { width: 40px; height: 40px; }
+.mono { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; font-size: 18px; letter-spacing: .02em; color: #111111; background: #9fa19f; }
+.sprite.sm.mono { font-size: 14px; }
+.type { display: inline-block; min-width: 54px; text-align: center; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #111111; background: #9fa19f; }
+.type-normal { background: #9fa19f; } .type-fire { background: #d42222; color: #ffffff; } .type-water { background: #2980ef; }
 .type-electric { background: #d9b300; } .type-grass { background: #3fa129; } .type-ice { background: #3dcef3; }
-.type-fighting { background: #ff8000; } .type-poison { background: #9141cb; } .type-ground { background: #915121; }
+.type-fighting { background: #ff8000; } .type-poison { background: #9141cb; color: #ffffff; } .type-ground { background: #915121; color: #ffffff; }
 .type-flying { background: #81b9ef; } .type-psychic { background: #ef4179; } .type-bug { background: #91a119; }
-.type-rock { background: #afa981; } .type-ghost { background: #704170; } .type-dragon { background: #5060e1; }
-.type-dark { background: #50413f; } .type-steel { background: #60a1b8; } .type-fairy { background: #ef70ef; }
+.type-rock { background: #afa981; } .type-ghost { background: #704170; color: #ffffff; } .type-dragon { background: #5060e1; color: #ffffff; }
+.type-dark { background: #50413f; color: #ffffff; } .type-steel { background: #60a1b8; } .type-fairy { background: #ef70ef; }
 .type-stellar { background: #40b5a5; }
+@media (max-width: 520px), (pointer: coarse) {
+  .btn { min-height: 44px; min-width: 44px; }
+}

@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- MCP Apps cards v2 polish: Pokemon Showdown sprites on all three cards
+  (`sprite_url` per Pokemon in `structuredContent`, resolved by
+  `vgc_mcp/ui/sprites.py`; type-coloured monogram fallback), declared through
+  `_meta.ui.csp.resourceDomains` on each `ui://` resource. Cards fill the host
+  width, stack under 520px, use 44px tap targets and have WCAG AA light and
+  dark themes. Damage card: item, ability and Spread (0.75x) shown once, an
+  effectiveness badge, an "Applied modifiers" row separate from the
+  "What-if toggles" buttons, an in-game HP bar with "HP left" / "Damage"
+  labels, and 16 rolls as 8x2 (4x4 on phones). Team card slots open a detail
+  panel; the speed ladder has a segmented Normal / Tailwind / Trick Room
+  control. The takeaway box has a full border instead of a side bar. A
+  server-written takeaway is generated per toggle set and follows the
+  toggles; a model takeaway is labelled as describing the opening calc.
+  Monograms have their own AA colours, and speed rows carry types (card
+  monogram colour and text fallback); a failed type lookup leaves types
+  empty instead of failing the ladder.
 - MCP Apps interactive cards (spec 2026-01-26). Three new core tools,
   `render_damage_calc`, `render_team_card` and `render_speed_tiers`, render a
   damage card (HP bar, KO badge, 16 rolls, Crit / Helping Hand / Screen toggles
@@ -34,6 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a Docker image that is not published.
 
 ### Fixed
+- Damage card percentages disagreed (headline 76.7%, badge 76.8%): the card
+  re-rounded half-up while the engine truncates like Showdown. Headline, KO
+  badge, HP bar, rolls and text now share one truncating helper, and the
+  headline is built from the same numbers. When the model gives no takeaway,
+  the server writes one from the real type effectiveness and KO result.
 - `fix_team_issues` now reports Mega Stones the regulation does not allow
   (`illegal_mega_stone`, critical) with a replace-the-item fix, using the same
   `validate_team_rules` check as `full_team_check` and `import_and_analyze`.

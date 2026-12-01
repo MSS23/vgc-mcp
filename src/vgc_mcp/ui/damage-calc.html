@@ -6,17 +6,34 @@
 <title>VGC damage calc</title>
 <style>
 /*VGC_BASE_CSS*/
-.vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: start; }
-.vs .mid { align-self: center; font-weight: 700; color: var(--vgc-fg-2); }
-.mon .name { font-weight: 600; }
-.hpbar { position: relative; height: 16px; border-radius: 8px; background: var(--vgc-bg); border: 1px solid var(--vgc-border); overflow: hidden; margin: 6px 0; }
-.hpbar .left { position: absolute; left: 0; top: 0; bottom: 0; background: var(--vgc-good); }
-.hpbar .band { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, var(--vgc-warn), var(--vgc-warn) 4px, transparent 4px, transparent 8px); }
-.rolls { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 6px; }
-.roll { padding: 4px 0; text-align: center; border: 1px solid var(--vgc-border); border-radius: 6px; background: var(--vgc-bg); color: var(--vgc-fg); font: 12px var(--vgc-mono); cursor: pointer; }
-.roll.ko { border-color: var(--vgc-bad); color: var(--vgc-bad); font-weight: 700; }
-.roll.sel { outline: 2px solid var(--vgc-accent); }
-.section { margin-top: 10px; }
+.vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.vs .mid { align-self: center; font-weight: 800; font-size: 18px; color: var(--vgc-fg-2); }
+.mon-head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.mon-head .name { font-weight: 700; font-size: 15px; }
+.mon .line { margin-top: 4px; font-size: 13px; }
+.mon .set { font: 12px var(--vgc-mono); }
+.section { margin-top: 12px; }
+.result { margin-top: 12px; }
+.result .range { font-weight: 700; font-size: 15px; }
+.hpbar { position: relative; display: flex; height: 18px; border-radius: 9px; background: var(--hp-empty); border: 1px solid var(--vgc-border); overflow: hidden; margin: 10px 0 4px; }
+.hpbar .solid { height: 100%; }
+.hpbar .band { height: 100%; opacity: .9; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.28) 0 4px, transparent 4px 8px); }
+.hp-good { background-color: var(--hp-good); } .hp-mid { background-color: var(--hp-mid); } .hp-low { background-color: var(--hp-low); }
+.hplabels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; font-weight: 600; }
+.rolls { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.roll { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 2px 0; border: 1px solid var(--vgc-border); border-radius: 6px; background: var(--vgc-bg); color: var(--vgc-fg); font: 600 13px var(--vgc-mono); cursor: pointer; }
+.roll .p { font-size: 10px; font-weight: 400; color: var(--vgc-fg-2); }
+.roll.ko { border: 2px solid var(--bad-bg); }
+.roll[aria-pressed="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
+.roll[aria-pressed="true"] .p { color: var(--btn-on-fg); }
+@media (max-width: 520px) {
+  .vs { grid-template-columns: minmax(0, 1fr); }
+  .vs .mid { justify-self: center; transform: rotate(90deg); }
+  .rolls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 520px), (pointer: coarse) {
+  .roll { min-height: 44px; }
+}
 </style>
 </head>
 <body>
@@ -26,17 +43,18 @@
     <p id="headline" class="title"></p>
     <div class="vs">
       <div class="mon box" id="attacker"></div>
-      <div class="mid">→</div>
+      <div class="mid" aria-hidden="true">→</div>
       <div class="mon box" id="defender"></div>
     </div>
-    <div class="section row" id="move"></div>
-    <div class="section row" id="field"></div>
-    <div class="section row" id="toggles"></div>
-    <div class="section box">
-      <div class="row"><span id="ko" class="badge"></span><span id="range"></span></div>
-      <div class="hpbar" aria-hidden="true"><div class="left" id="hpleft"></div><div class="band" id="hpband"></div></div>
-      <div class="small muted" id="hplabel"></div>
-      <div class="rolls" id="rolls" role="list"></div>
+    <div class="section"><p class="label">Move</p><div class="row" id="move"></div></div>
+    <div class="section"><p class="label">Applied modifiers</p><div class="row" id="field"></div></div>
+    <div class="section"><p class="label" id="toggles-label">What-if toggles</p><div class="row" id="toggles" role="group" aria-labelledby="toggles-label"></div></div>
+    <div class="result box">
+      <div class="row"><span id="ko" class="badge"></span><span id="range" class="range"></span></div>
+      <div class="hpbar" role="img" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div>
+      <div class="hplabels"><span id="hpleft"></span><span id="hpdmg"></span></div>
+      <div class="small muted" id="odds"></div>
+      <div class="rolls" id="rolls" role="group" aria-label="16 damage rolls"></div>
       <div class="small muted" id="rollinfo"></div>
     </div>
     <div id="takeaway" class="takeaway hidden"></div>
@@ -49,6 +67,10 @@
   var A = window.VGCApp, el = A.el;
   var S = { data: null, crit: false, hh: false, screen: false, roll: null };
   var $ = function (id) { return document.getElementById(id); };
+  /* Mirrors render_tools.pct_of / fmt_pct: truncate to 0.1 like the engine. */
+  function pctOf(d, hp) { return hp > 0 ? Math.floor((d / hp) * 1000) / 10 : 0; }
+  function fmtPct(x) { return Number(x).toFixed(1) + "%"; }
+  var EFFECT = /^(Immune|4x Resist|Resist|Super Effective|4x Super Effective) \(/;
 
   function keyOf(c, h, s) { return "crit" + (c ? 1 : 0) + "_hh" + (h ? 1 : 0) + "_screen" + (s ? 1 : 0); }
   function active() {
@@ -56,7 +78,6 @@
     for (var i = 0; i < vs.length; i++) if (vs[i].key === k) return vs[i];
     return vs[0];
   }
-  function pct(x) { return (Math.round(x * 10) / 10).toFixed(1) + "%"; }
   function modsLabel() {
     var m = [];
     if (S.crit) m.push("Crit");
@@ -64,29 +85,35 @@
     if (S.screen) m.push(S.data.screen_label || "Screen");
     return m.length ? m.join(" + ") : "No toggles";
   }
+  function hpClass(left) { return left > 50 ? "hp-good" : left > 20 ? "hp-mid" : "hp-low"; }
 
+  /* Header (sprite, species, types), then item · ability once, then nature + spread once. */
   function monBox(node, mon, role) {
     A.clear(node);
-    node.appendChild(el("div", "small muted", role));
-    node.appendChild(el("div", "name", mon.display || mon.name));
+    node.appendChild(el("p", "label", role));
+    var head = el("div", "mon-head");
+    head.appendChild(A.sprite(mon.display || mon.name, mon.sprite_url, mon.types));
+    var who = el("div");
+    who.appendChild(el("div", "name", mon.display || mon.name));
     var types = el("div", "row");
     (mon.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
-    node.appendChild(types);
-    if (mon.spread_line) node.appendChild(el("div", "small", mon.spread_line));
-    var extra = [];
-    if (mon.item) extra.push("@ " + mon.item);
-    if (mon.ability) extra.push(mon.ability);
-    if (mon.tera_type) extra.push("Tera " + mon.tera_type);
-    if (extra.length) node.appendChild(el("div", "small muted", extra.join(" · ")));
-  }
-
-  function chips(node, items) {
-    A.clear(node);
-    items.forEach(function (t) { if (t) node.appendChild(el("span", "chip", t)); });
+    who.appendChild(types);
+    head.appendChild(who);
+    node.appendChild(head);
+    var held = [];
+    if (mon.item) held.push("@ " + mon.item);
+    if (mon.ability) held.push(mon.ability);
+    if (held.length) node.appendChild(el("div", "line", held.join(" · ")));
+    if (mon.nature || mon.spread) node.appendChild(el("div", "line set", (mon.nature + " " + mon.spread).trim()));
+    if (mon.tera_type) {
+      var tr = el("div", "line row", "Tera ");
+      tr.appendChild(A.typeBadge(mon.tera_type));
+      node.appendChild(tr);
+    }
   }
 
   function toggle(name, label) {
-    var b = el("button", "chip", label);
+    var b = el("button", "btn", label);
     b.type = "button";
     b.setAttribute("aria-pressed", S[name] ? "true" : "false");
     b.addEventListener("click", function () {
@@ -95,69 +122,99 @@
       render();
       var v = active();
       A.updateModelContext(
-        "User toggled the damage card to: " + modsLabel() + ". " + S.data.move.display + " now does " +
-          v.min_damage + "-" + v.max_damage + " (" + pct(v.min_percent) + "-" + pct(v.max_percent) + "), " + v.ko_label + ".",
+        "User toggled the damage card to: " + modsLabel() + ". " + v.headline + " (" + v.min_damage + "-" + v.max_damage + " damage).",
         { card: "damage_calc", active_variant: v.key, crit: S.crit, helping_hand: S.hh, screen: S.screen, result: v }
       );
+      var again = document.querySelector('#toggles button[data-k="' + name + '"]');
+      if (again) again.focus();
     });
+    b.setAttribute("data-k", name);
     return b;
   }
 
   function render() {
-    var d = S.data, v = active();
+    var d = S.data, v = active(), hp = d.defender.hp;
     $("headline").textContent = v.headline || d.headline || "";
     monBox($("attacker"), d.attacker, "Attacker");
-    monBox($("defender"), d.defender, "Defender · " + d.defender.hp + " HP");
+    monBox($("defender"), d.defender, "Defender · " + hp + " HP");
+
     var mv = $("move");
     A.clear(mv);
     mv.appendChild(el("strong", null, d.move.display));
     mv.appendChild(A.typeBadge(d.move.type));
-    mv.appendChild(el("span", "chip", d.move.category + (d.move.base_power ? " · " + d.move.base_power + " BP" : "")));
-    if (d.move.is_spread) mv.appendChild(el("span", "chip", "Spread (0.75x)"));
-    var f = [];
-    if (d.field.weather) f.push("Weather: " + d.field.weather);
-    if (d.field.terrain) f.push("Terrain: " + d.field.terrain);
-    (v.modifiers || []).forEach(function (m) { f.push(m); });
-    chips($("field"), f);
+    mv.appendChild(el("span", "tag", d.move.category + (d.move.base_power ? " · " + d.move.base_power + " BP" : "")));
+    if (d.effectiveness) {
+      var e = d.effectiveness;
+      mv.appendChild(el("span", "badge " + (e.multiplier > 1 ? "good" : e.multiplier < 1 ? "bad" : ""), e.text));
+    }
+
+    /* Spread (0.75x) and the rest come from the engine's modifier list only;
+       effectiveness is already the badge on the Move row. */
+    var f = $("field");
+    A.clear(f);
+    var tags = [];
+    if (d.field.weather) tags.push("Weather: " + d.field.weather);
+    if (d.field.terrain) tags.push("Terrain: " + d.field.terrain);
+    (v.modifiers || []).forEach(function (m) { if (!EFFECT.test(m)) tags.push(m); });
+    if (!tags.length) tags.push("None");
+    tags.forEach(function (t) { f.appendChild(el("span", "tag", t)); });
+
     var tg = $("toggles");
     A.clear(tg);
     tg.appendChild(toggle("crit", "Crit"));
     tg.appendChild(toggle("hh", "Helping Hand"));
     tg.appendChild(toggle("screen", d.screen_label || "Screen"));
+
     var ko = $("ko");
     ko.textContent = v.ko_label;
-    ko.className = "badge " + (v.ohko_chance >= 100 ? "bad" : v.ohko_chance > 0 ? "warn" : v.two_hko_chance > 0 ? "warn" : "good");
-    $("range").textContent = " " + v.min_damage + "-" + v.max_damage + " dmg · " + pct(v.min_percent) + "-" + pct(v.max_percent);
-    var maxP = Math.min(100, v.max_percent), minP = Math.min(100, v.min_percent);
-    $("hpleft").style.width = (100 - maxP) + "%";
-    $("hpband").style.left = (100 - maxP) + "%";
-    $("hpband").style.width = (maxP - minP) + "%";
-    $("hplabel").textContent = "HP left: " + pct(Math.max(0, 100 - v.max_percent)) + "-" + pct(Math.max(0, 100 - v.min_percent)) +
-      " · OHKO " + pct(v.ohko_chance) + " · 2HKO " + pct(v.two_hko_chance);
+    ko.className = "badge " + (v.ohko_chance >= 100 ? "bad" : v.ohko_chance > 0 || v.two_hko_chance > 0 ? "warn" : "good");
+    $("range").textContent = fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + " (" + v.min_damage + "-" + v.max_damage + " / " + hp + " HP)";
+
+    /* In-game style: remaining HP on the left, striped min-max damage band, empty = guaranteed damage. */
+    var lMin = v.hp_left_min_percent, lMax = v.hp_left_max_percent;
+    var solid = $("hpsolid"), band = $("hpband");
+    solid.style.width = lMin + "%";
+    solid.className = "solid " + hpClass(lMin);
+    band.style.width = Math.max(0, lMax - lMin) + "%";
+    band.className = "band " + hpClass(lMax);
+    $("hpleft").textContent = "HP left: " + fmtPct(lMin) + "-" + fmtPct(lMax);
+    $("hpdmg").textContent = "Damage: " + fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + (v.min_percent >= 100 ? " (overkill)" : "");
+    $("hpbar").setAttribute("aria-label", $("hpleft").textContent + ", " + $("hpdmg").textContent);
+    $("odds").textContent = "OHKO " + fmtPct(v.ohko_chance) + " · 2HKO " + fmtPct(v.two_hko_chance);
+
     var rl = $("rolls");
     A.clear(rl);
     v.rolls.forEach(function (r, i) {
-      var b = el("button", "roll" + (r >= d.defender.hp ? " ko" : "") + (S.roll === i ? " sel" : ""), r);
+      var p = pctOf(r, hp), kos = r >= hp;
+      var b = el("button", "roll" + (kos ? " ko" : ""));
       b.type = "button";
-      b.setAttribute("role", "listitem");
-      b.title = "Roll " + (i + 1) + ": " + pct((r / d.defender.hp) * 100);
+      b.appendChild(el("span", null, r));
+      b.appendChild(el("span", "p", fmtPct(p)));
+      b.setAttribute("aria-pressed", S.roll === i ? "true" : "false");
+      b.setAttribute("aria-label", "Roll " + (i + 1) + " of 16: " + r + " damage, " + fmtPct(p) + (kos ? ", KOs" : ", survives"));
       b.addEventListener("click", function () {
         S.roll = i;
         render();
+        rl.children[i].focus();
         A.updateModelContext(
           "User is inspecting roll " + (i + 1) + "/16 (" + modsLabel() + "): " + r + " damage = " +
-            pct((r / d.defender.hp) * 100) + " of " + d.defender.display + "'s " + d.defender.hp + " HP" +
-            (r >= d.defender.hp ? " (KOs)." : " (survives)."),
-          { card: "damage_calc", active_variant: v.key, roll_index: i + 1, damage: r, defender_hp: d.defender.hp }
+            fmtPct(p) + " of " + d.defender.display + "'s " + hp + " HP" + (kos ? " (KOs)." : " (survives)."),
+          { card: "damage_calc", active_variant: v.key, roll_index: i + 1, damage: r, defender_hp: hp }
         );
       });
       rl.appendChild(b);
     });
     $("rollinfo").textContent = S.roll === null ? "16 damage rolls (" + modsLabel() + "). Tap one to inspect." :
-      "Roll " + (S.roll + 1) + ": " + v.rolls[S.roll] + " dmg (" + pct((v.rolls[S.roll] / d.defender.hp) * 100) + ")";
-    var tk = $("takeaway");
-    tk.textContent = d.takeaway || "";
-    tk.classList.toggle("hidden", !d.takeaway);
+      "Roll " + (S.roll + 1) + ": " + v.rolls[S.roll] + " damage (" + fmtPct(pctOf(v.rolls[S.roll], hp)) + ")";
+    /* Server takeaways follow the toggles; a model takeaway describes the opening calc. */
+    var tk = $("takeaway"), note = d.takeaway || "";
+    if (d.takeaway_source === "server") note = v.takeaway || note;
+    else if (note && v.key !== d.active_variant) {
+      var first = d.variants.filter(function (x) { return x.key === d.active_variant; })[0];
+      note = "About the opening calc (" + (first ? first.label : "no toggles") + "): " + note;
+    }
+    tk.textContent = note;
+    tk.classList.toggle("hidden", !note);
   }
 
   A.start({

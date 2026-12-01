@@ -187,13 +187,15 @@ Incineroar @ Assault Vest
 In Claude (web and desktop) and ChatGPT, where MCP Apps is supported, some
 answers show up as an interactive card instead of plain text:
 
-- **Damage card** (`render_damage_calc`): both sets, the move, an HP bar with
-  the damage range, the KO verdict and all 16 rolls. Tap Crit, Helping Hand or
-  Reflect / Light Screen to see the numbers change instantly. Tap a roll to
-  ask about it.
-- **Team card** (`render_team_card`): your six Pokémon with items, abilities,
-  Tera type or Mega Stone, nature, EV or Stat Point spread and moves, plus the
-  regulation and whether the team is legal (with the reasons if not).
+- **Damage card** (`render_damage_calc`): both Pokémon with sprites, the
+  move and how effective it is, the modifiers applied, an in-game style HP bar
+  labelled "HP left" and "Damage", the KO verdict and all 16 rolls. Tap the
+  **What-if toggles** (Crit, Helping Hand, Reflect / Light Screen) to see the
+  numbers change instantly. Tap a roll to ask about it.
+- **Team card** (`render_team_card`): your six Pokémon with sprites, items
+  and Tera or Mega badges, plus the regulation and whether the team is legal
+  (with the reasons if not). Tap a Pokémon to open its nature, EV or Stat
+  Point spread, ability and moves.
 - **Speed ladder** (`render_speed_tiers`): who moves first, with Normal,
   Tailwind and Trick Room views, Choice Scarf / Booster / Paralysis tags and
   speed ties.
@@ -203,10 +205,14 @@ shows the card with a short takeaway. Whatever you tap is passed back to the
 assistant, so you can ask "what about that roll?". Clients without MCP Apps
 get the same numbers as text.
 
+The cards fit a phone: they stack on narrow screens, buttons are big enough
+to tap, and they follow your light or dark theme.
+
 How it's built: the data tools (`calculate_damage_output`,
 `validate_team_legality`, `compare_speed`, ...) only return data. The three
-`render_*` tools reuse the same engines and only present the result. The
-cards load nothing from the internet.
+`render_*` tools reuse the same engines and only present the result. The only
+thing the cards load from the internet is Pokémon sprites from Pokémon
+Showdown; if one can't load, you see the Pokémon's initials instead.
 
 ---
 

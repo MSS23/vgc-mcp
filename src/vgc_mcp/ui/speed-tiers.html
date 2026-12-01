@@ -6,24 +6,35 @@
 <title>VGC speed tiers</title>
 <style>
 /*VGC_BASE_CSS*/
-.ladder { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.tier { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: center; padding: 6px 8px; }
-.tier.you { outline: 2px solid var(--vgc-accent); }
-.tier .rank { color: var(--vgc-fg-2); font-size: 12px; }
-.tier .name { font-weight: 600; }
-.tier .spe { font: 600 14px var(--vgc-mono); text-align: right; }
-.bar { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: var(--vgc-bg); overflow: hidden; }
-.bar > div { height: 100%; background: var(--vgc-accent); }
-.tier.tie .spe { color: var(--vgc-warn); }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-width: 480px; }
+.seg .btn { border-radius: 8px; }
+.viewnote { margin-top: 6px; }
+.ladder { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.tier { display: grid; grid-template-columns: 24px auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; }
+.tier.you { border: 2px solid var(--btn-on-bg); }
+.tier .rank { color: var(--vgc-fg-2); font-weight: 700; text-align: center; }
+.tier .name { font-weight: 700; }
+.tier .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tier .spe { font: 800 22px var(--vgc-mono); text-align: right; line-height: 1; }
+.tier .spe small { display: block; font: 600 10px var(--vgc-font); color: var(--vgc-fg-2); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
+.bar { grid-column: 3 / 5; height: 8px; border-radius: 4px; background: var(--hp-empty); overflow: hidden; }
+.bar > div { height: 100%; background: var(--btn-on-bg); }
+.tier.you .bar > div { background: var(--good-bg); }
+@media (max-width: 520px) {
+  .seg { max-width: none; }
+  .tier { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px; }
+  .bar { grid-column: 1 / 5; }
+  .tier .spe { font-size: 20px; }
+}
 </style>
 </head>
 <body>
 <div class="card">
   <div id="waiting" class="waiting">Waiting for speed data…</div>
   <div id="app" class="hidden">
-    <div class="row" id="views" role="tablist"></div>
-    <div class="small muted" id="viewnote"></div>
-    <div class="ladder" id="ladder" role="list"></div>
+    <div class="seg" id="views" role="group" aria-label="Speed view"></div>
+    <div class="small muted viewnote" id="viewnote"></div>
+    <ol class="ladder" id="ladder"></ol>
     <div id="reasoning" class="takeaway hidden"></div>
   </div>
 </div>
@@ -42,22 +53,28 @@
     }).join(", ");
   }
 
+  function relClass(rel) {
+    if (!rel) return "tag";
+    if (rel.indexOf("tie") >= 0) return "badge warn";
+    return rel.indexOf("before") >= 0 ? "badge bad" : "badge good";
+  }
+
   function render() {
     var d = S.data, view = d.views[S.view];
-    var tabs = $("views");
-    A.clear(tabs);
+    var seg = $("views");
+    A.clear(seg);
     ["normal", "tailwind", "trick_room"].forEach(function (k) {
-      var b = el("button", "chip", LABELS[k]);
+      var b = el("button", "btn", LABELS[k]);
       b.type = "button";
-      b.setAttribute("role", "tab");
       b.setAttribute("aria-pressed", S.view === k ? "true" : "false");
       b.addEventListener("click", function () {
         S.view = k;
         render();
+        seg.children[["normal", "tailwind", "trick_room"].indexOf(k)].focus();
         A.updateModelContext("User switched the speed ladder to " + LABELS[k] + ". Move order: " + describe(d.views[k]) + ".",
           { card: "speed_tiers", view: k, order: d.views[k].order });
       });
-      tabs.appendChild(b);
+      seg.appendChild(b);
     });
     $("viewnote").textContent = view.note || "";
     var max = 1;
@@ -65,20 +82,24 @@
     var lad = $("ladder");
     A.clear(lad);
     view.order.forEach(function (e, i) {
-      var row = el("div", "tier box" + (e.is_yours ? " you" : "") + (e.tie ? " tie" : ""));
-      row.setAttribute("role", "listitem");
+      var row = el("li", "tier box" + (e.is_yours ? " you" : ""));
       row.appendChild(el("span", "rank", i + 1));
+      row.appendChild(A.sprite(e.display, e.sprite_url, e.types, true));
       var mid = el("div");
-      mid.appendChild(el("div", "name", e.display));
-      var tags = el("div", "row small");
+      mid.style.minWidth = "0";
+      mid.appendChild(el("div", "name", e.display + (e.is_yours ? " (you)" : "")));
+      var tags = el("div", "tags small");
       tags.appendChild(el("span", "muted", "Base " + e.base_speed + " · stat " + e.stat_speed));
-      (e.tags || []).forEach(function (t) { tags.appendChild(el("span", "chip", t)); });
-      if (e.tie) tags.appendChild(el("span", "chip", "Speed tie"));
-      if (e.vs_you) tags.appendChild(el("span", "chip", e.vs_you));
+      (e.tags || []).forEach(function (t) { tags.appendChild(el("span", "tag", t)); });
+      if (e.tie && !(e.vs_you && e.vs_you.indexOf("tie") >= 0)) tags.appendChild(el("span", "badge warn", "Speed tie"));
+      if (e.vs_you) tags.appendChild(el("span", relClass(e.vs_you), e.vs_you));
       mid.appendChild(tags);
       row.appendChild(mid);
-      row.appendChild(el("span", "spe", e.effective_speed));
+      var spe = el("div", "spe", e.effective_speed);
+      spe.appendChild(el("small", null, "Speed"));
+      row.appendChild(spe);
       var bar = el("div", "bar"), fill = el("div");
+      bar.setAttribute("aria-hidden", "true");
       fill.style.width = Math.max(2, Math.round((e.effective_speed / max) * 100)) + "%";
       bar.appendChild(fill);
       row.appendChild(bar);
