@@ -131,7 +131,18 @@ so no UI meta on a data tool). v4 modes on the same tool: `survival_threshold`
 (staircase walk, <= `SOLVER_CALL_LIMIT` engine calls), `solve_ko` (binary
 search, <= `KO_CALL_LIMIT`), `speed_target` (`resolve_speed_target`, from
 `get_speed_distribution`) and `meta_check` (`run_meta_check`, `META_DEADLINE_S`);
-two-hit odds live in `vgc_mcp_core/calc/roll_math.py`. Languages: `ui/i18n.py`
+two-hit odds live in `vgc_mcp_core/calc/roll_math.py`. v5: a language switch
+relabels every `data-i18n` / `data-i18n-aria` node and rebuilds the JS-built
+labels from the current form (`applyLanguage`), then re-calls the tool with the
+explicit `lang`; `S.seq` tokens drop superseded responses (bumped even when an
+invalid form blocks the call), `S.byLang` keeps one copy per language tagged with
+every tool argument but `lang` (`sigOf`; solver flags read from the payload by
+`solverArgs`; reused only on a full match, and a language switch re-runs the
+solvers on screen),
+and the sync pill repaints from stored state (`paintSync`). Abilities come from
+`vgc_mcp_core/data/abilities.py::species_abilities` (offline
+`species_abilities.json`, rebuilt only by `scripts/build_species_abilities.py`);
+each editor option source has its own `OPTIONS_DEADLINE_S` bound. Languages: `ui/i18n.py`
 maps localized names to canonical ids before the engine; labels live in
 `ui/i18n_strings.json` (inlined into every card, every key in all 9 languages);
 names in `ui/i18n_names.json`, rebuilt only by `scripts/build_i18n_names.py`.

@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- MCP Apps v5 (card URIs now `ui://vgc-mcp/<card>/v5.html`). Damage card
+  language switch: going en -> es -> en no longer leaves Spanish names. The en
+  `tools/call` was dropped while the es call was still running, and the late
+  es answer then overwrote the card. Labels now switch client-side at once
+  (English included), the explicit `lang` call supersedes any call in flight
+  (request token; stale answers ignored), a failed call keeps the new labels
+  with a "names update on the next recalc" note, unsaved editor values survive
+  the switch, and a replayed tool result can't flip the language back. A switch
+  while the form is invalid still drops the pending answer (it no longer resets
+  the edit), the sync pill and "None" options re-translate locally, and names
+  already fetched in a language are reused only when that copy was computed
+  from exactly the card now shown (every tool argument but the language:
+  form inputs, Crit / Helping Hand / Screen, Intimidate and the survival / KO /
+  meta-check solvers on screen), so an edited matchup or a newer solver result
+  is never rolled back; a language switch also re-runs the solvers on screen
+  so the new-language card keeps them. Otherwise a
+  failed call keeps the current numbers and says names and results update on
+  the next recalc.
+- Damage card pickers are now unmistakable dropdowns: moves and items get a
+  chevron button, open the full grouped list on click or focus (no typing
+  needed), show an option count and an empty state, and tint the current
+  option; abilities are a native
+  `<select>` of the species' own abilities. Abilities come from a new offline
+  table (`species_abilities.json`, 1379 Pokémon incl. forms and Megas, built by
+  `scripts/build_species_abilities.py`), so a slow Smogon or PokeAPI no longer
+  empties them; each editor option source now times out on its own. The item list
+  adds Kee Berry, Maranga Berry, Griseous Core,
+  Adamant Crystal and Lustrous Globe.
+
 ### Added
 - MCP Apps v4 (card URIs now `ui://vgc-mcp/<card>/v4.html`). Damage card:
   survival solver thresholds (`survival_threshold` = 100 / 93.75 / 87.5 /

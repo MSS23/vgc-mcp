@@ -29,6 +29,8 @@ HELD_CATEGORIES = {
     "medicine", "in-a-pinch", "picky-healing", "type-protection", "held-items", "choice",
     "bad-held-items", "plates", "species-specific", "type-enhancement", "mega-stones", "memories",
 }
+# Held items PokeAPI files under other categories (evolution, event, ...).
+EXTRA_ITEMS = {"kings-rock", "kee-berry", "maranga-berry", "griseous-core", "adamant-crystal", "lustrous-globe"}
 # kind -> (entity csv, names csv, id column in names csv)
 KINDS = {
     "species": ("pokemon_species.csv", "pokemon_species_names.csv", "pokemon_species_id"),
@@ -54,7 +56,7 @@ def main() -> None:
         for kind, (entities, names, id_col) in KINDS.items():
             ents = rows(client, entities)
             if kind == "item":
-                ents = [e for e in ents if e["category_id"] in held]
+                ents = [e for e in ents if e["category_id"] in held or e["identifier"] in EXTRA_ITEMS]
             if kind in ("move", "ability", "type"):
                 ents = [e for e in ents if int(e["id"]) < 10000]  # drop shadow/unknown entries
             ids = {e["id"]: e["identifier"] for e in ents}

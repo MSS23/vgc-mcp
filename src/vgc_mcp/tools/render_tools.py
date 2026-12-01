@@ -54,6 +54,7 @@ from vgc_mcp_core.calc.roll_math import (
 from vgc_mcp_core.calc.speed_control import apply_speed_modifier, apply_stage_modifier
 from vgc_mcp_core.calc.stats import calculate_speed
 from vgc_mcp_core.calc.stats_champions import calculate_speed_sp
+from vgc_mcp_core.data.abilities import species_abilities
 from vgc_mcp_core.formats.showdown import (
     ParsedPokemon,
     ShowdownParseError,
@@ -1237,6 +1238,11 @@ def unknown_names(values: dict[str, list[Optional[str]]]) -> Optional[tuple[str,
     return None
 
 
+def local_abilities(name: str) -> list[str]:
+    """English names of the species' abilities from the offline table; [] if unknown."""
+    return [local_name("ability", a, "en") or _pretty(a) or a for a in species_abilities(name)]
+
+
 def _opt(value: str, label: Optional[str]) -> dict[str, str]:
     return {"value": value, "label": label or value}
 
@@ -1290,7 +1296,10 @@ def build_pickers(
         ], 16)
         pickers[f"{side}_item"] = [{"key": "common", "options": [_opt("None", t(lang, "none"))]
                                     + [_opt(i, label("item", i)) for i in common]}]
-        species = _dedupe(list(opts[abil_key]), 8)
+        # Most-used first (Intimidate before Blaze), then slot order; spelling from the species list.
+        listed = list(opts[abil_key])
+        used = [x for u in opts[usage_key]["abilities"] for x in listed if normalize_ability(x) == normalize_ability(u)]
+        species = _dedupe([*used, *listed], 8)
         current = data[side]["ability"]
         known = {normalize_ability(x) for x in species}
         # Species abilities only; a supplied off-species ability stays selectable (the engine
@@ -1302,6 +1311,7 @@ def build_pickers(
             groups.append({"key": "not_legal_ability", "options": [_opt(current, label("ability", current))]})
         data[side]["ability_legal"] = not off_species
         pickers[f"{side}_ability"] = groups
+        pickers[f"{side}_ability_known"] = bool(species)
     return pickers
 
 
@@ -1325,6 +1335,10 @@ def register_render_tools(
         return {k: list(u.get(k) or {})[:12] for k in ("moves", "items", "abilities")}
 
     async def abilities(name: str) -> list[str]:
+        """The species' abilities from the baked offline table; PokeAPI only for unknown names."""
+        local = local_abilities(name)
+        if local:
+            return local
         try:
             return [_pretty(a) or a for a in await pokeapi.get_pokemon_abilities(name)]
         except Exception as exc:  # noqa: BLE001
@@ -1353,21 +1367,26 @@ def register_render_tools(
             return []
 
     async def editor_options(atk: str, dfn: str) -> dict[str, Any]:
-        """Usage, abilities, learnset and meta names at once, within OPTIONS_DEADLINE_S.
-        Suggestions are an affordance: on a slow network the card gets minimal options,
-        not a timeout."""
+        """Usage, abilities, learnset and meta names at once, each within OPTIONS_DEADLINE_S.
+        Suggestions are an affordance: a slow source (say Smogon on a cold start) leaves
+        only its own options empty, never the others, and never times the card out."""
         empty: dict[str, list[str]] = {"moves": [], "items": [], "abilities": []}
-        try:
-            got = await asyncio.wait_for(
-                asyncio.gather(usage(atk), usage(dfn), abilities(atk), abilities(dfn), learnset(atk), meta_names()),
-                OPTIONS_DEADLINE_S,
-            )
-            keys = ("atk_usage", "def_usage", "atk_abilities", "def_abilities", "learnset", "meta")
-            return dict(zip(keys, got))
-        except Exception as exc:  # noqa: BLE001 - incl. TimeoutError
-            logger.debug("damage card: editor options skipped: %r", exc)
-            return {"atk_usage": empty, "def_usage": empty, "atk_abilities": [], "def_abilities": [],
-                    "learnset": [], "meta": []}
+
+        async def bounded(coro: Any, fallback: Any) -> Any:
+            try:
+                return await asyncio.wait_for(coro, OPTIONS_DEADLINE_S)
+            except Exception as exc:  # noqa: BLE001 - incl. TimeoutError
+                logger.debug("damage card: editor option skipped: %r", exc)
+                return fallback
+
+        got = await asyncio.gather(
+            bounded(usage(atk), empty), bounded(usage(dfn), empty),
+            bounded(abilities(atk), local_abilities(atk)),
+            bounded(abilities(dfn), local_abilities(dfn)),
+            bounded(learnset(atk), []), bounded(meta_names(), []),
+        )
+        keys = ("atk_usage", "def_usage", "atk_abilities", "def_abilities", "learnset", "meta")
+        return dict(zip(keys, got))
 
     @mcp.tool(
         title="Render Damage Calc Card",

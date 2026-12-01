@@ -78,11 +78,18 @@ button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px;
 .cb-input, .lang-select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); font: inherit; }
 .lang-select { width: auto; max-width: 100%; }
 .cb-input:focus-visible, .lang-select:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
+/* Dropdown affordance: bordered field, chevron button (CSS-drawn, no assets), option count. */
+.cb-row { position: relative; display: flex; min-width: 0; }
+.cb-row .cb-input { padding-right: 46px; cursor: pointer; }
+.cb-btn { position: absolute; top: 0; right: 0; bottom: 0; width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-left: 1px solid var(--vgc-border); border-radius: 0 8px 8px 0; background: transparent; color: var(--vgc-fg); cursor: pointer; }
+.cb-btn::before { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.cb-input[aria-expanded="true"] + .cb-btn::before { transform: translateY(2px) rotate(-135deg); }
+.cb-hint { display: block; margin-top: 2px; font-size: 11px; color: var(--vgc-fg-2); }
 .cb-list { max-height: 264px; overflow-y: auto; margin: 2px 0 0; padding: 4px 0; list-style: none; background: var(--vgc-bg); color: var(--vgc-fg); border: 1px solid var(--vgc-border); border-radius: 8px; }
 .cb-sub { list-style: none; margin: 0; padding: 0; }
 .cb-head { display: block; padding: 6px 10px 2px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vgc-fg-2); }
 .cb-opt { display: flex; align-items: center; min-height: 44px; padding: 6px 10px; cursor: pointer; }
-.cb-opt.cb-current { font-weight: 700; }
+.cb-opt.cb-current { font-weight: 700; background: color-mix(in srgb, var(--vgc-focus) 12%, transparent); }
 .cb-opt[aria-selected="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); }
 .cb-empty { padding: 10px; color: var(--vgc-fg-2); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
