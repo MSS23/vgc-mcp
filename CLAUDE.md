@@ -127,7 +127,22 @@ with the same `detect_champions_format` the engine uses and passes SPs as
 `*_sps` (never as `*_evs`, which the engine would convert). The card's
 Survive button passes `solve_survival=true`; `render_tools.solve` searches HP x
 Def/SpD on the same engine call with the card's resolved `inputs` (no new tool,
-so no UI meta on a data tool).
+so no UI meta on a data tool). v4 modes on the same tool: `survival_threshold`
+(staircase walk, <= `SOLVER_CALL_LIMIT` engine calls), `solve_ko` (binary
+search, <= `KO_CALL_LIMIT`), `speed_target` (`resolve_speed_target`, from
+`get_speed_distribution`) and `meta_check` (`run_meta_check`, `META_DEADLINE_S`);
+two-hit odds live in `vgc_mcp_core/calc/roll_math.py`. Languages: `ui/i18n.py`
+maps localized names to canonical ids before the engine; labels live in
+`ui/i18n_strings.json` (inlined into every card, every key in all 9 languages);
+names in `ui/i18n_names.json`, rebuilt only by `scripts/build_i18n_names.py`.
+Wrap every `A.updateModelContext(...)` in `A.trackSync(...)` (sync pill), speak
+through `A.announce` (each card has exactly one `aria-live` region), and copy
+server-built text (`pokepaste`, `matchup_text`, via `set_paste`) with `A.copyText`.
+Intimidate: `ability_helpers.intimidate_effect` is the one rule set; the card
+auto-applies it (`apply_intimidate`; an explicit `attacker_stage`, even 0, wins; `None` = auto) by passing
+`apply_defender_intimidate=True` to `calculate_damage_output`, whose default
+stays False so existing callers and tests are unchanged; there too an explicit stage
+(even 0) is final. Card recalcs pass `canonical_inputs=true` so English ids are never re-read as localized names.
 
 **Where to put new code:**
 - New calc/data logic → `vgc_mcp_core/`

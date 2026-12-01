@@ -10,8 +10,10 @@
   var handlers = {};
   var hostCaps = null; /* hostCapabilities from ui/initialize; null = unknown */
   var TOOL_TIMEOUT_MS = 30000; /* 8 calcs plus a Render free-plan cold start */
+  var CONTEXT_TIMEOUT_MS = 10000; /* ui/update-model-context answer, else "not synced" */
   var lastSize = { width: 0, height: 0 };
   var SPRITE_PREFIX = "https://play.pokemonshowdown.com/sprites/";
+  var I18N = /*VGC_I18N*/null; /* card labels in 9 languages, inlined from ui/i18n_strings.json */
 
   /* No host theme yet: follow the OS so dark mode never starts light-on-dark. */
   try {
@@ -157,7 +159,68 @@
       return request("ui/update-model-context", {
         content: [{ type: "text", text: text }],
         structuredContent: structured || {}
-      }).then(function () { return true; }, function () { return false; /* host may not support it */ });
+      }, CONTEXT_TIMEOUT_MS).then(function () { return true; }, function () { return false; /* host may not support it */ });
+    },
+    /* Polite screen-reader announcement through the card's single #live region. */
+    announce: function (msg) {
+      var live = document.getElementById("live");
+      if (!live || !msg) return;
+      live.textContent = "";
+      setTimeout(function () { live.textContent = String(msg); }, 30);
+    },
+    /* Awaits an updateModelContext promise: the "Synced to Claude HH:MM" pill only
+     * after the host answered without error; nothing misleading otherwise. */
+    trackSync: function (promise) {
+      var A = window.VGCApp, badge = document.getElementById("sync-badge");
+      return Promise.resolve(promise).then(function (ok) {
+        if (!badge) return ok;
+        if (ok) {
+          var d = new Date(), hh = ("0" + d.getHours()).slice(-2), mm = ("0" + d.getMinutes()).slice(-2);
+          badge.textContent = A.t("synced", { time: hh + ":" + mm });
+          badge.className = "sync-badge synced";
+          if (!reducedMotion()) {
+            badge.classList.remove("pulse");
+            void badge.offsetWidth; /* restart the pulse */
+            badge.classList.add("pulse");
+          }
+          A.announce(badge.textContent);
+        } else if (host) {
+          badge.textContent = A.t("not_synced");
+          badge.className = "sync-badge unsynced";
+        }
+        return ok;
+      });
+    },
+    /* Clipboard: navigator.clipboard, then a selectable <textarea> + execCommand("copy"),
+     * then leave the textarea selected with a "Press Ctrl/Cmd+C" hint. */
+    copyText: function (text, fallbackBox) {
+      var A = window.VGCApp;
+      function done() { A.announce(A.t("copied")); return "copied"; }
+      function manual() {
+        if (!fallbackBox) return Promise.resolve("failed");
+        A.clear(fallbackBox);
+        var ta = A.el("textarea", "copy-box");
+        ta.value = text;
+        ta.readOnly = true;
+        ta.setAttribute("aria-label", A.t("copy_manual"));
+        ta.rows = Math.min(14, String(text).split("\n").length + 1);
+        fallbackBox.appendChild(ta);
+        fallbackBox.classList.remove("hidden");
+        ta.focus();
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        if (ok) { fallbackBox.classList.add("hidden"); return Promise.resolve(done()); }
+        fallbackBox.appendChild(A.el("p", "small", A.t("copy_manual")));
+        A.announce(A.t("copy_manual"));
+        return Promise.resolve("manual");
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(String(text)).then(done, manual);
+        }
+      } catch (e) { /* blocked in this frame */ }
+      return manual();
     },
     /* ui/message: ask the host to post a user message (it may ask the user first or refuse). */
     sendMessage: function (text) {
@@ -181,6 +244,157 @@
         if (!data) throw new Error("The tool returned no card data");
         return data;
       });
+    },
+    /* ---- languages: label table inlined at load (ui/i18n_strings.json) ---- */
+    langs: ["en", "ja", "es", "ko", "fr", "de", "it", "zh-Hans", "zh-Hant"],
+    lang: "en",
+    /* Label in the current language (English fallback), "{name}" placeholders filled. */
+    t: function (key, vars) {
+      var table = I18N || {}, s = (table[window.VGCApp.lang] || {})[key];
+      if (typeof s !== "string") s = (table.en || {})[key];
+      if (typeof s !== "string") s = key;
+      if (vars) Object.keys(vars).forEach(function (k) { s = s.split("{" + k + "}").join(String(vars[k])); });
+      return s;
+    },
+    setLang: function (code) {
+      if (window.VGCApp.langs.indexOf(code) >= 0) window.VGCApp.lang = code;
+      document.documentElement.setAttribute("lang", window.VGCApp.lang);
+      /* Static labels carry data-i18n (text) / data-i18n-aria (aria-label). */
+      var nodes = document.querySelectorAll("[data-i18n]");
+      for (var i = 0; i < nodes.length; i++) nodes[i].textContent = window.VGCApp.t(nodes[i].getAttribute("data-i18n"));
+      nodes = document.querySelectorAll("[data-i18n-aria]");
+      for (var j = 0; j < nodes.length; j++) nodes[j].setAttribute("aria-label", window.VGCApp.t(nodes[j].getAttribute("data-i18n-aria")));
+    },
+    /* <select> of the 9 card languages, each named in its own language. */
+    langSelect: function (id, onChange) {
+      var s = document.createElement("select");
+      s.id = id;
+      s.className = "lang-select";
+      window.VGCApp.langs.forEach(function (code) {
+        var o = document.createElement("option");
+        o.value = code;
+        o.textContent = ((I18N || {})[code] || {}).lang_name || code;
+        s.appendChild(o);
+      });
+      s.value = window.VGCApp.lang;
+      s.addEventListener("change", function () { onChange(s.value); });
+      return s;
+    },
+    /* Accessible searchable combobox (ARIA 1.2 pattern): the input filters, the
+     * listbox holds grouped options, aria-activedescendant follows the arrow keys.
+     * Only listed options can be chosen; typed text never becomes the value
+     * (blur / Escape restore the selected option's label). o = {id, label, groups:
+     * [{label, options: [{value, label}]}], value, onChange}. */
+    combobox: function (o) {
+      var A = window.VGCApp, MAX = 300;
+      var wrap = A.el("div", "cb");
+      var input = A.el("input", "cb-input");
+      var list = A.el("ul", "cb-list hidden");
+      var lbId = o.id + "-lb", flat = [], active = -1, selected = null, open = false;
+      input.id = o.id;
+      input.type = "text";
+      input.setAttribute("role", "combobox");
+      input.setAttribute("aria-autocomplete", "list");
+      input.setAttribute("aria-expanded", "false");
+      input.setAttribute("aria-controls", lbId);
+      input.setAttribute("autocomplete", "off");
+      input.setAttribute("spellcheck", "false");
+      input.setAttribute("placeholder", A.t("search"));
+      if (o.label) input.setAttribute("aria-label", o.label);
+      list.id = lbId;
+      list.setAttribute("role", "listbox");
+      if (o.label) list.setAttribute("aria-label", o.label);
+      function fold(s) { return String(s || "").normalize("NFKC").toLowerCase().replace(/[\s\-_'’.·・]/g, ""); }
+      (o.groups || []).forEach(function (g) {
+        (g.options || []).forEach(function (op) { if (!selected && op.value === o.value) selected = op; });
+      });
+      input.value = selected ? selected.label : "";
+      function highlight(i) {
+        active = i;
+        for (var k = 0; k < flat.length; k++) flat[k].node.setAttribute("aria-selected", k === i ? "true" : "false");
+        if (i >= 0 && flat[i]) {
+          input.setAttribute("aria-activedescendant", flat[i].node.id);
+          if (flat[i].node.scrollIntoView) flat[i].node.scrollIntoView({ block: "nearest" });
+        } else input.removeAttribute("aria-activedescendant");
+      }
+      function build(filter) {
+        A.clear(list);
+        flat = [];
+        var f = fold(filter), n = 0;
+        (o.groups || []).forEach(function (g, gi) {
+          var hits = (g.options || []).filter(function (op) { return !f || fold(op.label).indexOf(f) >= 0 || fold(op.value).indexOf(f) >= 0; });
+          if (!hits.length || n >= MAX) return;
+          var grp = A.el("li", "cb-group");
+          grp.setAttribute("role", "group");
+          var head = A.el("span", "cb-head", g.label);
+          head.id = o.id + "-g" + gi;
+          head.setAttribute("role", "presentation");
+          grp.setAttribute("aria-labelledby", head.id);
+          grp.appendChild(head);
+          var ul = A.el("ul", "cb-sub");
+          ul.setAttribute("role", "none");
+          hits.forEach(function (op) {
+            if (n >= MAX) return;
+            var li = A.el("li", "cb-opt", op.label);
+            li.id = o.id + "-o" + n;
+            li.setAttribute("role", "option");
+            li.setAttribute("aria-selected", "false");
+            if (selected && op.value === selected.value) li.className += " cb-current";
+            li.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+            li.addEventListener("click", function () { choose(op); });
+            ul.appendChild(li);
+            flat.push({ node: li, op: op });
+            n += 1;
+          });
+          grp.appendChild(ul);
+          list.appendChild(grp);
+        });
+        if (!flat.length) {
+          var none = A.el("li", "cb-empty", A.t("no_match"));
+          none.setAttribute("role", "presentation");
+          list.appendChild(none);
+        }
+      }
+      function show(filter) {
+        build(filter);
+        list.classList.remove("hidden");
+        input.setAttribute("aria-expanded", "true");
+        open = true;
+        highlight(flat.length ? 0 : -1);
+      }
+      function hide(revert) {
+        list.classList.add("hidden");
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+        open = false;
+        active = -1;
+        if (revert) input.value = selected ? selected.label : "";
+      }
+      function choose(op) {
+        selected = op;
+        input.value = op.label;
+        hide(false);
+        if (o.onChange) o.onChange(op.value);
+      }
+      input.addEventListener("input", function () { show(input.value); });
+      input.addEventListener("focus", function () { input.select && input.select(); });
+      input.addEventListener("click", function () { if (!open) show(""); });
+      input.addEventListener("keydown", function (ev) {
+        if (ev.key === "ArrowDown") { ev.preventDefault(); if (!open) show(""); else highlight(Math.min(active + 1, flat.length - 1)); }
+        else if (ev.key === "ArrowUp") { ev.preventDefault(); if (open) highlight(Math.max(active - 1, 0)); }
+        else if (ev.key === "Enter") { if (open && active >= 0 && flat[active]) { ev.preventDefault(); choose(flat[active].op); } }
+        else if (ev.key === "Escape") { if (open) { ev.preventDefault(); hide(true); } }
+        else if (ev.key === "Tab") { if (open) hide(true); }
+      });
+      input.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== input) hide(true); }, 0); });
+      wrap.appendChild(input);
+      wrap.appendChild(list);
+      return {
+        node: wrap,
+        input: input,
+        /* The selected option's value, never the typed text. */
+        value: function () { return selected ? selected.value : null; }
+      };
     },
     el: function (tag, cls, text) {
       var n = document.createElement(tag);

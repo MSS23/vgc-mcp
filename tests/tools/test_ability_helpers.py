@@ -194,6 +194,24 @@ def test_intimidate_no_op_when_defender_lacks_intimidate():
     assert note is None
 
 
+def test_intimidate_raises_guard_dog():
+    stage, note = compute_intimidate_attack_stage(
+        defender_ability="intimidate", attacker_ability="guard-dog", is_physical=True,
+    )
+    assert stage == 1 and "Guard Dog" in note
+
+
+def test_intimidate_effect_rules():
+    from vgc_mcp_core.tools.ability_helpers import intimidate_effect
+
+    eff = lambda ab, item=None: intimidate_effect(defender_ability="intimidate", attacker_ability=ab, attacker_item=item)  # noqa: E731
+    assert (eff("rough-skin")["atk"], eff("rough-skin")["spa"]) == (-1, 0)
+    assert (eff("competitive")["atk"], eff("competitive")["spa"]) == (-1, 2)
+    assert eff("defiant")["atk"] == 1 and eff("guard-dog")["atk"] == 1
+    assert eff("rough-skin", "clear-amulet")["key"] == "blocked" and eff("mirror-armor")["atk"] == 0
+    assert intimidate_effect(defender_ability="blaze", attacker_ability="defiant") is None
+
+
 # ---------------------------------------------------------------------------
 # compute_static_attacker_stat_stages
 # ---------------------------------------------------------------------------

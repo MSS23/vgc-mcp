@@ -268,7 +268,8 @@ async def test_no_duplicate_spread_item_or_ability(tools):
     assert dfn.count("Sitrus Berry") == 1 and dfn.count("Intimidate") == 1
     move = next(line for line in lines if line.startswith("**Move:**"))
     assert "Spread" not in move and "spread" not in move
-    variant_lines = [line for line in lines if line.startswith("- ")]
+    fence = text.split("```")  # v4: the Pokepaste code block has its own "- Move" lines
+    variant_lines = [line for line in (fence[0] + fence[-1]).splitlines() if line.startswith("- ")]
     assert len(variant_lines) == 8
     for line in variant_lines:
         assert line.count("Spread (0.75x)") == 1
@@ -298,9 +299,11 @@ def test_card_markup_rules(card):
 def test_damage_card_specifics():
     html = load_card_html("damage-calc")
     assert "What-if toggles" in html and "Applied modifiers" in html
-    assert "HP left: " in html and "Damage: " in html
+    # v4: labels come from the inlined i18n table (English shown here), so "HP left: " is built in JS
+    assert '"hp_left":"HP left"' in html and 't("hp_left") + ": "' in html
+    assert '"damage":"Damage"' in html and 't("damage") + ": "' in html
     assert "repeat(4, minmax(0, 1fr))" in html and "repeat(8, minmax(0, 1fr))" in html
-    assert 'aria-label", "Roll "' in html
+    assert 'aria-label", t("roll_aria"' in html and '"roll_aria":"Roll {i} of 16: {d} damage, {p}"' in html
 
 
 def test_team_and_speed_specifics():

@@ -202,6 +202,26 @@ answers show up as an interactive card instead of plain text:
   for example `19 HP / 32 Def SPs (Careful) -> survives 100%`, then **Apply
   spread** to try it. It keeps your other stats, so it says so when there is
   not enough left. **Ask Claude to optimize** sends the matchup to the chat.
+  Pick how safe you want to be first: **100%**, **15/16**, **14/16**,
+  **13/16** of the damage rolls, or **Avoid 2HKO** (two hits never KO you,
+  counting a Sitrus Berry or Leftovers). If your spread is already bulkier
+  than needed, the card says how many points it frees for Speed or offense.
+  Add a **Speed target** (for example "Outspeed 90% of Incineroar", taken from
+  current Smogon usage, or your own Speed number) and the card reserves Speed
+  first, then fits the bulk in what is left, or says it can't do both.
+  **KO this target** finds the least Attack / Sp. Atk to OHKO or 2HKO the
+  defender, with **Apply attacker spread**. **Check vs meta** runs the
+  defender against the top 8 attackers in current usage. Moves, items and
+  abilities are picked from searchable lists, so a typo can't slip in. Use
+  the **Language** menu for English, 日本語, Español, 한국어, Français, Deutsch,
+  Italiano, 简体中文 or 繁體中文; you can also just type Pokémon, moves and items
+  in your language.
+  **Copy Pokepaste** copies both sets for Showdown's teambuilder and **Copy
+  matchup** copies a one-line calc. If the defender has Intimidate, the card
+  applies it to the attacker (shown as a badge such as "Intimidate (-1 Atk)" or
+  "Defiant (+1 Atk)"); tap **Intimidate** to turn it off, or set the stage
+  yourself. A small **Synced to Claude** pill shows
+  when the assistant has received your latest change.
   Sprites are animated where Showdown has them, and still if your device asks
   for reduced motion.
 - **Team card** (`render_team_card`): your six Pokémon with sprites, items

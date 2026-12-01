@@ -21,15 +21,16 @@ UI_MIME_TYPE = "text/html;profile=mcp-app"
 
 # Hosts cache ui:// resources by URI (Claude kept serving the v1 card after v2
 # shipped), so the version is part of every URI. Bump it whenever any file in
-# this package that reaches the HTML changes (cards, bridge.js, base.css);
-# tests/test_mcp_apps_v3.py fails until the bump and its recorded hash agree.
-UI_ASSET_VERSION = "v3"
+# this package that reaches the HTML changes (cards, bridge.js, base.css,
+# i18n_strings.json); tests/test_mcp_apps_v3.py fails until the bump and its
+# recorded hash agree.
+UI_ASSET_VERSION = "v4"
 
 # card id -> (resource title, description)
 CARDS: dict[str, tuple[str, str]] = {
     "damage-calc": (
         "Damage calc card",
-        "Interactive damage calc: sprites, HP bar, KO badge, 16 rolls, Crit/Helping Hand/Screen toggles.",
+        "Interactive damage calc: sprites, HP bar, KO badge, 16 rolls, toggles, survival/KO solvers, Speed lock, meta check, 9 languages.",
     ),
     "team-card": (
         "Team card",
@@ -52,7 +53,7 @@ RESOURCE_UI_META: dict[str, Any] = {
 
 
 def resource_uri(card: str) -> str:
-    """Versioned card URI, e.g. ``ui://vgc-mcp/damage-calc/v3.html``."""
+    """Versioned card URI, e.g. ``ui://vgc-mcp/damage-calc/v4.html``."""
     return f"ui://vgc-mcp/{card}/{UI_ASSET_VERSION}.html"
 
 
@@ -70,6 +71,7 @@ def _read(name: str) -> str:
 def load_card_html(card: str) -> str:
     """Full HTML document for ``card`` with the shared CSS and bridge inlined."""
     from vgc_mcp import __version__
+    from vgc_mcp.ui.i18n import strings_json
 
     if card not in CARDS:
         raise KeyError(card)
@@ -78,6 +80,7 @@ def load_card_html(card: str) -> str:
         _read(f"{card}.html")
         .replace("/*VGC_BASE_CSS*/", _read("base.css"))
         .replace("/*VGC_BRIDGE_JS*/", bridge)
+        .replace("/*VGC_I18N*/null", strings_json())
     )
 
 

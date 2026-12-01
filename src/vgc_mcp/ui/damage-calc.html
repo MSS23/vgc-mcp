@@ -32,21 +32,27 @@
 .editor > summary::-webkit-details-marker { display: none; }
 .editor > summary::before { content: "▸"; margin-right: 8px; }
 .editor[open] > summary::before { content: "▾"; }
-.editor > summary:focus-visible, .editor input:focus-visible, .editor select:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
+.editor > summary:focus-visible, .editor input:focus-visible, .editor select:focus-visible, .box input:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
 .ed-body { padding: 0 12px 12px; }
 .ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
 .ed-side { border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 8px 10px; margin: 0; min-width: 0; }
 .ed-side legend { font-weight: 700; padding: 0 4px; }
 .ed-f { display: block; margin-top: 8px; min-width: 0; }
-.ed-f > span { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin-bottom: 2px; }
-.editor input, .editor select { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); font: inherit; }
+.ed-f > span, .ed-f > label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin-bottom: 2px; }
+.editor input, .editor select, .box input[type="number"] { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); font: inherit; }
 .ed-spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ed-spread label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chips .btn { min-height: 44px; padding: 4px 10px; font-size: 13px; }
 .ed-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
-#survive-box .btn { min-height: 44px; }
-#sv-out:empty { display: none; }
+#survive-box .btn, #ko-box .btn, #meta-box .btn { min-height: 44px; }
+#sv-out:empty, #ko-out:empty, #meta-out:empty { display: none; }
+.out { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--vgc-bg); border: 1px solid var(--vgc-border); }
+.out .big { font: 700 14px var(--vgc-mono); }
+.out div { margin-top: 2px; }
+.meta-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.meta-list li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--vgc-border); min-width: 0; }
+.meta-list .who { flex: 1 1 auto; min-width: 0; }
 .btn.primary { min-height: 44px; background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
 .btn[disabled] { opacity: .6; cursor: not-allowed; }
 .alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bad-bg); color: var(--bad-fg); font-weight: 600; }
@@ -65,7 +71,9 @@
 </head>
 <body>
 <div class="card">
-  <div id="waiting" class="waiting">Waiting for damage calc data…</div>
+  <div class="topbar"><span id="sync-badge" class="sync-badge"></span><label for="lang" data-i18n="language">Language</label><span id="lang-slot"></span></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="waiting" class="waiting" data-i18n="waiting">Waiting for damage calc data…</div>
   <div id="app" class="hidden">
     <p id="headline" class="title"></p>
     <div class="vs">
@@ -73,43 +81,64 @@
       <div class="mid" aria-hidden="true">→</div>
       <div class="mon box" id="defender"></div>
     </div>
-    <div class="section"><p class="label">Move</p><div class="row" id="move"></div></div>
-    <div class="section"><p class="label">Applied modifiers</p><div class="row" id="field"></div></div>
-    <div class="section"><p class="label" id="toggles-label">What-if toggles</p><div class="row" id="toggles" role="group" aria-labelledby="toggles-label"></div></div>
+    <div class="section"><p class="label" data-i18n="move">Move</p><div class="row" id="move"></div></div>
+    <div class="section"><p class="label" data-i18n="applied_modifiers">Applied modifiers</p><div class="row" id="field"></div></div>
+    <div class="section"><p class="label" id="toggles-label" data-i18n="whatif">What-if toggles</p><div class="row" id="toggles" role="group" aria-labelledby="toggles-label"></div></div>
+    <div class="section hidden" id="int-box"><p class="label" id="int-label" data-i18n="int_toggle">Intimidate</p><div class="row" id="int-row" role="group" aria-labelledby="int-label"></div></div>
     <div class="result box">
       <div class="row"><span id="ko" class="badge"></span><span id="range" class="range"></span></div>
-      <div class="hpbar" role="img" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div>
+      <div class="hpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div>
       <div class="hplabels"><span id="hpleft"></span><span id="hpdmg"></span></div>
       <div class="small muted" id="odds"></div>
       <div class="rolls" id="rolls" role="group" aria-label="16 damage rolls"></div>
       <div class="small muted" id="rollinfo"></div>
     </div>
     <div id="takeaway" class="takeaway hidden"></div>
+    <div class="ed-actions" id="copy-row">
+      <button type="button" class="btn" data-i18n="copy_paste" id="copy-paste">Copy Pokepaste</button>
+      <button type="button" class="btn" data-i18n="copy_matchup" id="copy-matchup">Copy matchup</button>
+    </div>
+    <div id="copy-fallback" class="hidden"></div>
     <div class="section box" id="survive-box">
-      <p class="label">Survive this hit</p>
+      <p class="label" data-i18n="survive_title">Survive this hit</p>
+      <p class="small muted" id="thr-label" data-i18n="threshold">Rolls to survive</p>
+      <div class="pills" id="thr-pills" role="group" aria-labelledby="thr-label"></div>
+      <div class="ed-f"><label for="sv-speed" data-i18n="speed_target">Speed target</label><div id="sv-speed-slot"></div></div>
+      <div class="ed-f hidden" id="sv-custom-wrap"><label for="sv-custom" data-i18n="speed_custom">Custom Speed stat</label><input id="sv-custom" type="number" min="1" max="999" step="1" inputmode="numeric"></div>
       <div class="ed-actions">
-        <button type="button" class="btn" id="sv-solve">Survive this hit</button>
-        <button type="button" class="btn primary hidden" id="sv-apply">Apply spread</button>
-        <button type="button" class="btn" id="sv-ask">Ask Claude to optimize</button>
+        <button type="button" class="btn" data-i18n="survive_btn" id="sv-solve">Survive this hit</button>
+        <button type="button" class="btn primary hidden" data-i18n="apply_spread" id="sv-apply">Apply spread</button>
+        <button type="button" class="btn" data-i18n="ask_claude" id="sv-ask">Ask Claude to optimize</button>
       </div>
-      <p id="sv-out" class="small" aria-live="polite"></p>
+      <div id="sv-out" class="small"></div>
+    </div>
+    <div class="section box" id="ko-box">
+      <p class="label" id="ko-label" data-i18n="ko_title">KO this target</p>
+      <div class="pills" id="ko-pills" role="group" aria-labelledby="ko-label"></div>
+      <div id="ko-out" class="small"></div>
+      <div class="ed-actions"><button type="button" class="btn primary hidden" data-i18n="apply_attacker" id="ko-apply">Apply attacker spread</button></div>
+    </div>
+    <div class="section box" id="meta-box">
+      <p class="label" data-i18n="meta_title">Your defender vs the meta</p>
+      <div class="ed-actions"><button type="button" class="btn" data-i18n="meta_btn" id="meta-run">Check vs meta</button></div>
+      <div id="meta-out"></div>
     </div>
     <div id="ed-error" class="alert hidden" role="alert"></div>
     <div id="ed-fallback" class="note hidden"></div>
     <details class="editor box" id="editor">
-      <summary id="editor-summary">Customize matchup</summary>
+      <summary id="editor-summary" data-i18n="customize">Customize matchup</summary>
       <div class="ed-body">
         <p class="small muted" id="ed-unit"></p>
         <div class="ed-grid">
-          <label class="ed-f"><span>Move</span><input id="ed-move" list="ed-move-list" autocomplete="off"><datalist id="ed-move-list"></datalist></label>
-          <label class="ed-f"><span>Target</span><select id="ed-target"><option value="single">Single target</option><option value="spread">Spread (2 targets, 0.75x)</option></select></label>
-          <label class="ed-f"><span>Weather</span><select id="ed-weather"><option value="">None</option><option value="sun">Sun</option><option value="rain">Rain</option><option value="sand">Sand</option><option value="snow">Snow</option></select></label>
-          <label class="ed-f"><span>Terrain</span><select id="ed-terrain"><option value="">None</option><option value="electric">Electric</option><option value="grassy">Grassy</option><option value="psychic">Psychic</option><option value="misty">Misty</option></select></label>
+          <div class="ed-f"><label for="ed-move" data-i18n="move">Move</label><div id="ed-move-slot"></div></div>
+          <label class="ed-f"><span data-i18n="target">Target</span><select id="ed-target"><option value="single" data-i18n="single_target">Single target</option><option value="spread" data-i18n="spread_target">Spread (2 targets, 0.75x)</option></select></label>
+          <label class="ed-f"><span data-i18n="weather">Weather</span><select id="ed-weather"><option value="" data-i18n="none">None</option><option value="sun" data-i18n="sun">Sun</option><option value="rain" data-i18n="rain">Rain</option><option value="sand" data-i18n="sand">Sand</option><option value="snow" data-i18n="snow">Snow</option></select></label>
+          <label class="ed-f"><span data-i18n="terrain">Terrain</span><select id="ed-terrain"><option value="" data-i18n="none">None</option><option value="electric" data-i18n="electric">Electric</option><option value="grassy" data-i18n="grassy">Grassy</option><option value="psychic" data-i18n="psychic">Psychic</option><option value="misty" data-i18n="misty">Misty</option></select></label>
         </div>
         <div class="ed-grid section" id="ed-sides"></div>
         <div class="ed-actions">
-          <button type="button" class="btn primary" id="ed-recalc">Recalculate</button>
-          <span class="small muted" id="ed-status" role="status" aria-live="polite"></span>
+          <button type="button" class="btn primary" data-i18n="recalc" id="ed-recalc">Recalculate</button>
+          <span class="small muted" id="ed-status"></span>
         </div>
       </div>
     </details>
@@ -119,13 +148,16 @@
 /*VGC_BRIDGE_JS*/
 (function () {
   "use strict";
-  var A = window.VGCApp, el = A.el;
-  var S = { data: null, crit: false, hh: false, screen: false, roll: null, edited: false, busy: false };
+  var A = window.VGCApp, el = A.el, t = A.t;
+  var S = { data: null, crit: false, hh: false, screen: false, roll: null, edited: false, busy: false,
+            threshold: "100", speed: "", cb: {} };
   var $ = function (id) { return document.getElementById(id); };
   /* Mirrors render_tools.pct_of / fmt_pct: truncate to 0.1 like the engine. */
   function pctOf(d, hp) { return hp > 0 ? Math.floor((d / hp) * 1000) / 10 : 0; }
   function fmtPct(x) { return Number(x).toFixed(1) + "%"; }
   var EFFECT = /^(Immune|4x Resist|Resist|Super Effective|4x Super Effective) \(/;
+  var THRESHOLDS = [["100", "100%"], ["93.75", "15/16"], ["87.5", "14/16"], ["81.25", "13/16"], ["avoid_2hko", null]];
+  var KO_GOALS = [["ohko_100", "ohko_100"], ["ohko_93.75", "ohko_15"], ["2hko_100", "twohko_100"]];
 
   function keyOf(c, h, s) { return "crit" + (c ? 1 : 0) + "_hh" + (h ? 1 : 0) + "_screen" + (s ? 1 : 0); }
   function active() {
@@ -133,18 +165,47 @@
     for (var i = 0; i < vs.length; i++) if (vs[i].key === k) return vs[i];
     return vs[0];
   }
+  function screenKey() { return S.data.screen_label === "Reflect" ? "reflect" : "light_screen"; }
   function modsLabel() {
     var m = [];
-    if (S.crit) m.push("Crit");
-    if (S.hh) m.push("Helping Hand");
-    if (S.screen) m.push(S.data.screen_label || "Screen");
-    return m.length ? m.join(" + ") : "No toggles";
+    if (S.crit) m.push(t("crit"));
+    if (S.hh) m.push(t("helping_hand"));
+    if (S.screen) m.push(t(screenKey()));
+    return m.length ? m.join(" + ") : t("no_toggles");
   }
   function hpClass(left) { return left > 50 ? "hp-good" : left > 20 ? "hp-mid" : "hp-low"; }
+  /* Server names are in data.lang; labels follow the selector at once. */
+  function sameLang() { return (S.data.lang || "en") === A.lang; }
+  /* Mirrors i18n.ko_text. English keeps the engine's own label. */
+  function koText(v) {
+    if (A.lang === "en") return v.ko_label;
+    if (sameLang() && v.ko_local) return v.ko_local;
+    var hp = S.data.defender.hp;
+    if (v.max_damage <= 0) return t("immune");
+    if (v.ohko_chance >= 100) return t("ko_ohko");
+    if (v.ohko_chance > 0) return t("ko_ohko_p", { p: Number(v.ohko_chance) + "%" });
+    if (v.two_hko_chance >= 100) return t("ko_2hko");
+    if (v.two_hko_chance > 0) return t("ko_2hko_p", { p: Number(v.two_hko_chance) + "%" });
+    return v.min_damage > 0 ? t("ko_nhko", { n: Math.ceil(hp / v.min_damage) }) : t("immune");
+  }
+  function headlineOf(v) {
+    var d = S.data;
+    if (A.lang === "en" && sameLang()) return v.headline || d.headline || "";
+    if (sameLang() && v.headline_local) return v.headline_local;
+    return t("headline", { ko: koText(v), move: d.move.display, defender: d.defender.display,
+                           min: fmtPct(v.min_percent), max: fmtPct(v.max_percent) });
+  }
+  function effText(e) {
+    if (A.lang === "en") return e.text;
+    var key = { "immune": "eff_immune", "not very effective": "eff_resist", "neutral": "eff_neutral", "super effective": "eff_super" }[e.label];
+    return key ? t(key, { m: e.multiplier }) : e.text;
+  }
+  function unitName(u) { return u === "SP" ? t("stat_points") : t("evs"); }
 
   /* Header (sprite, species, types), then item · ability once, then nature + spread once. */
   function monBox(node, mon, role) {
     A.clear(node);
+    var lb = mon.labels || {};
     node.appendChild(el("p", "label", role));
     var head = el("div", "mon-head");
     head.appendChild(A.sprite(mon.display || mon.name, mon.sprite_urls || mon.sprite_url, mon.types));
@@ -156,12 +217,12 @@
     head.appendChild(who);
     node.appendChild(head);
     var held = [];
-    if (mon.item) held.push("@ " + mon.item);
-    if (mon.ability) held.push(mon.ability);
+    if (mon.item) held.push("@ " + (lb.item || mon.item));
+    if (mon.ability) held.push(lb.ability || mon.ability);
     if (held.length) node.appendChild(el("div", "line", held.join(" · ")));
-    if (mon.nature || mon.spread) node.appendChild(el("div", "line set", (mon.nature + " " + mon.spread).trim()));
+    if (mon.nature || mon.spread) node.appendChild(el("div", "line set", ((lb.nature || mon.nature) + " " + mon.spread).trim()));
     if (mon.tera_type) {
-      var tr = el("div", "line row", "Tera ");
+      var tr = el("div", "line row", t("tera") + " ");
       tr.appendChild(A.typeBadge(mon.tera_type));
       node.appendChild(tr);
     }
@@ -185,9 +246,9 @@
 
   function render() {
     var d = S.data, v = active(), hp = d.defender.hp;
-    $("headline").textContent = v.headline || d.headline || "";
-    monBox($("attacker"), d.attacker, "Attacker");
-    monBox($("defender"), d.defender, "Defender · " + hp + " HP");
+    $("headline").textContent = headlineOf(v);
+    monBox($("attacker"), d.attacker, t("attacker"));
+    monBox($("defender"), d.defender, t("defender") + " · " + hp + " " + t("hp"));
 
     var mv = $("move");
     A.clear(mv);
@@ -196,7 +257,7 @@
     mv.appendChild(el("span", "tag", d.move.category + (d.move.base_power ? " · " + d.move.base_power + " BP" : "")));
     if (d.effectiveness) {
       var e = d.effectiveness;
-      mv.appendChild(el("span", "badge " + (e.multiplier > 1 ? "good" : e.multiplier < 1 ? "bad" : ""), e.text));
+      mv.appendChild(el("span", "badge " + (e.multiplier > 1 ? "good" : e.multiplier < 1 ? "bad" : ""), effText(e)));
     }
 
     /* Spread (0.75x) and the rest come from the engine's modifier list only;
@@ -204,22 +265,23 @@
     var f = $("field");
     A.clear(f);
     var tags = [];
-    if (d.field.weather) tags.push("Weather: " + d.field.weather);
-    if (d.field.terrain) tags.push("Terrain: " + d.field.terrain);
+    if (d.field.weather) tags.push(t("weather") + ": " + t(d.field.weather));
+    if (d.field.terrain) tags.push(t("terrain") + ": " + t(d.field.terrain));
     (v.modifiers || []).forEach(function (m) { if (!EFFECT.test(m)) tags.push(m); });
-    if (!tags.length) tags.push("None");
-    tags.forEach(function (t) { f.appendChild(el("span", "tag", t)); });
+    if (!tags.length) tags.push(t("none"));
+    tags.forEach(function (x) { f.appendChild(el("span", "tag", x)); });
 
     var tg = $("toggles");
     A.clear(tg);
-    tg.appendChild(toggle("crit", "Crit"));
-    tg.appendChild(toggle("hh", "Helping Hand"));
-    tg.appendChild(toggle("screen", d.screen_label || "Screen"));
+    tg.appendChild(toggle("crit", t("crit")));
+    tg.appendChild(toggle("hh", t("helping_hand")));
+    tg.appendChild(toggle("screen", t(screenKey())));
 
+    renderIntimidate(d);
     var ko = $("ko");
-    ko.textContent = v.ko_label;
+    ko.textContent = koText(v);
     ko.className = "badge " + (v.ohko_chance >= 100 ? "bad" : v.ohko_chance > 0 || v.two_hko_chance > 0 ? "warn" : "good");
-    $("range").textContent = fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + " (" + v.min_damage + "-" + v.max_damage + " / " + hp + " HP)";
+    $("range").textContent = fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + " (" + v.min_damage + "-" + v.max_damage + " / " + hp + " " + t("hp") + ")";
 
     /* In-game style: remaining HP on the left, striped min-max damage band, empty = guaranteed damage. */
     var lMin = v.hp_left_min_percent, lMax = v.hp_left_max_percent;
@@ -228,10 +290,13 @@
     solid.className = "solid " + hpClass(lMin);
     band.style.width = Math.max(0, lMax - lMin) + "%";
     band.className = "band " + hpClass(lMax);
-    $("hpleft").textContent = "HP left: " + fmtPct(lMin) + "-" + fmtPct(lMax);
-    $("hpdmg").textContent = "Damage: " + fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + (v.min_percent >= 100 ? " (overkill)" : "");
-    $("hpbar").setAttribute("aria-label", $("hpleft").textContent + ", " + $("hpdmg").textContent);
-    $("odds").textContent = "OHKO " + fmtPct(v.ohko_chance) + " · 2HKO " + fmtPct(v.two_hko_chance);
+    $("hpleft").textContent = t("hp_left") + ": " + fmtPct(lMin) + "-" + fmtPct(lMax);
+    $("hpdmg").textContent = t("damage") + ": " + fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + (v.min_percent >= 100 ? " (" + t("overkill") + ")" : "");
+    var hb = $("hpbar");
+    hb.setAttribute("aria-valuenow", String(lMin)); /* HP left %, same value the bar draws */
+    hb.setAttribute("aria-valuetext", t("hp_valuetext", { left: fmtPct(lMin) + "–" + fmtPct(lMax), dmg: fmtPct(v.min_percent) + "–" + fmtPct(v.max_percent) }));
+    hb.setAttribute("aria-label", t("hp_left"));
+    $("odds").textContent = t("odds", { ohko: fmtPct(v.ohko_chance), two: fmtPct(v.two_hko_chance) });
 
     var rl = $("rolls");
     A.clear(rl);
@@ -242,7 +307,7 @@
       b.appendChild(el("span", null, r));
       b.appendChild(el("span", "p", fmtPct(p)));
       b.setAttribute("aria-pressed", S.roll === i ? "true" : "false");
-      b.setAttribute("aria-label", "Roll " + (i + 1) + " of 16: " + r + " damage, " + fmtPct(p) + (kos ? ", KOs" : ", survives"));
+      b.setAttribute("aria-label", t("roll_aria", { i: i + 1, d: r, p: fmtPct(p) }) + ", " + (kos ? t("kos") : t("survives")));
       b.addEventListener("click", function () {
         S.roll = i;
         render();
@@ -250,35 +315,173 @@
         /* Context updates replace each other, so keep the whole matchup and add the roll. */
         var st = fullState();
         st.structured.inspected_roll = { index: i + 1, damage: r, percent: p, kos: kos };
-        A.updateModelContext(
+        A.trackSync(A.updateModelContext(
           "User is inspecting roll " + (i + 1) + "/16: " + r + " damage = " + fmtPct(p) + " of " +
             d.defender.display + "'s " + hp + " HP" + (kos ? " (KOs). " : " (survives). ") + st.text,
           st.structured
-        );
+        ));
       });
       rl.appendChild(b);
     });
-    $("rollinfo").textContent = S.roll === null ? "16 damage rolls (" + modsLabel() + "). Tap one to inspect." :
-      "Roll " + (S.roll + 1) + ": " + v.rolls[S.roll] + " damage (" + fmtPct(pctOf(v.rolls[S.roll], hp)) + ")";
+    $("rollinfo").textContent = S.roll === null ? t("rolls_hint", { mods: modsLabel() }) :
+      t("roll_info", { i: S.roll + 1, d: v.rolls[S.roll], p: fmtPct(pctOf(v.rolls[S.roll], hp)) });
     /* Server takeaways follow the toggles; a model takeaway describes the opening calc. */
     var tk = $("takeaway"), note = d.takeaway || "";
     if (d.takeaway_source === "server") note = v.takeaway || note;
-    if (S.edited && note) note = "For your edited matchup: " + note;
+    if (S.edited && note) note = t("edited_prefix") + note;
     else if (note && v.key !== d.active_variant) {
       var first = d.variants.filter(function (x) { return x.key === d.active_variant; })[0];
-      note = "About the opening calc (" + (first ? first.label : "no toggles") + "): " + note;
+      note = t("opening_prefix", { label: first ? (A.lang === "en" ? first.label : first.label_local || first.label) : t("no_toggles") }) + note;
     }
     tk.textContent = note;
     tk.classList.toggle("hidden", !note);
-    var sv = d.survival;
-    $("sv-out").textContent = sv ? sv.label + ". " + sv.note : "";
+    renderSolvers();
+  }
+
+  /* Defender's Intimidate: what it does to this attacker (badge) and an on/off toggle (recalcs). */
+  var INT_KEYS = { "default": "int_default", defiant: "int_defiant", competitive: "int_competitive", guard_dog: "int_guard_dog",
+                   contrary: "int_contrary", blocked: "int_blocked", mirror_armor: "int_mirror_armor" };
+  function renderIntimidate(d) {
+    var iv = d.intimidate, row = $("int-row");
+    A.clear(row);
+    $("int-box").classList.toggle("hidden", !iv);
+    if (!iv) return;
+    var name = iv.key === "blocked" ? iv.label.replace(" (blocked)", "") : "";
+    var label = A.lang === "en" ? iv.label : t(INT_KEYS[iv.key] || "int_default", { name: name });
+    var state = iv.applied ? label : iv.status === "manual_stage" ? t("int_manual") : t("int_off");
+    var badge = el("span", "badge" + (iv.applied ? " warn" : ""), state);
+    badge.setAttribute("aria-label", t("int_toggle") + ": " + state);
+    row.appendChild(badge);
+    var on = S.intimidate !== false;
+    var b = el("button", "btn", t("int_toggle"));
+    b.type = "button";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.addEventListener("click", function () { S.intimidate = !on; recalc({ intimidate: true }); });
+    row.appendChild(b);
+  }
+
+  /* ------------------------------------------------ solvers + meta check */
+  function pill(label, pressed, onClick) {
+    var b = el("button", "btn", label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", pressed ? "true" : "false");
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function line(box, text, cls) { box.appendChild(el("div", cls || null, text)); }
+
+  function renderSolvers() {
+    var d = S.data, unit = (d.spread_caps || {}).unit || d.spread_unit || "SP";
+    var tp = $("thr-pills");
+    A.clear(tp);
+    THRESHOLDS.forEach(function (th) {
+      var tb = pill(th[1] || t("avoid_2hko"), S.threshold === th[0], function () {
+        S.threshold = th[0];
+        renderSolvers();
+        var again = $("thr-pills").children[THRESHOLDS.indexOf(th)];
+        if (again) again.focus();
+      });
+      tb.setAttribute("aria-label", th[1] ? t("thr_aria", { x: th[1] }) : t("avoid_2hko"));
+      tp.appendChild(tb);
+    });
+    var sv = d.survival, out = $("sv-out");
+    A.clear(out);
+    if (sv) {
+      var box = el("div", "out");
+      if (A.lang === "en") line(box, sv.label + ". " + sv.note);
+      else if (sv.survives) line(box, (sv.nature ? sv.nature + " " : "") + sv.spread + " " + unit + " · " + fmtPct(sv.min_percent) + "-" + fmtPct(sv.max_percent), "big");
+      else line(box, sv.label);
+      if (sv.survives) {
+        line(box, t("rolls_survived", { x: sv.rolls_survived }) + " · " + t("two_hko") + " " + fmtPct(sv.two_hko_chance));
+        if (sv.already_survives && sv.freed > 0) line(box, t("frees", { n: sv.freed, unit: unit }));
+        else if (sv.freed < 0) line(box, t("needs_more", { n: -sv.freed, unit: unit }));
+        line(box, t("spare", { n: sv.spare, unit: unit }));
+      }
+      if (sv.speed) line(box, (sv.speed.possible ? t("speed_reached", { s: sv.speed.stat_value, inv: sv.speed.investment, unit: unit }) + " · " : "") + sv.speed.label);
+      if (sv.cant_both) line(box, t("cant_both"));
+      if (sv.assumption) line(box, sv.assumption, "muted");
+      out.appendChild(box);
+    }
     $("sv-apply").classList.toggle("hidden", !(sv && sv.survives));
+
+    var kp = $("ko-pills");
+    A.clear(kp);
+    var ko = d.ko_solver;
+    KO_GOALS.forEach(function (g) {
+      var kb2 = pill(t(g[1]), !!(ko && ko.goal === g[0]), function () { recalc({ ko: g[0] }); });
+      kb2.setAttribute("aria-label", t("ko_aria", { x: t(g[1]) }));
+      kp.appendChild(kb2);
+    });
+    var kout = $("ko-out");
+    A.clear(kout);
+    if (ko) {
+      var kb = el("div", "out");
+      if (A.lang === "en" || !ko.possible) line(kb, ko.label);
+      else line(kb, ko.nature + " " + ko.spread + " " + unit + " · " + fmtPct(ko.min_percent) + "-" + fmtPct(ko.max_percent), "big");
+      if (ko.rolls_ko !== undefined) line(kb, t("rolls_ko", { x: ko.rolls_ko }) + " · " + t("two_hko") + " " + fmtPct(ko.two_hko_chance));
+      if (ko.possible && ko.freed > 0) line(kb, t("frees", { n: ko.freed, unit: unit }));
+      if (ko.assumption) line(kb, ko.assumption, "muted");
+      kout.appendChild(kb);
+    }
+    $("ko-apply").classList.toggle("hidden", !(ko && ko.possible));
+    renderMeta();
+  }
+
+  function verdictText(r) {
+    if (r.verdict === "roll") return t("roll_x", { x: r.rolls_ko });
+    return t({ ohko: "ohko", "2hko": "two_hko", lives: "lives" }[r.verdict] || "lives");
+  }
+  function renderMeta() {
+    var mc = S.data.meta_check, out = $("meta-out");
+    A.clear(out);
+    if (!mc) return;
+    if (!mc.available) { out.appendChild(el("div", "out", t("meta_unavailable"))); return; }
+    var src = mc.source || {};
+    out.appendChild(el("p", "small muted", [src.format, src.month, src.rating].filter(Boolean).join(" · ") + ". " + mc.note));
+    var ol = el("ol", "meta-list");
+    mc.rows.forEach(function (r) {
+      var li = el("li");
+      li.appendChild(A.sprite(r.display, r.sprite_urls || r.sprite_url, [], true));
+      var who = el("div", "who");
+      who.appendChild(el("div", "name", r.display + " · " + (sameLang() ? r.move_local : r.move)));
+      who.appendChild(el("div", "small muted", (r.item ? "@ " + r.item + " · " : "") + r.set));
+      who.appendChild(el("div", "small", fmtPct(r.min_percent) + "-" + fmtPct(r.max_percent)));
+      li.appendChild(who);
+      li.appendChild(el("span", "badge " + (r.verdict === "ohko" ? "bad" : r.verdict === "lives" ? "good" : "warn"), verdictText(r)));
+      ol.appendChild(li);
+    });
+    out.appendChild(ol);
+  }
+
+  /* Speed target picker: none, custom Speed stat, or a meta benchmark per top Pokemon. */
+  function speedPicker(d) {
+    var slot = $("sv-speed-slot");
+    A.clear(slot);
+    var sb = d.speed_benchmarks || { pokemon: [], percentiles: [] };
+    var meta = [];
+    (sb.pokemon || []).forEach(function (p) {
+      meta.push({ value: p.value, label: t("speed_top", { mon: p.label }) });
+      (sb.percentiles || []).forEach(function (pc) { meta.push({ value: p.value + ":" + pc, label: t("speed_pct", { p: pc, mon: p.label }) }); });
+    });
+    var groups = [{ label: t("speed_target"), options: [{ value: "", label: t("speed_none") }, { value: "custom", label: t("speed_custom") }] }];
+    if (meta.length) groups.push({ label: t("common"), options: meta });
+    var cur = S.speed && S.speed.indexOf(":") < 0 && /^\d+$/.test(S.speed) ? "custom" : S.speed;
+    S.cb.speed = A.combobox({ id: "sv-speed", label: t("speed_target"), groups: groups, value: cur || "",
+      onChange: function (v) { $("sv-custom-wrap").classList.toggle("hidden", v !== "custom"); } });
+    slot.appendChild(S.cb.speed.node);
+    $("sv-custom-wrap").classList.toggle("hidden", cur !== "custom");
+  }
+  function speedArg() {
+    var v = S.cb.speed ? S.cb.speed.value() : "";
+    if (v === "custom") { var n = parseInt($("sv-custom").value, 10); return n > 0 ? String(n) : ""; }
+    return v || "";
   }
 
   /* ------------------------------------------------ Customize matchup editor
    * Recalculate sends tools/call render_damage_calc through the host, re-renders
    * the whole card from the new structuredContent, then tells the model via
-   * ui/update-model-context. Built with DOM APIs only; values never become markup. */
+   * ui/update-model-context. Built with DOM APIs only; values never become markup.
+   * Move / item / ability are searchable pickers: only listed options can be sent. */
   var STATS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
   var TERA = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting", "Poison", "Ground",
               "Flying", "Psychic", "Bug", "Rock", "Ghost", "Dragon", "Dark", "Steel", "Fairy", "Stellar"];
@@ -302,19 +505,22 @@
     s.value = value === null || value === undefined ? "" : String(value);
     return s;
   }
-  /* Free text with suggestions (custom moves, items, abilities): <input list> + <datalist>. */
-  function combo(id, values, value) {
-    var wrap = document.createDocumentFragment();
-    var i = el("input");
-    i.id = id;
-    i.setAttribute("list", id + "-list");
-    i.setAttribute("autocomplete", "off");
-    i.value = value || "";
-    var dl = el("datalist");
-    dl.id = id + "-list";
-    (values || []).forEach(function (v) { dl.appendChild(opt(v)); });
-    wrap.appendChild(i);
-    wrap.appendChild(dl);
+  /* Picker groups from structuredContent.pickers (v3 flat lists as a fallback). */
+  function groupsFor(list, extra) {
+    var gs = (list || []).map(function (g) { return { label: t(g.key), options: g.options || [] }; });
+    if (extra && extra.length) gs.push({ label: t("all_items"), options: extra });
+    return gs;
+  }
+  function flatGroup(values) {
+    return [{ label: t("common"), options: (values || []).map(function (v) { return { value: v, label: v }; }) }];
+  }
+  function pickerField(id, label, groups, value) {
+    var wrap = el("div", "ed-f");
+    var l = el("label", null, label);
+    l.setAttribute("for", id);
+    wrap.appendChild(l);
+    S.cb[id] = A.combobox({ id: id, label: label, groups: groups, value: value });
+    wrap.appendChild(S.cb[id].node);
     return wrap;
   }
   function spreadValues(str) {
@@ -323,20 +529,23 @@
   }
 
   function sideFields(side, d) {
-    var inp = d.inputs, caps = d.spread_caps, pre = "ed-" + side + "-";
-    var who = side === "attacker" ? "Attacker" : "Defender";
+    var inp = d.inputs, caps = d.spread_caps, pre = "ed-" + side + "-", pk = d.pickers || {};
+    var who = side === "attacker" ? t("attacker") : t("defender");
     var fs = el("fieldset", "ed-side");
     fs.appendChild(el("legend", null, who + " · " + d[side].display));
     var natures = (d.natures || []).map(function (n) {
-      return opt(n.name, n.plus ? n.name + " (+" + n.plus + " −" + n.minus + ")" : n.name + " (neutral)");
+      var name = n.label || n.name;
+      return opt(n.name, n.plus ? name + " (+" + n.plus + " −" + n.minus + ")" : name + " (" + t("neutral") + ")");
     });
-    fs.appendChild(field("Nature", select(pre + "nature", natures, inp[side + "_nature"] || "Serious")));
-    fs.appendChild(field("Item", combo(pre + "item", ["None"].concat((d.item_options || {})[side] || []), inp[side + "_item"] || "None")));
-    fs.appendChild(field("Ability", combo(pre + "ability", (d.ability_options || {})[side] || [], inp[side + "_ability"] || "")));
+    fs.appendChild(field(t("nature"), select(pre + "nature", natures, inp[side + "_nature"] || "Serious")));
+    var items = pk[side + "_item"] ? groupsFor(pk[side + "_item"], pk.items_all) : flatGroup(["None"].concat((d.item_options || {})[side] || []));
+    fs.appendChild(pickerField(pre + "item", t("item"), items, inp[side + "_item"] || "None"));
+    var abil = pk[side + "_ability"] ? groupsFor(pk[side + "_ability"]) : flatGroup((d.ability_options || {})[side] || []);
+    fs.appendChild(pickerField(pre + "ability", t("ability"), abil, inp[side + "_ability"] || ""));
 
     var sp = el("div", "ed-spread");
     sp.setAttribute("role", "group");
-    sp.setAttribute("aria-label", who + " spread in " + caps.unit);
+    sp.setAttribute("aria-label", who + " " + caps.unit);
     spreadValues(inp[side + "_spread"]).forEach(function (n, i) {
       var l = el("label", null, STATS[i] + " " + caps.unit);
       var box = el("input");
@@ -352,20 +561,22 @@
       sp.appendChild(l);
     });
     var sf = el("div", "ed-f");
-    sf.appendChild(el("span", null, "Spread (" + caps.unit + ": 0-" + caps.per_stat + " each, " + caps.total + " total)"));
+    sf.appendChild(el("span", null, t("spread_caps", { unit: caps.unit, per: caps.per_stat, total: caps.total })));
     sf.appendChild(sp);
     var msg = el("div", "ed-msg");
     msg.id = pre + "msg";
-    msg.setAttribute("aria-live", "polite");
     sf.appendChild(msg);
     fs.appendChild(sf);
 
     var special = d.move.category === "Special";
     var stat = side === "attacker" ? (special ? "SpA" : "Atk") : (d.move.defending_stat || (special ? "SpD" : "Def"));
     var stages = [];
+    /* Attacker: "Auto" (empty) lets the defender's Intimidate apply; any number, 0 included, is manual. */
+    if (side === "attacker") stages.push(opt("", t("stage_auto")));
     for (var s = 6; s >= -6; s--) stages.push(opt(String(s), (s > 0 ? "+" : "") + s));
-    var stageSel = select(pre + "stage", stages, inp[side + "_stage"] || 0);
-    fs.appendChild(field(stat + " stage", stageSel));
+    var cur = inp[side + "_stage"];
+    var stageSel = select(pre + "stage", stages, cur === null || cur === undefined ? (side === "attacker" ? "" : 0) : cur);
+    fs.appendChild(field(t("stage", { stat: stat }), stageSel));
     var chips = el("div", "chips");
     var presets = side === "attacker"
       ? [[-1, "-1 Intimidate"], [1, "+1"], [2, "+2"], [0, "Reset"]]
@@ -373,16 +584,16 @@
     presets.forEach(function (p) {
       var b = el("button", "btn", p[1]);
       b.type = "button";
-      b.setAttribute("aria-label", who + " " + stat + " stage " + p[1]);
+      b.setAttribute("aria-label", who + " " + t("stage", { stat: stat }) + " " + p[1]);
       b.addEventListener("click", function () { stageSel.value = String(p[0]); });
       chips.appendChild(b);
     });
     fs.appendChild(chips);
 
     if (d.tera_allowed) {
-      var tera = [opt("", "Not Terastallized")].concat(TERA.map(function (t) { return opt(t, "Tera " + t); }));
+      var tera = [opt("", t("not_tera"))].concat(TERA.map(function (x) { return opt(x, t("tera") + " " + x); }));
       var cur = inp[side + "_tera_type"] ? String(inp[side + "_tera_type"]) : "";
-      fs.appendChild(field("Tera", select(pre + "tera", tera, cur ? cur.charAt(0).toUpperCase() + cur.slice(1).toLowerCase() : "")));
+      fs.appendChild(field(t("tera"), select(pre + "tera", tera, cur ? cur.charAt(0).toUpperCase() + cur.slice(1).toLowerCase() : "")));
     }
     return fs;
   }
@@ -393,12 +604,13 @@
     ed.classList.remove("hidden");
     var c = d.spread_caps, reg = d.regulation || {};
     $("ed-unit").textContent = (reg.name ? reg.name + ": " : "") +
-      (c.unit === "SP" ? "Stat Points" : "EVs") + ", 0-" + c.per_stat + " per stat, " + c.total + " total" +
-      (d.tera_allowed ? "." : ". No Terastallization in this format.");
-    var dl = $("ed-move-list");
-    $("ed-move").value = d.inputs.move_name || d.move.display;
-    A.clear(dl);
-    (d.move_options || []).forEach(function (m) { dl.appendChild(opt(m)); });
+      t("unit_line", { unit: unitName(c.unit), per: c.per_stat, total: c.total }) +
+      (d.tera_allowed ? "." : ". " + t("no_tera_format"));
+    var slot = $("ed-move-slot");
+    A.clear(slot);
+    var mg = d.pickers && d.pickers.move ? groupsFor(d.pickers.move) : flatGroup(d.move_options);
+    S.cb.move = A.combobox({ id: "ed-move", label: t("move"), groups: mg, value: d.inputs.move_name || d.move.display_en || d.move.display });
+    slot.appendChild(S.cb.move.node);
     $("ed-target").value = d.inputs.is_spread ? "spread" : "single";
     $("ed-weather").value = d.inputs.weather || "";
     $("ed-terrain").value = d.inputs.terrain || "";
@@ -406,6 +618,7 @@
     A.clear(sides);
     sides.appendChild(sideFields("attacker", d));
     sides.appendChild(sideFields("defender", d));
+    speedPicker(d);
     validate();
   }
 
@@ -421,12 +634,12 @@
     ["attacker", "defender"].forEach(function (side) {
       var vals = readSpread(side), total = 0, bad = "";
       vals.forEach(function (n, i) {
-        if (!(n >= 0 && n <= c.per_stat && Math.floor(n) === n)) bad = bad || STATS[i] + " must be a whole number 0-" + c.per_stat + " " + c.unit;
+        if (!(n >= 0 && n <= c.per_stat && Math.floor(n) === n)) bad = bad || STATS[i] + ": 0-" + c.per_stat + " " + c.unit;
         total += n;
       });
-      if (!bad && total > c.total) bad = "Total " + total + " " + c.unit + " is above " + c.total;
+      if (!bad && total > c.total) bad = "Total " + total + " " + c.unit + " > " + c.total;
       var msg = $("ed-" + side + "-msg");
-      msg.textContent = bad || "Total " + total + " / " + c.total + " " + c.unit;
+      msg.textContent = bad || t("total", { n: total, total: c.total, unit: c.unit });
       msg.className = "ed-msg" + (bad ? " bad" : "");
       if (bad) ok = false;
     });
@@ -434,33 +647,38 @@
     return ok;
   }
 
-  /* Explicit everything (spreads with their unit suffix) and no Smogon fill, so edits are respected. */
+  /* Explicit everything (spreads with their unit suffix) and no Smogon fill, so edits are respected.
+   * Pickers return the chosen option's canonical value, never typed text. */
   function editedArgs() {
     var d = S.data, args = {
       attacker_name: d.inputs.attacker_name,
       defender_name: d.inputs.defender_name,
-      move_name: $("ed-move").value.trim() || d.inputs.move_name,
+      move_name: (S.cb.move && S.cb.move.value()) || d.inputs.move_name,
       is_spread: $("ed-target").value === "spread",
       critical_hit: S.crit,
       helping_hand: S.hh,
       screen: S.screen,
       use_smogon_spreads: false,
-      takeaway: ""
+      takeaway: "",
+      lang: A.lang,
+      apply_intimidate: S.intimidate !== false,
+      canonical_inputs: true /* values are the card's canonical English ids, never re-read as localized */
     };
     ["attacker", "defender"].forEach(function (side) {
       var pre = "ed-" + side + "-";
       args[side + "_nature"] = $(pre + "nature").value;
       args[side + "_spread"] = readSpread(side).join("/") + " " + d.spread_caps.unit;
-      args[side + "_item"] = $(pre + "item").value.trim() || "None";
-      var ab = $(pre + "ability").value.trim();
+      args[side + "_item"] = (S.cb[pre + "item"] && S.cb[pre + "item"].value()) || "None";
+      var ab = S.cb[pre + "ability"] && S.cb[pre + "ability"].value();
       if (ab) args[side + "_ability"] = ab;
-      args[side + "_stage"] = parseInt($(pre + "stage").value, 10) || 0;
+      var sv = $(pre + "stage").value;
+      if (sv !== "") args[side + "_stage"] = parseInt(sv, 10) || 0; /* omitted = auto */
       var tera = $(pre + "tera");
       if (tera && tera.value) args[side + "_tera_type"] = tera.value;
     });
-    var w = $("ed-weather").value, t = $("ed-terrain").value;
+    var w = $("ed-weather").value, tr = $("ed-terrain").value;
     if (w) args.weather = w;
-    if (t) args.terrain = t;
+    if (tr) args.terrain = tr;
     return args;
   }
 
@@ -477,88 +695,129 @@
     var f = [a.is_spread ? "spread move" : "single target"];
     if (a.weather) f.push(a.weather);
     if (a.terrain) f.push(a.terrain + " terrain");
-    return side("attacker", S.data.attacker.display) + " " + a.move_name + " vs " +
-      side("defender", S.data.defender.display) + "; " + f.join(", ");
+    return side("attacker", S.data.attacker.display_en || S.data.attacker.display) + " " + a.move_name + " vs " +
+      side("defender", S.data.defender.display_en || S.data.defender.display) + "; " + f.join(", ");
   }
 
   /* The whole matchup for ui/update-model-context, so a chat follow-up has the exact state. */
   function fullState() {
     var d = S.data, v = active(), inp = d.inputs || {};
     var toggles = { crit: S.crit, helping_hand: S.hh, screen: S.screen, screen_label: d.screen_label };
+    var meta = d.meta_check && d.meta_check.available ? d.meta_check.rows.map(function (r) {
+      return r.display_en + " " + r.move + " " + fmtPct(r.min_percent) + "-" + fmtPct(r.max_percent) + " " + r.verdict_label;
+    }).join("; ") : "";
     var text = (inp.attacker_name ? summarize(inp) : d.headline) + ". Regulation: " +
       ((d.regulation || {}).name || "?") + " (" + (d.spread_unit === "SP" ? "Stat Points" : "EVs") + "). Toggles: " +
       modsLabel() + ". Result: " + v.headline + " (" + v.min_damage + "-" + v.max_damage + " of " + d.defender.hp +
-      " HP, " + v.ko_label + ")." + (d.survival ? " Survival solver: " + d.survival.label + ". " + d.survival.note : "");
+      " HP, " + v.ko_label + ")." + (d.survival ? " Survival solver: " + d.survival.label + ". " + d.survival.note : "") +
+      (d.ko_solver ? " KO solver: " + d.ko_solver.label + "." : "") +
+      (d.intimidate ? " Intimidate: " + d.intimidate.text + "." : "") + (meta ? " Meta check: " + meta + "." : "") +
+      " Card language: " + A.lang + ".";
     return {
       text: text,
       structured: {
-        card: "damage_calc", edited: S.edited, regulation: d.regulation, spread_unit: d.spread_unit,
+        card: "damage_calc", edited: S.edited, lang: A.lang, regulation: d.regulation, spread_unit: d.spread_unit,
         attacker: d.attacker, defender: d.defender, move: d.move, field: d.field, inputs: inp,
         toggles: toggles, active_variant: v.key,
         result: { headline: v.headline, min_damage: v.min_damage, max_damage: v.max_damage,
                   min_percent: v.min_percent, max_percent: v.max_percent, ko: v.ko_label, rolls: v.rolls },
-        survival: d.survival || null
+        survival: d.survival || null, ko_solver: d.ko_solver || null, meta_check: d.meta_check || null,
+        intimidate: d.intimidate || null,
+        solver_selection: { survival_threshold: S.threshold, speed_target: speedArg() || null }
       }
     };
   }
   function pushState(prefix) {
     var st = fullState();
-    A.updateModelContext(prefix + ": " + st.text, st.structured);
+    return A.trackSync(A.updateModelContext(prefix + ": " + st.text, st.structured));
   }
 
   function setBusy(on) {
     S.busy = on;
     var b = $("ed-recalc");
     b.setAttribute("aria-busy", on ? "true" : "false");
-    b.textContent = on ? "Recalculating…" : "Recalculate";
-    ["sv-solve", "sv-apply"].forEach(function (id) {
+    b.textContent = on ? t("recalculating") : t("recalc");
+    ["sv-solve", "sv-apply", "ko-apply", "meta-run"].forEach(function (id) {
       $(id).disabled = on;
       $(id).setAttribute("aria-busy", on ? "true" : "false");
     });
+    if (on) A.announce(S.metaBusy ? t("meta_running") : t("running"));
     $("app").setAttribute("aria-busy", on ? "true" : "false");
-    $("ed-status").textContent = on ? "Running the damage engine…" : "";
+    $("ed-status").textContent = on ? (S.metaBusy ? t("meta_running") : t("running")) : "";
     validate();
   }
 
-  /* Recalculate (opts.solve: also run the survival solver). The card's form is the
-   * source of truth; the whole card re-renders from the tool's structuredContent. */
+  /* Recalculate (opts.solve: survival solver at the chosen threshold and Speed
+   * target; opts.ko: KO solver goal; opts.meta: meta check; opts.lang: names in a
+   * new language). The card's form is the source of truth; the whole card
+   * re-renders from the tool's structuredContent. */
   function recalc(opts) {
     opts = opts || {};
     if (S.busy || !validate()) return;
     var args = editedArgs();
-    if (opts.solve) args.solve_survival = true;
+    if (opts.solve) {
+      args.solve_survival = true;
+      args.survival_threshold = S.threshold;
+      var sp = speedArg();
+      if (sp) args.speed_target = sp;
+    }
+    if (opts.ko) args.solve_ko = opts.ko;
+    if (opts.meta) args.meta_check = true;
     $("ed-error").classList.add("hidden");
     $("ed-fallback").classList.add("hidden");
+    S.metaBusy = !!opts.meta;
     setBusy(true);
     A.callTool("render_damage_calc", args).then(function (data) {
       if (!data || !data.variants) throw new Error("The tool returned no card data");
       S.data = data;
-      S.edited = true;
+      S.edited = !opts.lang || S.edited;
       S.roll = null;
-      var t = data.toggles || {};
-      S.crit = !!t.crit; S.hh = !!t.helping_hand; S.screen = !!t.screen;
+      var tg = data.toggles || {};
+      S.crit = !!tg.crit; S.hh = !!tg.helping_hand; S.screen = !!tg.screen;
+      S.intimidate = (data.inputs || {}).apply_intimidate !== false;
+      if (data.survival && data.survival.speed) S.speed = data.survival.speed.target;
       setBusy(false);
       render();
       fillEditor(data);
-      $("ed-status").textContent = "Updated: " + (data.headline || "");
-      pushState(opts.solve ? "User ran the survival solver on the damage card" :
-        opts.applied ? "User applied the survival spread and recalculated" : "User edited the damage card and recalculated");
+      $("ed-status").textContent = t("updated", { h: headlineOf(active()) });
+      A.announce(opts.meta && data.meta_check ? (data.meta_check.available ? t("meta_done", { n: data.meta_check.rows.length }) : t("meta_unavailable")) :
+        opts.solve || opts.ko ? t("solver_done") + ": " + ((opts.ko ? data.ko_solver : data.survival) || {}).label : $("ed-status").textContent);
+      pushState(opts.solve ? "User ran the survival solver (" + S.threshold + ") on the damage card" :
+        opts.ko ? "User ran the KO solver (" + opts.ko + ") on the damage card" :
+        opts.meta ? "User checked the defender against the meta on the damage card" :
+        opts.lang ? "User switched the damage card to " + opts.lang :
+        opts.intimidate ? "User turned the defender's Intimidate " + (S.intimidate !== false ? "on" : "off") :
+        opts.applied ? "User applied the solved spread and recalculated" : "User edited the damage card and recalculated");
     }).catch(function (err) {
       setBusy(false);
+      if (opts.lang) return; /* labels already switched; names stay as they were */
       if (err && (err.code === "unsupported" || err.code === "timeout")) {
         var fb = $("ed-fallback");
-        fb.textContent = (err.code === "timeout" ? "The recalculation timed out. " : "This app can't recalculate from the card here. ") +
-          "Ask Claude to " + (opts.solve ? "find the spread that survives " : "recalc with: ") + summarize(args) + ".";
+        fb.textContent = (err.code === "timeout" ? t("timed_out") : t("no_host")) +
+          "Ask Claude to " + (opts.solve ? "find the spread that survives " : opts.ko ? "find the KO spread for " : opts.meta ? "check vs the meta: " : "recalc with: ") + summarize(args) + ".";
         fb.classList.remove("hidden");
       } else {
         var box = $("ed-error");
-        box.textContent = "Couldn't recalculate: " + ((err && err.message) || "unknown error") + ". The card still shows the last result.";
+        box.textContent = t("couldnt", { e: (err && err.message) || "unknown error" });
         box.classList.remove("hidden");
       }
     });
   }
   $("ed-recalc").addEventListener("click", function () { recalc(); });
+  /* Server-built text (structuredContent pokepaste / matchup_text), so the model has the same strings. */
+  function copyFrom(btn, text) {
+    if (!text) return;
+    A.copyText(text, $("copy-fallback")).then(function (r) {
+      if (r !== "copied") return;
+      var label = btn.textContent;
+      btn.textContent = t("copied");
+      setTimeout(function () { btn.textContent = label; }, 1500);
+    });
+  }
+  $("copy-paste").addEventListener("click", function () { copyFrom($("copy-paste"), S.data && S.data.pokepaste && S.data.pokepaste.both); });
+  $("copy-matchup").addEventListener("click", function () { var v = S.data && active(); copyFrom($("copy-matchup"), v && (v.matchup_text || S.data.matchup_text)); });
   $("sv-solve").addEventListener("click", function () { recalc({ solve: true }); });
+  $("meta-run").addEventListener("click", function () { recalc({ meta: true }); });
   /* One tap: put the solved spread in the defender inputs, then recalculate. */
   $("sv-apply").addEventListener("click", function () {
     var sv = S.data && S.data.survival;
@@ -566,18 +825,34 @@
     sv.spread.split("/").forEach(function (n, i) { $("ed-defender-s" + i).value = n; });
     recalc({ applied: true });
   });
+  $("ko-apply").addEventListener("click", function () {
+    var ko = S.data && S.data.ko_solver;
+    if (!ko || !ko.spread) return;
+    ko.spread.split("/").forEach(function (n, i) { $("ed-attacker-s" + i).value = n; });
+    recalc({ applied: true });
+  });
   $("sv-ask").addEventListener("click", function () {
     var st = fullState(), text = "Optimize this damage calc for me: " + st.text;
     $("ed-fallback").classList.add("hidden");
-    A.updateModelContext("Damage card state: " + st.text, st.structured);
+    A.trackSync(A.updateModelContext("Damage card state: " + st.text, st.structured));
     A.sendMessage(text).then(function () {
-      $("ed-status").textContent = "Sent to the chat.";
+      $("ed-status").textContent = t("sent");
     }, function () {
       var fb = $("ed-fallback");
       fb.textContent = "This app didn't accept a message from the card. Ask Claude: " + text;
       fb.classList.remove("hidden");
     });
   });
+  /* Language: labels switch at once; names come back localized via tools/call. */
+  $("lang-slot").appendChild(A.langSelect("lang", function (code) {
+    $("lang").setAttribute("aria-label", A.t("language"));
+    A.setLang(code);
+    if (!S.data) return;
+    render();
+    fillEditor(S.data);
+    if (A.canCallTools() && S.data.inputs) recalc({ lang: code });
+    else pushState("User switched the damage card to " + code);
+  }));
 
   A.start({
     onInput: function (args) {
@@ -587,15 +862,23 @@
     onResult: function (data) {
       if (!data || !data.variants) return;
       S.data = data;
-      var t = data.toggles || {};
-      S.crit = !!t.crit; S.hh = !!t.helping_hand; S.screen = !!t.screen;
+      A.setLang(data.lang || "en");
+      $("lang").value = A.lang;
+      $("lang").setAttribute("aria-label", t("language"));
+      S.intimidate = (data.inputs || {}).apply_intimidate !== false;
+      var tg = data.toggles || {};
+      S.crit = !!tg.crit; S.hh = !!tg.helping_hand; S.screen = !!tg.screen;
+      if (data.survival) {
+        S.threshold = data.survival.threshold || "100";
+        if (data.survival.speed) S.speed = data.survival.speed.target;
+      }
       $("waiting").classList.add("hidden");
       $("app").classList.remove("hidden");
       render();
       fillEditor(data);
     },
-    onError: function () { $("waiting").textContent = "The calc failed. See the chat for details."; },
-    onCancelled: function () { $("waiting").textContent = "Calc cancelled."; }
+    onError: function () { $("waiting").textContent = t("calc_failed"); },
+    onCancelled: function () { $("waiting").textContent = t("cancelled"); }
   });
 })();
 </script>

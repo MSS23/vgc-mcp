@@ -8,6 +8,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- MCP Apps v4 (card URIs now `ui://vgc-mcp/<card>/v4.html`). Damage card:
+  survival solver thresholds (`survival_threshold` = 100 / 93.75 / 87.5 /
+  81.25 % of rolls, or `avoid_2hko` with exact 16x16 two-hit odds counting
+  Sitrus Berry and Leftovers), the SPs/EVs a bulky spread frees up, an
+  offensive KO solver (`solve_ko` = OHKO 100%, OHKO 15/16, 2HKO 100%) with
+  Apply buttons, a Speed lock (`speed_target`: outspeed N% of a Pokémon's
+  Smogon usage spreads, its top spread, a Speed stat, or a fixed Spe
+  investment) reserved before the bulk solve, and **Check vs meta**
+  (`meta_check`): the defender against the top 8 usage attackers' best move,
+  5 s limit, "meta data unavailable" offline. Move / item / ability edits use
+  searchable ARIA comboboxes (usage + learnset moves, legal abilities, the
+  regulation's items incl. legal Mega Stones); unknown names are rejected.
+  All three cards speak en, ja, es, ko, fr, de, it, zh-Hans and zh-Hant
+  (`lang`, or detected from localized names, which map to canonical ids
+  before the engine); official names come from PokeAPI's CSVs via
+  `scripts/build_i18n_names.py`. Render tool descriptions now say when to
+  re-render and when to answer in text. No new tools.
+- Cards: one polite live region announces recalc, solver, meta-check, copy and
+  sync results; the HP bar is a `progressbar` with value text; pills carry
+  `aria-pressed` and localized labels. A "Synced to Claude HH:MM" pill appears
+  only after `ui/update-model-context` succeeds (10 s timeout; "Not synced"
+  otherwise). **Copy Pokepaste** (damage and team cards) and **Copy matchup**
+  copy server-built `pokepaste` / `matchup_text` (also in the text fallback;
+  Champions sets use the repo's `SPs:` line and round-trip through the paste
+  parser), falling back to a selectable textarea when the Clipboard API is blocked.
+- Defender Intimidate on the damage card (`apply_intimidate`, default on when
+  `attacker_stage` is omitted; any explicit stage, 0 included, wins): -1 Atk, Defiant net +1,
+  Competitive -1 Atk / +2 SpA, Guard Dog +1, Contrary +1, Clear Amulet and
+  Clear Body / Inner Focus etc. block, Mirror Armor reflects. Badge + toggle in
+  the card; solvers and the meta check use the same state. New
+  `ability_helpers.intimidate_effect`; `calculate_damage_output` gains an
+  opt-in `apply_defender_intimidate` (default off, so existing calls are
+  unchanged and the card and the core give identical numbers for identical inputs).
+
+### Fixed
+- Damage card Speed lock no longer builds an over-budget spread when the
+  current spread is fully allocated (the "already survives" check uses the
+  original Speed).
+- Localized names resolve per language: the requested `lang` first, then
+  English, then other languages (French "Charge" is Tackle with `lang="fr"`).
+- Team card Copy Pokepaste exports the original builds, keeping IVs.
+- The ability picker lists only the species' abilities; a supplied
+  off-species ability is shown in its own group and flagged in the text.
+- `compute_intimidate_attack_stage`: Guard Dog now raises Attack by 1 instead
+  of blocking.
+- `calculate_damage_output` attacker stages default to "omitted": with
+  `apply_defender_intimidate`, an explicit stage (0 included) is final instead
+  of having Intimidate added on top; callers without the flag are unchanged.
+- Damage card: explicit `attacker_stage=0` now overrides Intimidate (the
+  editor has an "Auto" stage); card recalcs send `canonical_inputs` so a
+  French "Barrage" stays Barrage instead of being re-read as Block.
 - MCP Apps v3: the damage card has a collapsible **Customize matchup** panel
   (move, items with the species' legal Mega Stones, abilities, all 25 natures,
   SP or EV spread with caps checked in the card and on the server, attack and

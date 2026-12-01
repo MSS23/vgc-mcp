@@ -31,28 +31,35 @@
 }
 @media (max-width: 340px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px), (pointer: coarse) { .slot { min-height: 44px; } }
+.copy-row { margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="card">
+  <div class="topbar"><span id="sync-badge" class="sync-badge"></span><label for="lang" data-i18n="language">Language</label><span id="lang-slot"></span></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite"></div>
   <div id="waiting" class="waiting">Waiting for team data…</div>
   <div id="app" class="hidden">
     <div class="head"><p class="title" id="reg"></p><span id="legal" class="badge"></span></div>
     <ul id="issues" class="issues small"></ul>
     <div id="grid" class="grid"></div>
-    <div id="detail" class="detail box hidden" aria-live="polite"></div>
+    <div id="detail" class="detail box hidden"></div>
     <div id="notes" class="takeaway hidden"></div>
+    <div class="row copy-row"><button type="button" class="btn" data-i18n="copy_paste" id="copy-paste">Copy Pokepaste</button></div>
+    <div id="copy-fallback" class="hidden"></div>
   </div>
 </div>
 <script>
 /*VGC_BRIDGE_JS*/
 (function () {
   "use strict";
-  var A = window.VGCApp, el = A.el;
+  var A = window.VGCApp, el = A.el, t = A.t;
   var STAT_LABELS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
   var S = { data: null, sel: null };
   var $ = function (id) { return document.getElementById(id); };
 
+  /* Names in the card language when the server sent them (data.lang). */
+  function nm(s, key) { return (S.data.lang === A.lang && s.local && s.local[key]) || s[key]; }
   function slotText(s) {
     var parts = [s.display + (s.item ? " @ " + s.item : "")];
     if (s.ability) parts.push("Ability: " + s.ability);
@@ -71,19 +78,19 @@
     var head = el("div", "row");
     head.appendChild(A.sprite(s.display, s.sprite_urls || s.sprite_url, s.types));
     var who = el("div");
-    who.appendChild(el("div", "name", "Slot " + s.slot + ": " + s.display));
+    who.appendChild(el("div", "name", t("slot") + " " + s.slot + ": " + nm(s, "display")));
     var types = el("div", "row");
     (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
     who.appendChild(types);
     head.appendChild(who);
     box.appendChild(head);
     var held = [];
-    if (s.item) held.push("@ " + s.item);
-    if (s.ability) held.push("Ability: " + s.ability);
-    if (s.mega_stone) held.push("Mega Stone: " + s.mega_stone);
-    else if (s.tera_type) held.push("Tera: " + s.tera_type);
+    if (s.item) held.push("@ " + nm(s, "item"));
+    if (s.ability) held.push(t("ability") + ": " + nm(s, "ability"));
+    if (s.mega_stone) held.push(t("mega_stone") + ": " + nm(s, "mega_stone"));
+    else if (s.tera_type) held.push(t("tera") + ": " + s.tera_type);
     if (held.length) box.appendChild(el("div", "small", held.join(" · ")));
-    box.appendChild(el("p", "label", s.nature + " Nature · " + s.spread_unit + " spread"));
+    box.appendChild(el("p", "label", t("nature") + ": " + nm(s, "nature") + " · " + s.spread_unit));
     var stats = el("div", "stats");
     String(s.spread || "").split("/").forEach(function (n, i) {
       var c = el("div", "stat small", STAT_LABELS[i] || "");
@@ -93,7 +100,7 @@
     box.appendChild(stats);
     if (s.moves && s.moves.length) {
       var ul = el("ul", "moves");
-      s.moves.forEach(function (m) { ul.appendChild(el("li", null, m)); });
+      (nm(s, "moves") || s.moves).forEach(function (m) { ul.appendChild(el("li", null, m)); });
       box.appendChild(ul);
     }
   }
@@ -102,7 +109,7 @@
     var d = S.data;
     $("reg").textContent = d.regulation.name || d.regulation.code || "";
     var legal = $("legal");
-    legal.textContent = d.legality.valid ? "✓ Legal" : "✗ Not legal";
+    legal.textContent = d.legality.valid ? "✓ " + t("legal") : "✗ " + t("not_legal");
     legal.className = "badge " + (d.legality.valid ? "good" : "bad");
     var issues = $("issues");
     A.clear(issues);
@@ -115,17 +122,17 @@
       b.type = "button";
       b.setAttribute("aria-expanded", S.sel === i ? "true" : "false");
       b.setAttribute("aria-controls", "detail");
-      b.setAttribute("aria-label", "Slot " + s.slot + ": " + slotText(s) + ". Show details");
+      b.setAttribute("aria-label", t("slot") + " " + s.slot + ": " + slotText(s) + ". Show details");
       b.appendChild(A.sprite(s.display, s.sprite_urls || s.sprite_url, s.types));
       var info = el("div", "info");
-      info.appendChild(el("div", "name", s.display));
+      info.appendChild(el("div", "name", nm(s, "display")));
       var types = el("div", "row");
       (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
       info.appendChild(types);
       var badges = el("div", "badges");
-      if (s.item) badges.appendChild(el("span", "tag", s.item));
+      if (s.item) badges.appendChild(el("span", "tag", nm(s, "item")));
       if (s.mega_stone) badges.appendChild(el("span", "tag", "Mega"));
-      else if (s.tera_type) badges.appendChild(el("span", "tag", "Tera " + s.tera_type));
+      else if (s.tera_type) badges.appendChild(el("span", "tag", t("tera") + " " + s.tera_type));
       info.appendChild(badges);
       b.appendChild(info);
       b.addEventListener("click", function () {
@@ -133,8 +140,9 @@
         render();
         grid.children[i].focus();
         if (S.sel === i) {
-          A.updateModelContext("User selected team slot " + s.slot + ": " + slotText(s) + ".",
-            { card: "team_card", slot: s, regulation: d.regulation.code, legal: d.legality.valid });
+          A.announce(slotText(s));
+          A.trackSync(A.updateModelContext("User selected team slot " + s.slot + ": " + slotText(s) + ".",
+            { card: "team_card", slot: s, regulation: d.regulation.code, legal: d.legality.valid }));
         }
       });
       grid.appendChild(b);
@@ -145,10 +153,23 @@
     notes.classList.toggle("hidden", !d.notes);
   }
 
+  /* Whole team in Showdown export format, built server-side (structuredContent.pokepaste). */
+  $("copy-paste").addEventListener("click", function () {
+    var btn = $("copy-paste");
+    if (!S.data || !S.data.pokepaste) return;
+    A.copyText(S.data.pokepaste, $("copy-fallback")).then(function (r) {
+      if (r !== "copied") return;
+      btn.textContent = t("copied");
+      setTimeout(function () { btn.textContent = t("copy_paste"); }, 1500);
+    });
+  });
+  $("lang-slot").appendChild(A.langSelect("lang", function (code) { A.setLang(code); $("lang").setAttribute("aria-label", t("language")); if (S.data) render(); }));
   A.start({
     onResult: function (data) {
       if (!data || !data.slots) return;
       S.data = data;
+      A.setLang(data.lang || "en");
+      $("lang").value = A.lang;
       $("waiting").classList.add("hidden");
       $("app").classList.remove("hidden");
       render();

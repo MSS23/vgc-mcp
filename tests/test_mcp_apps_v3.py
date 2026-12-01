@@ -22,15 +22,16 @@ from vgc_mcp_core.tools import damage_handlers
 UI_DIR = Path(__file__).resolve().parents[1] / "src" / "vgc_mcp" / "ui"
 RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-card", "render_speed_tiers": "speed-tiers"}
 
-# Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js
-# or base.css changes, then record the new version and hash here.
-RECORDED_UI = ("v3", "670a157b7c04f61fcf16cbd3e58dce186e9e46d70aab28f97a84889ac5eed694")
+# Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js,
+# base.css or i18n_strings.json (inlined into every card) changes, then record
+# the new version and hash here.
+RECORDED_UI = ("v4", "ecf5f42022d4a1f24d67a1c40491c543f128abfc7a578215165d8a444d68593d")
 
 
 def ui_assets_hash() -> str:
     h = hashlib.sha256()
     for f in sorted(UI_DIR.glob("*")):
-        if f.suffix in (".html", ".js", ".css"):
+        if f.suffix in (".html", ".js", ".css") or f.name == "i18n_strings.json":
             h.update(f.name.encode())
             h.update(f.read_bytes().replace(b"\r\n", b"\n"))  # same hash on every OS checkout
     return h.hexdigest()
@@ -91,6 +92,7 @@ CHAMPS = dict(
     defender_ability="intimidate",
     is_spread=True,
     use_smogon_spreads=False,
+    apply_intimidate=False,  # v4 auto-applies the defender's Intimidate; this pins the original no-drop calc
 )
 
 
@@ -283,8 +285,8 @@ def test_nature_options_cover_all_25():
 
 
 def test_description_mentions_the_editor(tool):
-    desc = tool.description
-    assert "edit the matchup" in desc and "survival spread" in desc
+    desc = tool.description  # v4 wording: editor, solver modes, follow-up guidance
+    assert "editor" in desc and "solve_survival" in desc
     assert "ui/update-model-context" in desc and "Stat Points" in desc
     assert len(desc) <= 700  # core profile limit (tests/server/test_core_descriptions.py)
 
@@ -572,6 +574,7 @@ async def test_stalled_smogon_does_not_stall_the_card(review_api, team_manager, 
         await asyncio.sleep(60)
 
     smogon.get_pokemon_usage = AsyncMock(side_effect=stall)
+    smogon.get_usage_stats = AsyncMock(return_value={"data": {}})  # a plain dict: no unawaited mock coroutines
     tool = _render(review_api, team_manager, smogon)
     started = asyncio.get_running_loop().time()
     result = await asyncio.wait_for(tool.fn(**GARDEVOIR, move_name="psyshock"), 5)
