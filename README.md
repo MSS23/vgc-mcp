@@ -227,8 +227,11 @@ The data tools (`calculate_damage_output`, `validate_team_legality`,
 calls a render tool to present the answer. Every render tool also returns the
 full result as text, so other clients see the same numbers. Clicking a roll,
 slot or toggle tells the model what the user is looking at. The cards are
-static HTML served as `ui://vgc-mcp/*.html` resources and make no network
-requests.
+static HTML served as `ui://vgc-mcp/*.html` resources. Their only network
+requests are Pokemon Showdown sprites (declared in each resource's CSP
+`resourceDomains`; a missing sprite falls back to a type-coloured monogram).
+Every card fills the chat width, stacks on phones (under 520px) and has
+44px tap targets, in light and dark themes.
 
 ---
 

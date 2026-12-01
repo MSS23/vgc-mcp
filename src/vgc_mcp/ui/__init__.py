@@ -1,8 +1,8 @@
 """MCP Apps UI resources (spec 2026-01-26) for the three render tools.
 
 Each card is a static HTML5 page shipped as package data. ``bridge.js`` and
-``base.css`` are inlined at load time so the page makes zero network requests
-and works under the host's default CSP. Data never goes into the HTML: it
+``base.css`` are inlined at load time; the only network requests are Pokemon
+Showdown sprite images, allowed through the resource's CSP ``resourceDomains``. Data never goes into the HTML: it
 arrives through the ``ui/notifications/tool-result`` message and the page
 renders it with ``textContent``.
 """
@@ -15,13 +15,15 @@ from typing import Any, Callable
 
 from mcp.server.fastmcp import FastMCP
 
+from vgc_mcp.ui.sprites import SPRITE_ORIGIN
+
 UI_MIME_TYPE = "text/html;profile=mcp-app"
 
 # card id -> (resource title, description)
 CARDS: dict[str, tuple[str, str]] = {
     "damage-calc": (
         "Damage calc card",
-        "Interactive damage calc: HP bar, KO badge, 16 rolls, Crit/Helping Hand/Screen toggles.",
+        "Interactive damage calc: sprites, HP bar, KO badge, 16 rolls, Crit/Helping Hand/Screen toggles.",
     ),
     "team-card": (
         "Team card",
@@ -31,6 +33,15 @@ CARDS: dict[str, tuple[str, str]] = {
         "Speed tier ladder",
         "Speed ladder with Normal, Tailwind and Trick Room views.",
     ),
+}
+
+
+# Resource ``_meta.ui``. FastMCP 1.28 returns resource meta on both
+# resources/list and the resources/read contents item, where the spec reads the
+# CSP. Sprites are the only external fetch; connectDomains stays unset.
+RESOURCE_UI_META: dict[str, Any] = {
+    "prefersBorder": True,
+    "csp": {"resourceDomains": [SPRITE_ORIGIN]},
 }
 
 
@@ -81,5 +92,5 @@ def register_ui_resources(mcp: FastMCP) -> None:
             title=title,
             description=description,
             mime_type=UI_MIME_TYPE,
-            meta={"ui": {"prefersBorder": True}},
+            meta={"ui": RESOURCE_UI_META},
         )(_reader(card))

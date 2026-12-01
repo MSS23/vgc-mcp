@@ -228,7 +228,8 @@ async def test_damage_text_fallback_has_every_number(tools):
         hp = data["defender"]["hp"]
         assert ", ".join(f"{r} ({roll_pct(r, hp)})" for r in v["rolls"]) in text
         assert v["label"] in text and v["headline"] in text
-        assert f"HP left {v['hp_left_min_percent']:.1f}%-{v['hp_left_max_percent']:.1f}%" in text
+        assert f"HP left: {v['hp_left_min_percent']:.1f}%-{v['hp_left_max_percent']:.1f}%" in text
+        assert v["hp_left_label"] in text and v["damage_label"] in text
         for m in v["modifiers"]:
             assert m in text
     assert "Ghost/Fairy" in text and "Fire/Dark" in text
@@ -241,7 +242,7 @@ async def test_damage_variants_carry_their_own_headline(tools):
     assert variants["crit0_hh0_screen0"]["headline"] == data["headline"]
     assert all(v["headline"] for v in variants.values())
     base = variants["crit0_hh0_screen0"]
-    assert base["hp_left_min_percent"] == round(max(0, 100 - 100 * base["max_damage"] / data["defender"]["hp"]), 1)
+    assert base["hp_left_min_percent"] == round(max(0, 100 - base["max_percent"]), 1)
 
 
 async def test_damage_card_physical_uses_reflect(tools):
@@ -266,8 +267,9 @@ def test_ko_odds():
 
 
 def test_roll_pct_matches_card_rounding():
-    assert roll_pct(84, 177) == "47.5%"
-    assert roll_pct(1, 400) == "0.3%"  # 0.25 rounds half-up like Math.round; f"{0.25:.1f}" gives 0.2
+    # Truncated to 0.1 like calc/damage.py and Showdown (card: Math.floor).
+    assert roll_pct(84, 177) == "47.4%"
+    assert roll_pct(1, 400) == "0.2%"
     assert roll_pct(200, 100) == "200.0%"
 
 

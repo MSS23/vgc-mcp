@@ -6,22 +6,41 @@
 <title>VGC team card</title>
 <style>
 /*VGC_BASE_CSS*/
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin-top: 8px; }
-.slot { text-align: left; cursor: pointer; color: var(--vgc-fg); font: inherit; width: 100%; }
-.slot.sel { outline: 2px solid var(--vgc-accent); }
-.slot .name { font-weight: 600; }
-.slot ul { margin: 4px 0 0; padding-left: 18px; }
-.slot .spread { font: 12px var(--vgc-mono); }
+.head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.head .title { margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
+.slot { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 72px; padding: 8px; text-align: left; cursor: pointer; color: var(--vgc-fg); font: inherit; background: var(--vgc-bg-2); border: 2px solid var(--vgc-border); border-radius: var(--vgc-radius); }
+.slot[aria-expanded="true"] { border-color: var(--btn-on-bg); box-shadow: inset 0 0 0 1px var(--btn-on-bg); }
+.slot .info { min-width: 0; flex: 1; }
+.slot .name { font-weight: 700; }
+.slot .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .issues { margin: 6px 0 0; padding-left: 18px; }
+.detail { margin-top: 10px; }
+.detail .name { font-weight: 700; font-size: 15px; }
+.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+.stat { text-align: center; padding: 4px 2px; border-radius: 6px; background: var(--vgc-bg); border: 1px solid var(--vgc-border); }
+.stat b { display: block; font: 700 14px var(--vgc-mono); }
+.moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.moves li { padding: 6px 8px; border-radius: 6px; background: var(--tag-bg); color: var(--tag-fg); font-weight: 600; font-size: 13px; }
+@media (max-width: 520px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slot { flex-direction: column; text-align: center; }
+  .slot .badges { justify-content: center; }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .moves { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 340px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px), (pointer: coarse) { .slot { min-height: 44px; } }
 </style>
 </head>
 <body>
 <div class="card">
   <div id="waiting" class="waiting">Waiting for team data…</div>
   <div id="app" class="hidden">
-    <div class="row"><span class="title" id="reg"></span><span id="legal" class="badge"></span></div>
+    <div class="head"><p class="title" id="reg"></p><span id="legal" class="badge"></span></div>
     <ul id="issues" class="issues small"></ul>
-    <div id="grid" class="grid" role="list"></div>
+    <div id="grid" class="grid"></div>
+    <div id="detail" class="detail box hidden" aria-live="polite"></div>
     <div id="notes" class="takeaway hidden"></div>
   </div>
 </div>
@@ -30,6 +49,7 @@
 (function () {
   "use strict";
   var A = window.VGCApp, el = A.el;
+  var STAT_LABELS = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
   var S = { data: null, sel: null };
   var $ = function (id) { return document.getElementById(id); };
 
@@ -43,11 +63,46 @@
     return parts.join("; ");
   }
 
+  function detail(s) {
+    var box = $("detail");
+    A.clear(box);
+    if (!s) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    var head = el("div", "row");
+    head.appendChild(A.sprite(s.display, s.sprite_url, s.types));
+    var who = el("div");
+    who.appendChild(el("div", "name", "Slot " + s.slot + ": " + s.display));
+    var types = el("div", "row");
+    (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
+    who.appendChild(types);
+    head.appendChild(who);
+    box.appendChild(head);
+    var held = [];
+    if (s.item) held.push("@ " + s.item);
+    if (s.ability) held.push("Ability: " + s.ability);
+    if (s.mega_stone) held.push("Mega Stone: " + s.mega_stone);
+    else if (s.tera_type) held.push("Tera: " + s.tera_type);
+    if (held.length) box.appendChild(el("div", "small", held.join(" · ")));
+    box.appendChild(el("p", "label", s.nature + " Nature · " + s.spread_unit + " spread"));
+    var stats = el("div", "stats");
+    String(s.spread || "").split("/").forEach(function (n, i) {
+      var c = el("div", "stat small", STAT_LABELS[i] || "");
+      c.appendChild(el("b", null, n));
+      stats.appendChild(c);
+    });
+    box.appendChild(stats);
+    if (s.moves && s.moves.length) {
+      var ul = el("ul", "moves");
+      s.moves.forEach(function (m) { ul.appendChild(el("li", null, m)); });
+      box.appendChild(ul);
+    }
+  }
+
   function render() {
     var d = S.data;
     $("reg").textContent = d.regulation.name || d.regulation.code || "";
     var legal = $("legal");
-    legal.textContent = d.legality.valid ? "Legal" : "Not legal";
+    legal.textContent = d.legality.valid ? "✓ Legal" : "✗ Not legal";
     legal.className = "badge " + (d.legality.valid ? "good" : "bad");
     var issues = $("issues");
     A.clear(issues);
@@ -56,35 +111,35 @@
     var grid = $("grid");
     A.clear(grid);
     d.slots.forEach(function (s, i) {
-      var b = el("button", "slot box" + (S.sel === i ? " sel" : ""));
+      var b = el("button", "slot");
       b.type = "button";
-      b.setAttribute("role", "listitem");
-      b.setAttribute("aria-pressed", S.sel === i ? "true" : "false");
-      b.appendChild(el("div", "small muted", "Slot " + s.slot));
-      b.appendChild(el("div", "name", s.display + (s.item ? " @ " + s.item : "")));
+      b.setAttribute("aria-expanded", S.sel === i ? "true" : "false");
+      b.setAttribute("aria-controls", "detail");
+      b.setAttribute("aria-label", "Slot " + s.slot + ": " + slotText(s) + ". Show details");
+      b.appendChild(A.sprite(s.display, s.sprite_url, s.types));
+      var info = el("div", "info");
+      info.appendChild(el("div", "name", s.display));
       var types = el("div", "row");
       (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
-      b.appendChild(types);
-      if (s.ability) b.appendChild(el("div", "small", "Ability: " + s.ability));
-      if (s.mega_stone) b.appendChild(el("div", "small", "Mega Stone: " + s.mega_stone));
-      else if (s.tera_type) {
-        var tr = el("div", "small row", "Tera: ");
-        tr.appendChild(A.typeBadge(s.tera_type));
-        b.appendChild(tr);
-      }
-      b.appendChild(el("div", "small", s.nature + " Nature"));
-      b.appendChild(el("div", "spread", s.spread + " " + s.spread_unit));
-      var ul = el("ul", "small");
-      (s.moves || []).forEach(function (m) { ul.appendChild(el("li", null, m)); });
-      b.appendChild(ul);
+      info.appendChild(types);
+      var badges = el("div", "badges");
+      if (s.item) badges.appendChild(el("span", "tag", s.item));
+      if (s.mega_stone) badges.appendChild(el("span", "tag", "Mega"));
+      else if (s.tera_type) badges.appendChild(el("span", "tag", "Tera " + s.tera_type));
+      info.appendChild(badges);
+      b.appendChild(info);
       b.addEventListener("click", function () {
-        S.sel = i;
+        S.sel = S.sel === i ? null : i;
         render();
-        A.updateModelContext("User selected team slot " + s.slot + ": " + slotText(s) + ".",
-          { card: "team_card", slot: s, regulation: d.regulation.code, legal: d.legality.valid });
+        grid.children[i].focus();
+        if (S.sel === i) {
+          A.updateModelContext("User selected team slot " + s.slot + ": " + slotText(s) + ".",
+            { card: "team_card", slot: s, regulation: d.regulation.code, legal: d.legality.valid });
+        }
       });
       grid.appendChild(b);
     });
+    detail(S.sel === null ? null : d.slots[S.sel]);
     var notes = $("notes");
     notes.textContent = d.notes || "";
     notes.classList.toggle("hidden", !d.notes);

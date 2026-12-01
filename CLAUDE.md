@@ -110,7 +110,11 @@ src/
 Never add UI meta to a data tool. Render tools reuse the data engines, return a
 `CallToolResult` with `structuredContent` plus a Markdown text block holding
 every displayed value, and point at static `ui/*.html` cards (bridge and CSS
-inlined at load, no network, data rendered with `textContent` only).
+inlined at load, data rendered with `textContent` only). The only network
+fetch is Showdown sprites (`ui/sprites.py`, gen5 set), allowed by
+`_meta.ui.csp.resourceDomains` on each resource; `<img>` is built in JS with a
+monogram fallback. Damage percentages go through `pct_of`/`fmt_pct` (truncate
+like the engine), mirrored by `pctOf`/`fmtPct` in the card.
 `_build_core_server` copies resources so `/mcp` serves the cards.
 
 **Where to put new code:**

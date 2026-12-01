@@ -1,4 +1,4 @@
-/* vgc-mcp MCP Apps bridge (spec 2026-01-26). Vanilla JS, no network.
+/* vgc-mcp MCP Apps bridge (spec 2026-01-26). Vanilla JS; the only fetch is sprite <img> loads.
  * JSON-RPC 2.0 over window.parent.postMessage. Data from the host is only ever
  * rendered with textContent / DOM APIs, never as markup. */
 (function () {
@@ -9,6 +9,14 @@
   var pending = {};
   var handlers = {};
   var lastSize = { width: 0, height: 0 };
+  var SPRITE_PREFIX = "https://play.pokemonshowdown.com/sprites/";
+
+  /* No host theme yet: follow the OS so dark mode never starts light-on-dark. */
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+  } catch (e) { /* old browser */ }
 
   function post(msg) {
     if (!host) return;
@@ -140,6 +148,34 @@
       n.textContent = t ? t.charAt(0).toUpperCase() + t.slice(1) : "?";
       return n;
     },
-    clear: function (node) { while (node.firstChild) node.removeChild(node.firstChild); }
+    clear: function (node) { while (node.firstChild) node.removeChild(node.firstChild); },
+    /* Type-coloured initials badge; used when there is no sprite or it fails. */
+    monogram: function (name, types, cls) {
+      var words = String(name || "?").split(/[\s-]+/).filter(Boolean);
+      var text = words.length > 1 ? words[0].charAt(0) + words[1].charAt(0) : (words[0] || "?").slice(0, 2);
+      var t = String((types && types[0]) || "").toLowerCase().replace(/[^a-z]/g, "");
+      var n = document.createElement("span");
+      n.className = (cls || "sprite") + " mono" + (t ? " type-" + t : "");
+      n.setAttribute("role", "img");
+      n.setAttribute("aria-label", String(name || "Pokemon"));
+      n.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+      return n;
+    },
+    /* <img> only for Showdown sprite URLs; anything else, or a load error, gets the monogram. */
+    sprite: function (name, url, types, small) {
+      var cls = "sprite" + (small ? " sm" : "");
+      if (typeof url !== "string" || url.indexOf(SPRITE_PREFIX) !== 0) return window.VGCApp.monogram(name, types, cls);
+      var img = document.createElement("img");
+      img.className = cls;
+      img.alt = String(name || "Pokemon");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.setAttribute("referrerpolicy", "no-referrer");
+      img.addEventListener("error", function () {
+        if (img.parentNode) img.parentNode.replaceChild(window.VGCApp.monogram(name, types, cls), img);
+      });
+      img.src = url;
+      return img;
+    }
   };
 })();
