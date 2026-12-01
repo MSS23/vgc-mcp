@@ -59,7 +59,7 @@ def test_reg_h_phrasings(cfg, phrase):
 @pytest.mark.parametrize(
     "phrase",
     [
-        # Generic Champions phrasing now resolves to the current default reg (MC).
+        # Generic Champions phrasing resolves to the Champions reg live today.
         "Champions",
         "champions",
         "Pokemon Champions",
@@ -69,8 +69,8 @@ def test_reg_h_phrasings(cfg, phrase):
         "gen 10",
     ],
 )
-def test_generic_champions_phrasings_default_to_mc(cfg, phrase):
-    assert resolve_regulation(phrase, cfg) == "reg_mc_champs"
+def test_generic_champions_phrasings_default_to_live_reg(cfg, phrase, live_champions_code):
+    assert resolve_regulation(phrase, cfg) == live_champions_code
 
 
 @pytest.mark.parametrize(
@@ -200,13 +200,13 @@ def test_mb_is_superset_of_ma(cfg):
     assert not ({"gholdengo", "annihilape", "metagross"} & ma)
 
 
-def test_session_set_via_phrasing(cfg):
+def test_session_set_via_phrasing(cfg, live_champions_code):
     # End-to-end: phrase -> resolve -> set_session_regulation -> verify.
-    # Generic "Champions" now defaults to MC.
+    # Generic "Champions" defaults to the Champions reg live today.
     code = resolve_regulation("Pokemon Champions", cfg)
-    assert code == "reg_mc_champs"
+    assert code == live_champions_code
     assert cfg.set_session_regulation(code) is True
-    assert cfg.current_regulation == "reg_mc_champs"
+    assert cfg.current_regulation == live_champions_code
     assert cfg.get_format_system() == "champions"
 
     cfg.clear_session_override()

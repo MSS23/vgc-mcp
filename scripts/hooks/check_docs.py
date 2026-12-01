@@ -42,6 +42,8 @@ DOC_MAP: dict[str, list[str]] = {
     "Dockerfile": ["docs/deploy.md"],
     "render.yaml": ["docs/deploy.md", "CLAUDE.md (Deployment)"],
     ".github/workflows/": ["docs/ci-cd.md"],
+    "scripts/apply_regulation.py": ["docs/regulation-updates.md"],
+    "scripts/sync_regulations.py": ["docs/regulation-updates.md"],
     "pyproject.toml": ["README.md (install)", "docs/development.md"],
 }
 COUNT_DOCS = ["README.md", "CLAUDE.md", "AGENTS.md", "WIKI.md"]

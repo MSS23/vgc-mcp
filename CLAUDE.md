@@ -10,7 +10,7 @@ VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Cha
 
 Supports two parallel format systems:
 - **Mainline VGC** (Reg F/G/H/I) — classic EV system, 0-252 per stat / 508 total
-- **Pokemon Champions VGC** (Reg MA/MB/MC, MC is the default) — Stat Point system, 0-32 per stat / 66 total
+- **Pokemon Champions VGC** (Reg MA/MB/MC; the default is whichever is live by date, MC today) — Stat Point system, 0-32 per stat / 66 total
 
 Each `PokemonBuild` carries a `format_system` flag (`"mainline"` default or
 `"champions"`); `calculate_all_stats` and damage calc dispatch on it
@@ -64,6 +64,11 @@ python scripts/build_catalog.py
 # Check Smogon for a VGC/Champions format regulations.json doesn't know; add a
 # provisional entry (weekly GitHub Action opens a PR with the same script)
 python scripts/sync_regulations.py --dry-run
+
+# Add a Champions regulation from its official roster (superset of --parent;
+# prints Mega stubs and a follow-up checklist). See docs/regulation-updates.md
+python scripts/apply_regulation.py --code reg_md_champs --name "Champions Regulation MD" \
+  --start <ISO UTC> --end <ISO UTC, exclusive> --parent reg_mc_champs --legal-list roster.txt --dry-run
 ```
 
 ## Architecture
@@ -214,7 +219,7 @@ has **Mega Evolution** (one per battle) and **no Terastallization**.
 **Reg MA/MB/MC legality**: `regulations.json::reg_ma_champs` uses an explicit
 `legal_pokemon` allowlist (186 species from Serebii); `reg_mb_champs` is a
 standalone 208-species list (a superset of MA's — 22 MB-only additions);
-`reg_mc_champs` (current default, live 2026-09-09 to 2026-12-01, Smogon format
+`reg_mc_champs` (current default, live 2026-09-09T02:00Z to 2026-12-02T02:00Z exclusive, Smogon format
 `gen9championsvgc2026regmc`) is a 232-species list (MB + 24, incl. Rillaboom,
 Cinderace, Inteleon, Indeedee, Baxcalibur, Salamence, Golisopod) with six new
 Megas (Salamence, Baxcalibur, Golisopod, Absol Z, Garchomp Z, Lucario Z — all
@@ -228,7 +233,11 @@ started one stays the default, so M-C stays live until M-D is added). Each Champ
 Megas, held Mega Stones and Stat Point spreads resolve to the Champions reg live
 today (`regulation_router._champions_code`),
 and "Reg MX" / "MX" phrasings resolve by pattern, so a regulation added only to
-`regulations.json` works end to end. `scripts/sync_regulations.py` (run weekly by
+`regulations.json` works end to end. Code and copy never name the current
+reg: `regulation_uses_champions` reads `format_system`, and tests about "the
+reg live today" compare against the `live_champions_code` fixture
+(`tests/conftest.py`), not a literal. `tests/champions/test_regulation_agnostic.py`
+injects a fake live Champions reg to keep it that way. `scripts/sync_regulations.py` (run weekly by
 `.github/workflows/sync-regulations.yml`, which opens a PR) appends such entries
 flagged `"provisional": true` with a usage-derived roster; verify against the
 official list before dropping the flag. Older regs stay reachable via explicit

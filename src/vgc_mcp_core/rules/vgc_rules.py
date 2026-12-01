@@ -215,6 +215,7 @@ def validate_team_rules(team, regulation_code: str = None) -> dict:
         "restricted_count": restricted_count,
         "restricted_limit": regulation.restricted_limit,
         "restricted_pokemon": restricted_pokemon,
+        "illegal_mega_stones": illegal_stones,
         "team_size": len(team.slots),
         "message": (
             "Team is legal for " + regulation.name

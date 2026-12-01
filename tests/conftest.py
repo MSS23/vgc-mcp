@@ -6,7 +6,8 @@ import pytest
 
 from vgc_mcp_core.api.cache import APICache
 from vgc_mcp_core.models.pokemon import BaseStats
-from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+from vgc_mcp_core.rules.regulation_loader import RegulationConfig, get_regulation_config
+from vgc_mcp_core.rules.regulation_router import _champions_code
 from vgc_mcp_core.team.manager import TeamManager
 
 
@@ -27,6 +28,17 @@ def _isolate_regulation_config():
     get_regulation_config().clear_session_override()
     yield
     get_regulation_config().clear_session_override()
+
+
+
+@pytest.fixture
+def live_champions_code():
+    """The Champions regulation live today, read from regulations.json dates.
+
+    Tests about "whatever reg is current" compare against this, not a literal,
+    so adding the next Champions regulation needs no test edits.
+    """
+    return _champions_code(RegulationConfig())
 
 
 @pytest.fixture

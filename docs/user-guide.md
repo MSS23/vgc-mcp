@@ -14,11 +14,45 @@ Pokemon Champions, inside Claude on your phone or computer.
 3. Start a new chat and say hi. The connector also appears in the Claude
    phone app once it is added on the web.
 
-The hosted server stays awake around the clock, so the first reply should
-come back in a second or two. If it ever takes 30-60 seconds, it was asleep;
-try again and it will be quick.
+The hosted server is free and needs no account or key. It runs on Render's
+free tier, and a scheduled ping keeps it awake, so replies usually come back
+in a second or two. If one ever takes 30-60 seconds, the server was asleep
+(a cold start); try again and it will be quick. To check it is up, open
+`https://vgc-mcp.onrender.com/health`.
 
-### Option 2: Run it on your own computer (Claude Desktop)
+The same URL works in Claude Desktop (**Settings → Connectors**) and in
+Claude Code: `claude mcp add --transport http vgc https://vgc-mcp.onrender.com/mcp`.
+
+### Option 2: ChatGPT
+
+Custom MCP connectors in ChatGPT need developer mode. Menu names change
+between releases, but the steps are:
+
+1. **Settings → Apps & Connectors → Advanced settings**, turn on
+   **Developer mode**.
+2. Create a connector with URL `https://vgc-mcp.onrender.com/mcp` and
+   authentication **None**.
+3. In a chat, enable it from the composer's tools menu.
+
+### Option 3: Other MCP clients
+
+Clients that support remote Streamable HTTP servers take the URL directly.
+Key names vary by client; a typical config is:
+
+```json
+{
+  "mcpServers": {
+    "vgc": { "type": "http", "url": "https://vgc-mcp.onrender.com/mcp" }
+  }
+}
+```
+
+Clients that only run local servers can bridge with `mcp-remote`:
+`"command": "npx", "args": ["mcp-remote", "https://vgc-mcp.onrender.com/mcp"]`.
+Very old clients that only speak HTTP+SSE can use
+`https://vgc-mcp.onrender.com/sse`.
+
+### Option 4: Run it on your own computer (Claude Desktop)
 
 You need Python 3.11 or newer (tick "Add Python to PATH" on Windows).
 
@@ -198,10 +232,26 @@ The tool uses the exact Gen 9 damage formula. If results differ from Showdown:
 
 ### "What format is this for?"
 
-The default is the regulation live today, **Pokemon Champions Regulation MC** (Stat Points: 32 per stat,
-66 total, no IVs, Mega Evolution). Mainline VGC Regulations F, G, H and I
-(EVs: 252 per stat, 508 total) are supported too. The server picks the format
-from the Pokemon you mention, or you can just say "Reg F" or "Champions".
+The default is the **Pokemon Champions** regulation live today (Stat Points:
+32 per stat, 66 total, no IVs, Mega Evolution, no Tera). Mainline VGC
+Regulations F, G, H and I (EVs: 252 per stat, 508 total) are supported too.
+The server picks the format from the Pokemon you mention, or you can just say
+"Reg F", "Reg MB" or "Champions". That choice lasts for your chat session
+only.
+
+### "Which regulation is live? Is the data up to date?"
+
+Nothing is hard-coded. Every regulation in
+[`regulations.json`](../src/vgc_mcp_core/data/regulations.json) has official
+start and end dates, and the server uses the one whose window contains today,
+so it moves to a new Champions regulation the moment it starts. If a
+regulation ends before the next one has been added, the newest one stays the
+default. Ask "which regulation are you using?" to see the live one.
+
+Usage numbers come from Smogon's monthly stats for that regulation. Each
+answer says which month, format and rating it used, so you can tell if the
+data is from last month. New regulations are added as described in
+[regulation-updates.md](regulation-updates.md).
 
 ---
 
