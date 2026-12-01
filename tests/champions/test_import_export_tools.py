@@ -96,7 +96,7 @@ class TestImportChampions:
         assert stats["speed"] == 205
 
     @pytest.mark.asyncio
-    async def test_import_surfaces_regulation_auto_detected(self):
+    async def test_import_surfaces_regulation_auto_detected(self, live_champions_code):
         mcp, tm = _make_server()
         res = _result(
             await mcp.call_tool(
@@ -105,8 +105,8 @@ class TestImportChampions:
             )
         )
         assert "regulation_auto_detected" in res
-        # Mega form -> Champions (current default reg, MC).
-        assert res["regulation_auto_detected"].get("regulation") == "reg_mc_champs"
+        # Mega form -> the Champions reg live today.
+        assert res["regulation_auto_detected"].get("regulation") == live_champions_code
 
     @pytest.mark.asyncio
     async def test_import_response_includes_parsed_sps(self):

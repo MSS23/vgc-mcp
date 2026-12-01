@@ -79,7 +79,7 @@ _ALIASES: dict[str, str] = {
     "champions_regulation_mb": "reg_mb_champs",
     "ncp_mb": "reg_mb_champs",
 
-    # Reg MC — Pokemon Champions (current default; superset of MB's roster)
+    # Reg MC — Pokemon Champions (superset of MB's roster)
     "mc": "reg_mc_champs",
     "m_c": "reg_mc_champs",
     "reg_mc": "reg_mc_champs",

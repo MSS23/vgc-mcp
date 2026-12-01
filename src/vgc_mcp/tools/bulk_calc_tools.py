@@ -206,7 +206,7 @@ def register_bulk_calc_tools(
             # list AND each target's spread come from, so they must agree. Use
             # the current regulation (session choice, else regulations.json),
             # not a guess from the attacker's name: a non-Mega attacker would
-            # otherwise pull Reg F usage while Reg MC is live.
+            # otherwise pull Reg F usage while a Champions reg is live.
             is_champions = detect_champions_format()
 
             # Auto-fetch top meta defenders if not specified
@@ -476,7 +476,7 @@ def register_bulk_calc_tools(
             # list AND each target's spread come from, so they must agree. Use
             # the current regulation (session choice, else regulations.json),
             # not a guess from the attacker's name: a non-Mega attacker would
-            # otherwise pull Reg F usage while Reg MC is live.
+            # otherwise pull Reg F usage while a Champions reg is live.
             is_champions = detect_champions_format()
 
             # Auto-fetch top meta defenders if not specified

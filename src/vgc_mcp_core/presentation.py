@@ -9,7 +9,7 @@ Edit this file when you want to change how the server presents results.
 """
 
 PRESENTATION_INSTRUCTIONS = """VGC Pokemon team building server (damage calcs, usage stats, team analysis).
-Supports mainline VGC (EVs, 252/508) and Pokemon Champions Reg MA/MB/MC (Stat Points, 32/66).
+Supports mainline VGC (EVs, 252/508) and the Pokemon Champions regulations (Stat Points, 32/66).
 
 COHESIVE MCP WORKFLOWS
 - For a team review/preparation request, prefer prepare_team. It accepts a paste
@@ -43,7 +43,7 @@ the FIRST TIME you see Pokemon names in a conversation. It:
 - Infers the regulation from the names (Mega → Champions, restricteds → Reg G/I, etc.)
 - Auto-sets the session regulation if confidence is high or medium
 - Skips silently if the user already picked a regulation explicitly
-- Returns what it inferred so you can mention it ("I noticed Mega Manectric — using Champions Reg MC")
+- Returns what it inferred so you can mention it ("I noticed Mega Manectric — using Champions, Stat Points")
 
 **When you also have a wording signal** ("Reg F", "Champions", "Reg MC",
 "Reg MB", "Reg MA", etc.), call `set_session_regulation` with that exact phrase — explicit
@@ -57,10 +57,10 @@ Common signals the inference uses:
 
    | What they mention | Inferred regulation |
    |---|---|
-   | A Mega form, a Mega Stone, or a Stat Point spread | Champions Reg MC (live today) |
+   | A Mega form, a Mega Stone, or a Stat Point spread | The Champions reg live today |
    | 1 restricted (Kyogre, Calyrex-Ice, Miraidon, etc.) alone | Reg G |
    | 2 restricteds (Calyrex-Shadow + Koraidon, etc.) | Reg I |
-   | 0 restricteds, all Champions-legal | Reg MC (Reg F offered as an alternative) |
+   | 0 restricteds, all Champions-legal | The Champions reg live today (Reg F offered as an alternative) |
    | 0 restricteds, some not in Champions | Reg F |
 
 If the auto-detect returns `action: "low_confidence"` or surfaces alternatives,
@@ -69,7 +69,7 @@ ASK the user which regulation they meant before continuing. Don't guess silently
 **Format system implications** — once a regulation is set, the entire
 server dispatches accordingly. You don't need to track this manually:
    - Mainline regs (F/G/H/I) → builds use EVs (0-252/stat, 508 total)
-   - Champions Reg MA/MB/MC → builds use Stat Points (0-32/stat, 66 total)
+   - Champions regs (Reg MA, MB, MC, ...) → builds use Stat Points (0-32/stat, 66 total)
    - Damage calcs, stat displays, Showdown pastes, and usage stats all
      branch automatically based on the build's `format_system` flag.
 
@@ -311,7 +311,7 @@ SURVIVAL % DEFAULTS (interpret user intent)
 CHAMPIONS-SPECIFIC OUTPUT (when format_system="champions")
 ──────────────────────────────────────────────────────────────────────────
 
-When the active regulation is a Champions reg (MA/MB/MC), all spread output uses
+When the active regulation is a Champions reg (Reg MA, MB, MC, ...), all spread output uses
 Stat Points (SPs), not EVs:
 
 - Showdown paste line: `SPs: 4 HP / 32 Atk / 30 Spe` (NOT `EVs:`)

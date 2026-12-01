@@ -96,7 +96,7 @@ class TestAddPokemonSmartChampions:
         # Never emit mainline 252/508 numbers for a champions build.
         assert "252" not in paste and "508" not in paste
 
-    async def test_surfaces_regulation_auto_detected_from_mega(self, mainline_session):
+    async def test_surfaces_regulation_auto_detected_from_mega(self, mainline_session, live_champions_code):
         # Clean session + a Mega name should auto-detect Champions and surface it.
         api = _mock_pokeapi()
         api.get_pokemon_types = AsyncMock(return_value=["electric"])
@@ -107,7 +107,7 @@ class TestAddPokemonSmartChampions:
         assert r["format_system"] == "champions"
         detected = r.get("regulation_auto_detected")
         assert detected is not None
-        assert detected.get("regulation") == "reg_mc_champs"
+        assert detected.get("regulation") == live_champions_code
         assert detected.get("action") == "set"
         assert "SPs:" in r["showdown_paste"]
         # Species line normalized to a valid Showdown name.

@@ -43,7 +43,7 @@ def detect_champions_format(
     *pokemon_names: Optional[str],
     cfg: Optional[RegulationConfig] = None,
 ) -> bool:
-    """Return True when the active format resolves to Champions (Reg MA).
+    """Return True when the active format resolves to a Champions regulation.
 
     Read-only: never calls set_session_regulation / record_auto_detection.
 

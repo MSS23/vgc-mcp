@@ -7,7 +7,11 @@ import pytest
 from vgc_mcp_core.calc.mega_evolution import is_mega_stone, mega_stone_for_form
 from vgc_mcp_core.models.pokemon import BaseStats, Nature, PokemonBuild
 from vgc_mcp_core.models.team import Team, TeamSlot
-from vgc_mcp_core.rules.regulation_loader import RegulationConfig, reset_regulation_config
+from vgc_mcp_core.rules.regulation_loader import (
+    RegulationConfig,
+    _parse_bound,
+    reset_regulation_config,
+)
 from vgc_mcp_core.rules.regulation_router import infer_format_from_pokemon
 from vgc_mcp_core.rules.vgc_rules import validate_team_rules
 
@@ -19,6 +23,19 @@ def cfg():
 
 def utc(*args):
     return datetime(*args, tzinfo=timezone.utc)
+
+
+def mc_as_newest(cfg):
+    """Drop any shipped regulation that starts after M-C, in memory only.
+
+    These tests pin M-C's own window and its "stay live until a successor"
+    behaviour, so they must keep passing after Reg M-D is added to the data.
+    """
+    regs = cfg._data["regulations"]
+    mc_start = _parse_bound(regs["reg_mc_champs"]["start_date"], is_end=False)
+    for code in [c for c, r in regs.items() if (_parse_bound(r.get("start_date"), is_end=False) or mc_start) > mc_start]:
+        del regs[code]
+    return cfg
 
 
 class TestDatedDefault:
@@ -40,6 +57,7 @@ class TestDatedDefault:
         ],
     )
     def test_champions_windows(self, cfg, now, expected):
+        mc_as_newest(cfg)
         assert cfg.active_regulation("champions", now=now) == expected
 
     def test_mc_uses_official_timestamps(self, cfg):
@@ -52,12 +70,14 @@ class TestDatedDefault:
         [utc(2026, 12, 2, 2), utc(2026, 12, 2, 2, 0, 1), utc(2026, 12, 3), utc(2027, 1, 1)],
     )
     def test_at_and_after_end_without_successor_stays_mc(self, cfg, now):
-        # M-D is not in the file yet: at and after M-C's end, stay on M-C.
+        # With no successor, at and after M-C's end, stay on M-C.
+        mc_as_newest(cfg)
         assert cfg.active_regulation("champions", now=now) == "reg_mc_champs"
         assert cfg.active_regulation(now=now) == "reg_mc_champs"
 
     def test_injected_successor_takes_over_at_its_start(self, cfg):
         # Fake successor, test-only (not shipped data).
+        mc_as_newest(cfg)
         cfg._data["regulations"]["reg_test_next"] = {
             "format_system": "champions",
             "start_date": "2026-12-02T02:00:00Z",
@@ -70,6 +90,7 @@ class TestDatedDefault:
         assert cfg.active_regulation(now=utc(2027, 6, 1)) == "reg_test_next"
 
     def test_date_only_bounds_still_cover_whole_day(self, cfg):
+        mc_as_newest(cfg)
         regs = cfg._data["regulations"]
         regs["reg_test_dates"] = {
             "format_system": "champions",
@@ -89,6 +110,7 @@ class TestDatedDefault:
 
 
     def test_timestamp_end_bound_is_exclusive(self, cfg):
+        mc_as_newest(cfg)
         regs = cfg._data["regulations"]
         regs["reg_mc_champs"]["end_date"] = "2027-03-03T01:59:00Z"
         # An older reg still "live" at the boundary: if M-C's end were

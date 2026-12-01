@@ -19,12 +19,12 @@ def cfg():
     return RegulationConfig()
 
 
-def test_mega_mention_auto_sets_champions(cfg):
+def test_mega_mention_auto_sets_champions(cfg, live_champions_code):
     assert not cfg.session_set_explicitly
     result = auto_detect_regulation(["Mega Manectric", "Garchomp"], cfg)
     assert result["action"] == "set"
-    assert result["regulation"] == "reg_mc_champs"
-    assert cfg.current_regulation == "reg_mc_champs"
+    assert result["regulation"] == live_champions_code
+    assert cfg.current_regulation == live_champions_code
     assert cfg.get_format_system() == "champions"
 
 
@@ -63,7 +63,7 @@ def test_two_restricteds_auto_set_reg_i(cfg):
     assert cfg.current_regulation == "reg_i"
 
 
-def test_team_manager_auto_detects_on_add():
+def test_team_manager_auto_detects_on_add(live_champions_code):
     """Adding a Pokemon to the team triggers auto-detection and surfaces it."""
     cfg = RegulationConfig()
     cfg.clear_session_override()  # ensure clean state
@@ -82,17 +82,17 @@ def test_team_manager_auto_detects_on_add():
     assert success
     auto = data.get("regulation_auto_detected")
     assert auto is not None, "TeamManager should surface auto-detected regulation"
-    assert auto["regulation"] == "reg_mc_champs"
+    assert auto["regulation"] == live_champions_code
     assert auto["format_system"] == "champions"
     assert auto["stat_units"] == "Stat Points (SPs)"
     assert auto["confidence"] == "high"
 
 
-def test_auto_detect_records_result_on_config(cfg):
+def test_auto_detect_records_result_on_config(cfg, live_champions_code):
     auto_detect_regulation(["Mega Salamence"], cfg)
     last = cfg.last_auto_detection
     assert last is not None
-    assert last["regulation"] == "reg_mc_champs"
+    assert last["regulation"] == live_champions_code
     assert last["action"] == "set"
 
 

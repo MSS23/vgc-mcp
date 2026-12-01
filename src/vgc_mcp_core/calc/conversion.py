@@ -146,20 +146,20 @@ def describe_conversion(
 
 
 def regulation_uses_champions(regulation_code: Optional[str]) -> bool:
-    """True if the regulation code uses the Champions SP system.
+    """True if the regulation uses the Champions SP system.
 
-    Mirrors the `format_system` field on regulation entries without needing
-    to load the whole RegulationConfig. Cheap predicate for tool dispatch.
+    Accepts a code or any phrasing the router understands ("reg_mc_champs",
+    "MC", "champions") and reads its `format_system` from regulations.json, so
+    a regulation marked Champions there is detected with no code change.
     """
     if not regulation_code:
         return False
-    code = regulation_code.lower()
-    return code in {
-        "reg_ma_champs", "reg_ma", "ma",
-        "reg_mb_champs", "reg_mb", "mb",
-        "reg_mc_champs", "reg_mc", "mc",
-        "champions",
-    } or "champ" in code
+    from ..rules.regulation_loader import get_regulation_config
+    from ..rules.regulation_router import resolve_regulation
+
+    cfg = get_regulation_config()
+    code = resolve_regulation(regulation_code, cfg)
+    return code is not None and cfg.get_format_system(code) == "champions"
 
 
 def coerce_champions_allocation(allocation: dict[str, int]) -> tuple[dict[str, int], Optional[dict[str, Any]]]:

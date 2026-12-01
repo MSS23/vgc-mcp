@@ -83,6 +83,14 @@ async def _build_paste(pokeapi: Any, paste: str) -> tuple[Optional[dict[str, Any
     return None, imported, import_errors, detection
 
 
+# Held-item suggestions when fix_team_issues tells a slot to swap its item.
+_COMMON_ITEMS = [
+    "Choice Scarf", "Choice Band", "Choice Specs", "Life Orb",
+    "Focus Sash", "Assault Vest", "Leftovers", "Sitrus Berry",
+    "Safety Goggles", "Covert Cloak", "Clear Amulet"
+]
+
+
 def _team_view(builds: list) -> SimpleNamespace:
     """A Team-shaped view over builds, for validate_team_rules."""
     return SimpleNamespace(slots=[SimpleNamespace(pokemon=b) for b in builds])
@@ -379,14 +387,29 @@ async def fix_team_issues(
     team_manager: Any,
     paste: Optional[str] = None,
     pokeapi: Any = None,
+    regulation: Optional[str] = None,
 ) -> dict[str, Any]:
+    from vgc_mcp_core.rules.regulation_router import resolve_regulation
+
     try:
+        config = get_regulation_config()
+        reg: str | None = None
+        if regulation:
+            reg = resolve_regulation(regulation, config)
+            if not reg:
+                return error_response(
+                    ErrorCodes.INVALID_PARAMETER,
+                    f"Unknown regulation: {regulation}",
+                    suggestions=[f"Use one of: {', '.join(config.list_regulation_codes())}"],
+                )
+
         # Get team data (a paste is built temporarily; the loaded team is untouched)
         import_errors: list[str] = []
         if paste:
             error, imported, import_errors, _ = await _build_paste(pokeapi, paste)
             if error:
                 return error
+            team_view = _team_view([b for _, b in imported])
             pokemon_list = [{"name": b.name, "item": b.item} for _, b in imported]
         else:
             if team_manager.size == 0:
@@ -395,17 +418,18 @@ async def fix_team_issues(
                     "No team to analyze",
                     suggestions=["Load a team first with 'import_showdown_team'"]
                 )
+            team_view = team_manager.team
             pokemon_list = [
                 {"name": slot.pokemon.name, "item": slot.pokemon.item}
                 for slot in team_manager.team.slots
             ]
+        # Read the session reg only now: parsing a paste may auto-detect it.
+        reg = reg or config.current_regulation
 
         issues = []
         fixes = []
 
         # Check legality
-        config = get_regulation_config()
-        reg = config.current_regulation
         restricted = config.get_restricted_pokemon(reg)
         banned = config.get_banned_pokemon(reg)
 
@@ -466,8 +490,25 @@ async def fix_team_issues(
                 "suggestion": "Keep your 2 best restricted, consider which has better synergy with the team"
             })
 
-        # Item clause
         items = [p["item"] for p in pokemon_list if p.get("item")]
+        items_lower = {x.lower() for x in items}
+        unused_items = [i for i in _COMMON_ITEMS if i.lower() not in items_lower]
+
+        # Mega Stones are per-regulation; the shared rule check owns that list.
+        illegal_stones = validate_team_rules(team_view, reg).get("illegal_mega_stones") or []
+        if illegal_stones:
+            issues.append({
+                "type": "illegal_mega_stone",
+                "severity": "critical",
+                "description": f"Mega Stone not legal in {reg}: {', '.join(illegal_stones)}",
+            })
+            fixes.append({
+                "for_issue": "illegal_mega_stone",
+                "action": f"Replace {illegal_stones[0]} with a Mega Stone legal in {reg} or a regular held item",
+                "alternatives": f"Consider: {', '.join(unused_items[:4])}",
+            })
+
+        # Item clause
         duplicate_items = [item for item in set(items) if items.count(item) > 1]
         if duplicate_items:
             issues.append({
@@ -475,15 +516,6 @@ async def fix_team_issues(
                 "severity": "critical",
                 "description": f"Duplicate items: {', '.join(duplicate_items)}"
             })
-
-            # Suggest alternatives
-            common_items = [
-                "Choice Scarf", "Choice Band", "Choice Specs", "Life Orb",
-                "Focus Sash", "Assault Vest", "Leftovers", "Sitrus Berry",
-                "Safety Goggles", "Covert Cloak", "Clear Amulet"
-            ]
-            items_lower = {x.lower() for x in items}
-            unused_items = [i for i in common_items if i.lower() not in items_lower]
 
             fixes.append({
                 "for_issue": "duplicate_items",

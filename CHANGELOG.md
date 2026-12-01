@@ -7,7 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scripts/apply_regulation.py` adds a Champions regulation from its official
+  roster in one command. The new entry is a superset of a parent regulation,
+  the parent's end is closed at the new start, and the script prints the
+  `mega_evolution.py` stubs needed for new Mega Stones. It has `--dry-run`, is
+  idempotent and rejects bad input. See `docs/regulation-updates.md`.
+
 ### Changed
+- README and `docs/user-guide.md` rewritten for discoverability: setup for
+  Claude, ChatGPT and generic MCP clients against the hosted `/mcp` endpoint,
+  cold-start note, a tool summary taken from the registry, data sources, and
+  how the date-based default regulation works. The README no longer points at
+  a Docker image that is not published.
+
+### Fixed
+- `fix_team_issues` now reports Mega Stones the regulation does not allow
+  (`illegal_mega_stone`, critical) with a replace-the-item fix, using the same
+  `validate_team_rules` check as `full_team_check` and `import_and_analyze`.
+  It takes an optional `regulation` (code or phrase such as "Reg MB") to check
+  against instead of the session regulation. `validate_team_rules` now also
+  returns `illegal_mega_stones`.
+- `scripts/sync_regulations.py` no longer overwrites the previous
+  regulation's end with a date-only "day before". An open-ended previous reg
+  now ends exactly at the new start (exclusive timestamp). A previous reg with
+  a later official end, such as Reg MC's 2026-12-02T02:00Z, keeps it, and the
+  provisional reg starts at that instant. The provisional reg no longer
+  inherits the previous reg's `end_date` either, which gave it an empty
+  window (start == end); it is open-ended until the official dates are filled.
+- `fix_team_issues` reads the session regulation after parsing a paste, so a
+  paste that auto-detects a new regulation (an inferred Reg F session given a
+  Champions team) is checked against that regulation, not the old one.
+
+### Changed
+- Adding a Champions regulation is now a data-only change.
+  `regulation_uses_champions` reads `format_system` from `regulations.json`
+  instead of a hardcoded list of codes. Server instructions, tool help and the
+  user guide say "the Champions regulation live today" instead of naming Reg
+  MC. Tests compare against the live reg from the loader, and a new test
+  injects a fake Champions reg to check that every default and detection path
+  follows it.
 - The default regulation now follows each regulation's dates instead of a
   `current_regulation` pin in `regulations.json` (Reg MC today). End dates may
   be UTC timestamps. Reg MC uses the official window, 2026-09-09T02:00Z to

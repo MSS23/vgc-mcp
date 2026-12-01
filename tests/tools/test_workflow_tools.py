@@ -356,7 +356,7 @@ class TestImportAndAnalyzeChampions:
         "SPs: 2 HP / 32 Atk / 32 Spe",
         "EVs: 2 HP / 32 Atk / 32 Spe",  # official Showdown Champions paste
     ])
-    async def test_sp_spread_with_alias_stone(self, champions_tools, spread_line):
+    async def test_sp_spread_with_alias_stone(self, champions_tools, spread_line, live_champions_code):
         fn, team_manager = champions_tools
         paste = f"Garchomp @ GarchompiteZ\n{spread_line}\nJolly Nature\n- Earthquake"
         result = await fn(paste=paste)
@@ -370,7 +370,7 @@ class TestImportAndAnalyzeChampions:
         assert build.evs.attack == 0
         # floor((102 + 32 + 20) * 1.1) = 169
         assert result["speed_structure"][0]["speed"] == 169
-        assert result["legality"]["regulation"] == "reg_mc_champs"
+        assert result["legality"]["regulation"] == live_champions_code
 
     async def test_mainline_evs_stay_evs(self, champions_tools):
         fn, team_manager = champions_tools
@@ -491,13 +491,13 @@ class TestImportFailures:
 class TestPasteChecks:
     """full_team_check and fix_team_issues build pastes through the import path."""
 
-    async def test_full_team_check_champions_paste(self):
+    async def test_full_team_check_champions_paste(self, live_champions_code):
         fns, team_manager = _garchomp_tools()
         result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
 
         assert result["pokemon"] == ["garchomp"]
         assert result["legality"]["valid"] is True, result
-        assert result["legality"]["regulation"] == "reg_mc_champs"
+        assert result["legality"]["regulation"] == live_champions_code
         assert team_manager.size == 0  # a paste check never loads the team
 
     async def test_full_team_check_flags_illegal_stone(self):
@@ -534,12 +534,12 @@ class TestPasteChecks:
         result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
         assert result["success"] is False
 
-    async def test_fix_team_issues_paste(self):
+    async def test_fix_team_issues_paste(self, live_champions_code):
         fns, team_manager = _garchomp_tools()
         result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
 
         assert result["team_size"] == 1
-        assert result["regulation"] == "reg_mc_champs"
+        assert result["regulation"] == live_champions_code
         assert "incomplete_team" in result["priority_order"]
         assert team_manager.size == 0
 
@@ -553,3 +553,99 @@ class TestPasteChecks:
         fns, _ = _garchomp_tools(RuntimeError("API unavailable"))
         result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
         assert result["success"] is False
+
+
+def _mega_issue(result):
+    return next((i for i in result.get("issues", []) if i["type"] == "illegal_mega_stone"), None)
+
+
+TWO_STONE_PASTE = GARCHOMP_SP_PASTE + "\n\nGengar @ Gengarite\nSPs: 32 SpA\nTimid Nature\n- Shadow Ball"
+
+
+class TestFixTeamIssuesMegaStones:
+    """fix_team_issues reports Mega Stones the regulation does not allow."""
+
+    async def test_illegal_stone_in_active_reg_flagged(self):
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+
+        fns, _ = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_mb_champs")  # pre-Garchompite Z
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
+
+        issue = _mega_issue(result)
+        assert issue is not None, result
+        assert issue["severity"] == "critical"
+        assert "garchomp" in issue["description"]
+        fix = next(f for f in result["fixes"] if f["for_issue"] == "illegal_mega_stone")
+        assert "reg_mb_champs" in fix["action"]
+        assert result["priority_order"][0] == "illegal_mega_stone"
+
+    async def test_legal_stone_not_flagged(self):
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+
+        fns, _ = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_mc_champs")
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
+
+        assert _mega_issue(result) is None, result
+        assert result["regulation"] == "reg_mc_champs"
+
+    async def test_paste_auto_detect_sets_checked_regulation(self, live_champions_code):
+        """An inferred mainline session that receives a Champions paste is checked against the new reg."""
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+
+        fns, _ = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_f", by_user=False)
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE)
+
+        assert get_regulation_config().current_regulation == live_champions_code
+        assert result["regulation"] == live_champions_code
+        assert _mega_issue(result) is None, result
+
+    async def test_explicit_regulation_respected(self):
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+
+        fns, _ = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_mc_champs")
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE, regulation="Reg MB")
+
+        assert result["regulation"] == "reg_mb_champs"
+        assert _mega_issue(result) is not None, result
+        assert get_regulation_config().current_regulation == "reg_mc_champs"  # session untouched
+
+    async def test_mainline_regulation_allows_no_stones(self):
+        fns, _ = _garchomp_tools()
+        result = await fns["fix_team_issues"](paste=TWO_STONE_PASTE, regulation="reg_f")
+
+        issue = _mega_issue(result)
+        assert issue is not None, result
+        assert "garchomp" in issue["description"] and "gengar" in issue["description"]
+
+    async def test_unknown_regulation_is_structured_error(self):
+        fns, _ = _garchomp_tools()
+        result = await fns["fix_team_issues"](paste=GARCHOMP_SP_PASTE, regulation="reg_zz_nope")
+        assert result["success"] is False
+        assert result["error"] == "invalid_parameter"
+
+    async def test_two_stones_match_validate_team_rules(self):
+        """Holding two different legal stones is not a rule violation (one Mega per battle is a battle rule)."""
+        from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+        from vgc_mcp_core.rules.vgc_rules import validate_team_rules
+
+        fns, team_manager = _garchomp_tools()
+        get_regulation_config().set_session_regulation("reg_mc_champs")
+        await fns["import_and_analyze"](paste=TWO_STONE_PASTE)
+        assert team_manager.size == 2
+
+        rules = validate_team_rules(team_manager.team, "reg_mc_champs")
+        result = await fns["fix_team_issues"]()
+
+        assert rules["illegal_mega_stones"] == []
+        assert not any("Mega Stone" in v for v in rules["violations"])
+        assert _mega_issue(result) is None, result
+
+    async def test_loaded_team_illegal_stone_flagged(self):
+        fns, team_manager = _garchomp_tools()
+        await fns["import_and_analyze"](paste=GARCHOMP_SP_PASTE)
+        result = await fns["fix_team_issues"](regulation="reg_mb_champs")
+        assert _mega_issue(result) is not None, result

@@ -96,15 +96,18 @@ def register_workflow_tools(mcp: FastMCP, pokeapi, smogon, team_manager, analyze
     )
     async def fix_team_issues(
         paste: Annotated[Optional[str], Field(description="Showdown team paste to analyze. If omitted, uses the currently loaded team")] = None,
+        regulation: Annotated[Optional[str], Field(
+            description="Regulation to check against (e.g. 'reg_f', 'Reg MB'); uses the current session regulation if omitted",
+        )] = None,
     ) -> dict:
         """Identify team legality/structure issues and suggest specific fixes.
 
-        Checks banned Pokemon, restricted count, item clause, species clause,
-        and team size. Returns each issue with severity, an actionable fix,
-        and a priority order for addressing them.
+        Checks banned Pokemon, restricted count, Mega Stones the regulation
+        does not allow, item clause, species clause, and team size. Returns
+        each issue with severity, an actionable fix, and a priority order.
         """
         return await workflow_team_handlers.fix_team_issues(
-            team_manager, paste=paste, pokeapi=pokeapi,
+            team_manager, paste=paste, pokeapi=pokeapi, regulation=regulation,
         )
 
     @mcp.tool(

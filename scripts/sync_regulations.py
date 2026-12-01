@@ -14,7 +14,10 @@ regulation entry for each one:
   flagged ``"provisional": true`` and its description says so);
 - a mainline reg keeps the previous ban/restricted lists, which usage data
   cannot reveal — review them by hand;
-- the previous reg's ``end_date`` is closed. The server picks the default
+- the previous reg's window is closed without moving an official end: an
+  open-ended previous reg ends exactly at the new start (exclusive); one with
+  a later end keeps it and the new reg starts at that instant; one that ended
+  earlier is left alone. The server picks the default
   regulation from the dates, so a file without a ``current_regulation`` pin
   needs nothing else; a pin, if present, moves to the new reg when it is in
   the same family.
@@ -38,7 +41,7 @@ import json
 import re
 import sys
 import urllib.request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
@@ -92,6 +95,26 @@ def discover(known: set[str], months: list[str], fetch: Fetch = fetch) -> dict[s
 def chaos_species(chaos_json: str) -> set[str]:
     """Normalised species names present in a chaos file."""
     return {normalize(name) for name in json.loads(chaos_json)["data"]}
+
+
+def parse_bound(value: str | None, *, is_end: bool) -> datetime | None:
+    """Same rule as ``regulation_loader._parse_bound`` (kept stdlib-only here):
+    a plain date covers its whole UTC day; a timestamp is used as-is and, as an
+    end, is exclusive."""
+    if not value:
+        return None
+    try:
+        if "T" in value:
+            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+        day = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return day + timedelta(days=1) if is_end else day
+
+
+def fmt_instant(dt: datetime) -> str:
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def normalize(name: str) -> str:
@@ -155,7 +178,9 @@ def build_entry(
     if prev_code is None:
         raise ValueError(f"no existing {family} regulation to clone for {fmt}")
     prev = regs[prev_code]
-    entry = {k: v for k, v in prev.items() if k != "legal_pokemon"}
+    # The parent's end is not the successor's: inheriting it gives an empty
+    # (or inverted) window once the start moves to that end.
+    entry = {k: v for k, v in prev.items() if k not in ("legal_pokemon", "end_date")}
     added: list[str] = []
     label = f"Champions Regulation {letters.upper()}" if family == "champions" else f"Regulation {letters.upper()}"
     if family == "champions":
@@ -188,7 +213,7 @@ def _render_entry(code: str, entry: dict) -> str:
     items = list(entry.items())
     for i, (key, value) in enumerate(items):
         comma = "," if i < len(items) - 1 else ""
-        if key == "legal_pokemon":
+        if key in ("legal_pokemon", "legal_mega_stones") and value:
             rows = [
                 "        " + ", ".join(json.dumps(n) for n in value[j : j + 6])
                 for j in range(0, len(value), 6)
@@ -200,13 +225,18 @@ def _render_entry(code: str, entry: dict) -> str:
     return "\n".join(lines)
 
 
-def _set_field_in_entry(text: str, code: str, field: str, value: str) -> str:
-    start = text.index(f'"{code}": {{')
-    pattern = re.compile(rf'("{field}":\s*)"[^"]*"')
-    m = pattern.search(text, start)
-    if not m:
-        raise ValueError(f"{code} has no {field} field")
-    return text[: m.start()] + f'{m.group(1)}"{value}"' + text[m.end() :]
+def _set_end_date(text: str, code: str, value: str) -> str:
+    """Set (or add, right after ``start_date``) one regulation's ``end_date``."""
+    start = text.index(f'    "{code}": {{')
+    stop = text.index("\n    }", start)
+    block = text[start:stop]
+    if re.search(r'"end_date":\s*"[^"]*"', block):
+        block = re.sub(r'("end_date":\s*)"[^"]*"', rf'\g<1>"{value}"', block, count=1)
+    else:
+        block = re.sub(
+            r'(\n(\s*)"start_date":\s*"[^"]*",)', rf'\1\n\2"end_date": "{value}",', block, count=1
+        )
+    return text[:start] + block + text[stop:]
 
 
 def apply(text: str, new_formats: dict[str, str], species_for: Callable[[str, str], set[str]],
@@ -224,15 +254,25 @@ def apply(text: str, new_formats: dict[str, str], species_for: Callable[[str, st
             continue
         species = species_for(month, fmt) if family == "champions" else None
         code, entry, prev_code, added = build_entry(regs, fmt, month, species, today)
-        prev_end = (datetime.strptime(entry["start_date"], "%Y-%m-%d").date() - timedelta(days=1)).isoformat()
-        text = _set_field_in_entry(text, prev_code, "end_date", prev_end)
+        # The month start is a guess; never move an official end (M-C's
+        # 2026-12-02T02:00:00Z) earlier. The two windows meet at one instant.
+        start = parse_bound(entry["start_date"], is_end=False)
+        assert start is not None
+        old_end = parse_bound(regs[prev_code].get("end_date"), is_end=True)
+        prev_end = None
+        if old_end is None:
+            prev_end = fmt_instant(start)
+            text = _set_end_date(text, prev_code, prev_end)
+            regs[prev_code]["end_date"] = prev_end
+        elif old_end > start:
+            entry["start_date"] = fmt_instant(old_end)
         closing = text.rstrip().rfind("\n  }\n}")
         text = text[:closing] + ",\n" + _render_entry(code, entry) + text[closing:]
         regs[code] = entry  # so a second new format of the same family clones this one
-        regs[prev_code]["end_date"] = prev_end
         summary.append(
-            f"- `{fmt}` (first seen {month}) -> new provisional `{code}` cloned from `{prev_code}`; "
-            f"`{prev_code}` now ends {prev_end}"
+            f"- `{fmt}` (first seen {month}) -> new provisional `{code}` cloned from `{prev_code}`, "
+            f"starts {entry['start_date']}"
+            + (f"; `{prev_code}` now ends {prev_end}" if prev_end else "")
             + (f"; roster +{len(added)}: {', '.join(added)}" if added else "")
         )
         if current and family_of(regs[current]) == family:
