@@ -19,7 +19,7 @@ import hmac
 import time
 from collections import defaultdict
 from threading import Lock
-from typing import Awaitable, Callable, Iterable
+from typing import Any, Awaitable, Callable, Iterable
 
 Scope = dict
 Receive = Callable[[], Awaitable[dict]]
@@ -163,3 +163,96 @@ class RateLimitMiddleware:
             429,
             {"error": "rate_limited", "detail": "Too many requests; slow down."},
         )
+
+
+class SessionTolerantMCP:
+    """Serve Streamable HTTP requests whose MCP session is missing or unknown.
+
+    Sessions live in one process's memory. After a Render free-plan spin-down
+    or a redeploy, a client's cached ``Mcp-Session-Id`` is dead (the SDK
+    answers 404 "Session not found"), and some Claude app-proxy requests
+    arrive with no session id at all (400 "Missing session ID"). Neither
+    recovers cleanly in the MCP Apps path.
+
+    For a POST to one of ``routes`` whose session id is absent or unknown and
+    whose JSON-RPC method is not ``initialize``, the request goes to a
+    stateless session manager instead (header stripped), so it gets a 200.
+    An ``initialize`` with a stale id is replayed without the id, so the SDK
+    opens a fresh session. DELETE of an unknown session answers 200. Known
+    sessions, GET and everything else pass through untouched, so well-behaved
+    clients keep their per-session state (team, builds, regulation).
+
+    ``routes`` maps a request path to ``(stateful_manager, stateless_manager)``.
+    A rescued request runs without session state: tools see a fresh session.
+    """
+
+    def __init__(self, app: ASGIApp, routes: dict[str, tuple[Any, Any]]) -> None:
+        self.app = app
+        self.routes = routes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        target = self.routes.get(scope.get("path")) if scope["type"] == "http" else None
+        if target is None or scope.get("method") not in ("POST", "DELETE"):
+            return await self.app(scope, receive, send)
+        stateful, stateless = target
+        headers = list(scope.get("headers") or [])
+        session_id = next((v.decode("latin-1") for k, v in headers if k == b"mcp-session-id"), None)
+        if session_id is not None and session_id in stateful._server_instances:
+            return await self.app(scope, receive, send)
+        reason = "missing" if session_id is None else "unknown"
+        user_agent = next((v.decode("latin-1") for k, v in headers if k == b"user-agent"), "")
+
+        if scope["method"] == "DELETE":
+            if session_id is None:
+                return await self.app(scope, receive, send)
+            _log_rescue(reason, "DELETE", user_agent)
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        chunks = []
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body"):
+                break
+
+        body = b"".join(chunks)
+        replayed = False
+
+        async def replay() -> dict[str, Any]:
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        methods = _jsonrpc_methods(body)
+        stripped = dict(scope, headers=[(k, v) for k, v in headers if k != b"mcp-session-id"])
+        if methods is None:  # not JSON: let the SDK produce its own parse error
+            return await self.app(scope, replay, send)
+        if "initialize" in methods:
+            if session_id is not None:
+                _log_rescue(reason, "initialize", user_agent)
+            return await self.app(stripped if session_id is not None else scope, replay, send)
+        _log_rescue(reason, ",".join(m for m in methods if m) or "?", user_agent)
+        await stateless.handle_request(stripped, replay, send)
+
+
+def _jsonrpc_methods(body: bytes) -> list[Any] | None:
+    import json
+
+    try:
+        payload = json.loads(body or b"null")
+    except ValueError:
+        return None
+    messages = payload if isinstance(payload, list) else [payload]
+    return [m["method"] for m in messages if isinstance(m, dict) and isinstance(m.get("method"), str)]
+
+
+def _log_rescue(reason: str, method: str, user_agent: str) -> None:
+    from vgc_mcp_core.config import logger
+
+    logger.info("session-rescue reason=%s method=%r ua=%r", reason, method[:120], user_agent[:120])

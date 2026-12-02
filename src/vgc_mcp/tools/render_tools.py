@@ -136,6 +136,12 @@ def _is_error(result: dict[str, Any]) -> bool:
 _SPREAD_RE = re.compile(r"^(?:([a-z]+)\s+)?(\d+(?:\s*/\s*\d+){5})(?:\s*(sps?|evs?))?$", re.I)
 
 
+def _says_sp(value: Optional[str]) -> bool:
+    """True when a spread string carries an explicit SP/SPs unit."""
+    m = _SPREAD_RE.match((value or "").strip())
+    return bool(m and m.group(3) and m.group(3).lower().startswith("sp"))
+
+
 def parse_spread(value: Optional[str], *, champions: bool = False) -> dict[str, Any] | None:
     """'[Nature] HP/Atk/Def/SpA/SpD/Spe [SP|EV]' -> {"values", "unit", "nature"}.
 
@@ -1461,7 +1467,10 @@ def register_render_tools(
         # spread unit here always matches the engine's (the v2 bug: SP strings
         # went in as *_evs and the engine converted 28 SP HP to 4 SP).
         cfg = get_regulation_config()
-        champions = detect_champions_format(attacker_name, defender_name)
+        champions = detect_champions_format(
+            attacker_name, defender_name,
+            sp_spread=_says_sp(attacker_spread) or _says_sp(defender_spread),
+        )
         reg_code = cfg.session_regulation or inferred_regulation() or cfg.current_regulation
         if (cfg.get_format_system(reg_code) == "champions") != champions:
             reg_code = cfg.current_regulation

@@ -5,6 +5,7 @@ services:
   - type: web
     name: vgc-mcp
     runtime: python
+    # free plan spins down after 15 min idle; sessions are in-memory (see docs/deploy.md)
     plan: free
     branch: main
     buildCommand: python -m pip install -e ".[remote]"

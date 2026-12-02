@@ -819,7 +819,7 @@ def build_pokemon_profile(
     # Not grounded if: Flying type, Levitate ability, or Air Balloon item
     is_grounded = (
         "flying" not in types_lower
-        and ability_normalized != "levitate"
+        and ability_normalized not in ("levitate", "eelevate")
         and item_normalized != "air-balloon"
     )
 

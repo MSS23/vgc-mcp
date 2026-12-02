@@ -403,6 +403,19 @@ One always-on free service uses ~744 of the 750 free instance-hours a month,
 so keep only one free service on the account. A paid plan (`plan: starter`)
 never sleeps.
 
+Sleeping also ends every MCP session: sessions live in the process's memory,
+so after a spin-down or a redeploy a client's cached `Mcp-Session-Id` is
+unknown. The server no longer answers those requests with 404 (unknown id) or
+400 (no id). `SessionTolerantMCP` (`src/vgc_mcp/http_middleware.py`) serves
+them through a stateless session manager and logs one line per request:
+`session-rescue reason=missing|unknown method=<method> ua=<user agent>`. A
+rescued request has no session state (team, builds, session regulation), so
+the client should re-initialize; an `initialize` sent with a stale id opens a
+fresh session. `/health` reports `started_at` and `uptime_seconds`, so a cold
+start is visible from a plain GET. A cold start still stalls the first
+request for 12-60 seconds until the plan changes or a pinger keeps the
+instance awake.
+
 ### Troubleshooting a Render deploy
 
 Run Render's exact commands locally first:

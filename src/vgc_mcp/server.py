@@ -382,13 +382,18 @@ def create_http_app():
     ``/messages/``, plus ``/`` and ``/health``.
     """
     import contextlib
+    import importlib.metadata
+    from datetime import datetime, timezone
 
     from mcp.server.sse import SseServerTransport
+    from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Mount, Route
+
+    from .http_middleware import SessionTolerantMCP
 
     # Create SSE transport - note the trailing slash for Mount compatibility
     sse = SseServerTransport("/messages/")
@@ -431,8 +436,10 @@ def create_http_app():
             "tools_total": len(mcp._tool_manager._tools),
         }
 
+    started = datetime.now(timezone.utc)
+
     async def health_check(request):
-        """Health check endpoint for monitoring."""
+        """Health check endpoint for monitoring (uptime shows a cold start)."""
         return JSONResponse({
             "status": "healthy",
             "service": "vgc-mcp",
@@ -441,6 +448,8 @@ def create_http_app():
             "tool_modules": REGISTERED_TOOL_MODULE_COUNT,
             **tool_counts(),
             "active_sessions": session_registry.session_count(),
+            "started_at": started.isoformat().replace("+00:00", "Z"),
+            "uptime_seconds": int((datetime.now(timezone.utc) - started).total_seconds()),
         })
 
     async def root(request):
@@ -495,6 +504,10 @@ def create_http_app():
     # VGC_MCP_PROFILE=full (through a path rewrite, because one session
     # manager owns one route).
     mcp.settings.streamable_http_path = "/mcp/full"
+    # A session manager runs once; give each app its own so create_http_app
+    # can be built more than once in one process (tests).
+    mcp._session_manager = None
+    mcp_core._session_manager = None
     full_app = mcp.streamable_http_app()
     if served_mcp is mcp_core:
         streamable_app = mcp_core.streamable_http_app()
@@ -506,12 +519,33 @@ def create_http_app():
             *full_app.routes,
         ]
 
+    # Stateless twins answer requests whose session died with the process
+    # (Render spin-down / redeploy) instead of 400/404 (SessionTolerantMCP).
+    def stateless_for(server: FastMCP) -> StreamableHTTPSessionManager:
+        return StreamableHTTPSessionManager(
+            app=server._mcp_server,
+            stateless=True,
+            json_response=server.settings.json_response,
+            security_settings=server.settings.transport_security,
+        )
+
+    full_rescue = (mcp.session_manager, stateless_for(mcp))
+    served_rescue = (mcp_core.session_manager, stateless_for(mcp_core)) if served_mcp is mcp_core else full_rescue
+    rescue_routes = {"/mcp": served_rescue, "/sse": served_rescue, "/mcp/full": full_rescue}
+
     @contextlib.asynccontextmanager
     async def lifespan(app):
+        try:
+            mcp_version = importlib.metadata.version("mcp")
+        except importlib.metadata.PackageNotFoundError:
+            mcp_version = "unknown"
+        logger.info("HTTP app starting (mcp %s, vgc-mcp %s)", mcp_version, __version__)
         async with contextlib.AsyncExitStack() as stack:
-            await stack.enter_async_context(mcp.session_manager.run())
+            await stack.enter_async_context(full_rescue[0].run())
             if served_mcp is mcp_core:
-                await stack.enter_async_context(mcp_core.session_manager.run())
+                await stack.enter_async_context(served_rescue[0].run())
+            for _, stateless in {id(r[1]): r for r in rescue_routes.values()}.values():
+                await stack.enter_async_context(stateless.run())
             yield
 
     app = Starlette(
@@ -530,7 +564,10 @@ def create_http_app():
             Mount("/messages/", app=sse.handle_post_message),
             *mcp_routes,  # /mcp and /mcp/full
         ],
-        middleware=_build_middleware(CORSMiddleware, Middleware),
+        middleware=[
+            *_build_middleware(CORSMiddleware, Middleware),
+            Middleware(SessionTolerantMCP, routes=rescue_routes),
+        ],
         lifespan=lifespan,
     )
 

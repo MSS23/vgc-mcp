@@ -6,6 +6,9 @@ from pathlib import Path
 
 import httpx
 
+# Names PokeAPI does not list yet (Champions-only abilities). Kept across refreshes.
+MANUAL_NAMES: dict[str, set[str]] = {"ability": {"special-order"}}
+
 
 def main() -> None:
     snapshot: dict = {"fetched_at": datetime.now(timezone.utc).isoformat(), "sources": {}}
@@ -17,7 +20,8 @@ def main() -> None:
             payload = response.json()
             if payload.get("next") or len(payload["results"]) != payload["count"]:
                 raise ValueError(f"Incomplete {kind} name index")
-            snapshot[kind] = sorted(entry["name"] for entry in payload["results"])
+            names = {entry["name"] for entry in payload["results"]}
+            snapshot[kind] = sorted(names | MANUAL_NAMES.get(kind, set()))
             snapshot["sources"][kind] = url
     path = Path(__file__).resolve().parents[1] / "src/vgc_mcp_core/data/canonical_names.json"
     path.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")

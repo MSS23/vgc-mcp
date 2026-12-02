@@ -56,7 +56,10 @@ def test_explicit_session_regulation_wins_over_the_hint():
         try:
             detect_champions_format("flutter-mane", "incineroar")
             client = SmogonStatsClient()
-            assert client.ACTIVE_VGC_FORMATS == cfg.get_smogon_formats("reg_mc_champs")
+            formats = client.ACTIVE_VGC_FORMATS
+            assert formats[0] == cfg.get_smogon_formats("reg_mc_champs")[0]
+            # Older Champions regs follow as fallbacks; never mainline formats.
+            assert all("champions" in f for f in formats)
         finally:
             cfg.clear_session_override()
         return True

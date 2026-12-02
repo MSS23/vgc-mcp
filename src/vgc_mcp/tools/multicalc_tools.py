@@ -194,7 +194,9 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
             # Champions (Reg MA) detection — only the user's subject (the
             # attacker) becomes SP-scale. Opposing defenders stay mainline
             # unless their own fetched Smogon spread is champions-tagged.
-            is_champions = detect_champions_format(attacker_name)
+            is_champions = detect_champions_format(attacker_name, sp_spread=bool(attacker_sps))
+            if attacker_sps and not is_champions:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
 
             # Fetch attacker data
             await pokeapi.get_base_stats(attacker_name)
@@ -353,7 +355,9 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
             # Champions (Reg MA) detection — only the user's subject (the
             # defender) becomes SP-scale. Opposing attacker threats stay mainline
             # unless their own fetched Smogon spread is champions-tagged.
-            is_champions = detect_champions_format(defender_name)
+            is_champions = detect_champions_format(defender_name, sp_spread=bool(defender_sps))
+            if defender_sps and not is_champions:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
 
             # Build defender (subject — SP-scale in a champions session)
             defender = await _build_pokemon_from_smogon(
@@ -498,9 +502,12 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
             # subjects) become SP-scale. Meta threats stay mainline unless their
             # own fetched Smogon spread is champions-tagged. Infer from the full
             # set of team-member names so any Mega/Champions signal is caught.
+            team_sps = any(c.get("sps") for c in team_pokemon)
             is_champions = detect_champions_format(
-                *[c.get("name") for c in team_pokemon if c.get("name")]
+                *[c.get("name") for c in team_pokemon if c.get("name")], sp_spread=team_sps
             )
+            if team_sps and not is_champions:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
 
             # Get meta threats if not provided
             if meta_threats is None:

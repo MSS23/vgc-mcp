@@ -358,7 +358,7 @@ def register_chip_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient):
 
             # Get types
             types = [t.lower() for t in pokemon_data.get("types", [])]
-            is_grounded = "flying" not in types and ability.lower() not in ["levitate"]
+            is_grounded = "flying" not in types and ability.lower() not in ["levitate", "eelevate"]
 
             # Calculate HP
             base_hp = stats.get("hp", 100)
@@ -459,7 +459,7 @@ def register_chip_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient):
 
             stats = await pokeapi.get_pokemon_stats(pokemon_name)
             types = [t.lower() for t in pokemon_data.get("types", [])]
-            is_grounded = "flying" not in types and ability.lower() not in ["levitate"]
+            is_grounded = "flying" not in types and ability.lower() not in ["levitate", "eelevate"]
 
             # Calculate HP
             base_hp = stats.get("hp", 100)

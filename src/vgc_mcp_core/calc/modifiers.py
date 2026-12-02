@@ -218,6 +218,10 @@ class DamageModifiers:
     attacker_booster_energy: Optional[bool] = None
     defender_booster_energy: Optional[bool] = None
 
+    # Target used Protect this turn. Damage is 0 unless the attacker has Piercing
+    # Drill (Mega Excadrill) and the move makes contact: then 1/4 damage.
+    target_protected: bool = False
+
     # Defender HP status (for Multiscale, Shadow Shield, Tera Shell)
     defender_at_full_hp: bool = True  # Whether defender is at full HP
 

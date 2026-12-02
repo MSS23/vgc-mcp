@@ -21,7 +21,7 @@ from vgc_mcp_core.models.pokemon import (
     StatPointSpread,
     get_nature_modifier,
 )
-from vgc_mcp_core.rules.format_detect import detect_champions_format
+from vgc_mcp_core.rules.format_detect import champions_legality_notes, detect_champions_format
 from vgc_mcp_core.tools.build_helpers import build_pokemon, parse_ev_string, parse_sp_string
 from vgc_mcp_core.tools.response_contract import apply_contract, data_source_from_meta, spread_label
 from vgc_mcp_core.tools.smogon_helpers import (
@@ -348,7 +348,16 @@ async def calculate_damage_output(
         # Champions (Reg MA) detection. When the session resolves to the
         # Stat-Point format we build PokemonBuilds with format_system=
         # 'champions' + a StatPointSpread (32/stat, 66 total) instead of EVs.
-        is_champions = detect_champions_format(attacker_name, defender_name)
+        # Explicit Stat Points force Champions (they exist only there) even when
+        # the roster data lags the game; a mainline session rejects them.
+        is_champions = detect_champions_format(
+            attacker_name, defender_name, sp_spread=bool(attacker_sps or defender_sps)
+        )
+        if not is_champions and (attacker_sps or defender_sps):
+            return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
+        champions_notices: list[str] = (
+            champions_legality_notes(attacker_name, defender_name) if is_champions else []
+        )
 
         # Parse explicit SP inputs ("HP/Atk/Def/SpA/SpD/Spe"). These win over
         # any EV params / Smogon fetch when the session is Champions.
@@ -395,6 +404,12 @@ async def calculate_damage_output(
             )
             if attacker_needs_spread:
                 atk_spread = await _shared_get_common_spread(smogon, attacker_name)
+                if atk_spread and is_champions and atk_spread.get("format_system") != "champions":
+                    champions_notices.append(
+                        f"No Champions usage data yet for {attacker_name}; "
+                        + ("using your Stat Points." if attacker_sp_spread else "using 0 Stat Points.")
+                    )
+                    atk_spread = None
                 if atk_spread:
                     attacker_spread_source = "smogon"
                     attacker_spread_info = atk_spread
@@ -445,6 +460,12 @@ async def calculate_damage_output(
             )
             if defender_needs_spread:
                 defender_spreads_list = await _shared_get_common_spreads(smogon, defender_name, limit=num_defender_spreads)
+                if defender_spreads_list and is_champions and defender_spreads_list[0].get("format_system") != "champions":
+                    champions_notices.append(
+                        f"No Champions usage data yet for {defender_name}; "
+                        + ("using your Stat Points." if defender_sp_spread else "using 0 Stat Points.")
+                    )
+                    defender_spreads_list = []
                 if defender_spreads_list:
                     defender_spread_source = "smogon"
                     # Use first spread as the primary for backwards compatibility
@@ -1258,6 +1279,10 @@ async def calculate_damage_output(
         defender.item = defender_item
         response["attacker_showdown_paste"] = pokemon_build_to_showdown(attacker)
         response["defender_showdown_paste"] = pokemon_build_to_showdown(defender)
+
+        response["format_system"] = "champions" if is_champions else "mainline"
+        if champions_notices:
+            response["champions_notices"] = champions_notices
 
         # data_source stays the full chaos _meta set above when Smogon sets were used.
         return apply_contract(

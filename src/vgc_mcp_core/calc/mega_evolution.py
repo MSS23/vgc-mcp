@@ -64,6 +64,54 @@ MEGA_FORM_ABILITY: dict[str, str] = {
     "gallade-mega": "Inner Focus",
     "audino-mega": "Healer",
     "diancie-mega": "Magic Bounce",
+    # Pokemon Champions Megas (Serebii megaabilities.shtml, 2 Dec 2026). Keys
+    # match PokeAPI / species_abilities.json spellings.
+    "raichu-mega-x": "Electric Surge",
+    "raichu-mega-y": "No Guard",
+    "clefable-mega": "Magic Bounce",
+    "victreebel-mega": "Innards Out",
+    "starmie-mega": "Huge Power",
+    "dragonite-mega": "Multiscale",
+    "meganium-mega": "Mega Sol",
+    "feraligatr-mega": "Dragonize",
+    "skarmory-mega": "Stalwart",
+    "chimecho-mega": "Levitate",
+    "absol-mega-z": "Sharpness",
+    "staraptor-mega": "Contrary",
+    "garchomp-mega-z": "Levitate",
+    "lucario-mega-z": "Aura Guard",
+    "froslass-mega": "Snow Warning",
+    "heatran-mega": "Water Compaction",
+    "emboar-mega": "Mold Breaker",
+    "excadrill-mega": "Piercing Drill",
+    "scolipede-mega": "Shell Armor",
+    "scrafty-mega": "Intimidate",
+    "eelektross-mega": "Eelevate",
+    "chandelure-mega": "Infiltrator",
+    "golurk-mega": "Unseen Fist",
+    "chesnaught-mega": "Bulletproof",
+    "delphox-mega": "Levitate",
+    "greninja-mega": "Protean",
+    "pyroar-mega": "Fire Mane",
+    "floette-mega": "Fairy Aura",
+    "meowstic-male-mega": "Trace",
+    "meowstic-female-mega": "Trace",
+    "meowstic-mega": "Trace",  # no PokeAPI form; both genders share Trace
+    "malamar-mega": "Contrary",
+    "barbaracle-mega": "Tough Claws",
+    "dragalge-mega": "Regenerator",
+    "hawlucha-mega": "No Guard",
+    "crabominable-mega": "Iron Fist",
+    "golisopod-mega": "Tough Claws",
+    "drampa-mega": "Berserk",
+    "falinks-mega": "Defiant",
+    "scovillain-mega": "Spicy Spray",
+    "glimmora-mega": "Adaptability",
+    "tatsugiri-curly-mega": "Special Order",
+    "tatsugiri-droopy-mega": "Special Order",
+    "tatsugiri-stretchy-mega": "Special Order",
+    "tatsugiri-mega": "Special Order",  # no PokeAPI form; all three share it
+    "baxcalibur-mega": "Thermal Exchange",
 }
 
 
@@ -81,10 +129,10 @@ def get_mega_ability(pokemon_name: str) -> str | None:
         return MEGA_FORM_ABILITY[n]
     if n.startswith("mega-"):
         rest = n[len("mega-"):]
-        # Mega Charizard X / Mega Mewtwo Y -> charizard-mega-x
+        # Mega Charizard X / Mega Lucario Z -> charizard-mega-x / lucario-mega-z
         suffix = ""
         base = rest
-        if rest.endswith(("-x", "-y")):
+        if rest.endswith(("-x", "-y", "-z")):
             base, suffix = rest[:-2], rest[-2:]
         canonical = f"{base}-mega{suffix}"
         if canonical in MEGA_FORM_ABILITY:
@@ -127,6 +175,9 @@ MEGA_STONE_SPECIES: dict[str, str] = {
     "malamarite": "malamar", "barbaracite": "barbaracle", "dragalgite": "dragalge",
     "falinksite": "falinks", "salamencite": "salamence", "golisopite": "golisopod",
     "baxcalibrite": "baxcalibur",
+    # Regulation M-D additions (not yet on Serebii's Champions items page).
+    "heatranite": "heatran", "tatsugirinite": "tatsugiri",
+    "latiasite": "latias", "latiosite": "latios",
 }
 
 # Held items that end in "ite" but are not Mega Stones.
@@ -166,7 +217,10 @@ def mega_stone_for_form(pokemon_name: str) -> str | None:
         suffix = tail if tail in ("-x", "-y", "-z") else ""
     else:
         return None
-    for stone, species in MEGA_STONE_SPECIES.items():
-        if species == base:
-            return stone + suffix
+    # Form-qualified Megas ("tatsugiri-curly-mega", "meowstic-male-mega")
+    # share their species' stone.
+    for candidate in (base, base.split("-")[0]):
+        for stone, species in MEGA_STONE_SPECIES.items():
+            if species == candidate:
+                return stone + suffix
     return None

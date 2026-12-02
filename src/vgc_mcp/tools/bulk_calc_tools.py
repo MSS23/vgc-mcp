@@ -207,7 +207,9 @@ def register_bulk_calc_tools(
             # the current regulation (session choice, else regulations.json),
             # not a guess from the attacker's name: a non-Mega attacker would
             # otherwise pull Reg F usage while a Champions reg is live.
-            is_champions = detect_champions_format()
+            is_champions = detect_champions_format(sp_spread=bool(attacker_sps))
+            if attacker_sps and not is_champions:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
 
             # Auto-fetch top meta defenders if not specified
             if defender_names is None:
@@ -477,7 +479,9 @@ def register_bulk_calc_tools(
             # the current regulation (session choice, else regulations.json),
             # not a guess from the attacker's name: a non-Mega attacker would
             # otherwise pull Reg F usage while a Champions reg is live.
-            is_champions = detect_champions_format()
+            is_champions = detect_champions_format(sp_spread=bool(attacker_sps))
+            if attacker_sps and not is_champions:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points are Champions-only, but this session is set to a mainline regulation. Pass EVs, or switch the session to a Champions regulation.")
 
             # Auto-fetch top meta defenders if not specified
             if defender_names is None:

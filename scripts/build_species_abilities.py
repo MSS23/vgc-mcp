@@ -24,6 +24,15 @@ import httpx
 BASE = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/"
 OUT = Path(__file__).resolve().parents[1] / "src/vgc_mcp_core/data/species_abilities.json"
 
+# Forms PokeAPI lists with an empty abilities list (so the CSV merge drops them).
+# Source: Serebii megaabilities.shtml and the Champions 1.3.0 datamine.
+MANUAL_OVERRIDES: dict[str, list[str]] = {
+    "heatran-mega": ["water-compaction"],
+    "tatsugiri-curly-mega": ["special-order"],
+    "tatsugiri-droopy-mega": ["special-order"],
+    "tatsugiri-stretchy-mega": ["special-order"],
+}
+
 
 def rows(client: httpx.Client, name: str) -> list[dict[str, str]]:
     r = client.get(BASE + name)
@@ -50,6 +59,7 @@ def main() -> None:
         base = species.get(r["species_id"])
         if r["is_default"] == "1" and base and base not in data and r["identifier"] in data:
             data[base] = data[r["identifier"]]
+    data.update(MANUAL_OVERRIDES)
     data = dict(sorted(data.items()))
     out = {"source": BASE, "pokemon": data}
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
