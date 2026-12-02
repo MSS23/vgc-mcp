@@ -112,7 +112,11 @@ def test_shared_client_resolves_config_and_metadata_per_mcp_session():
         with _patch_session(first_session):
             first = get_regulation_config()
             first.set_session_regulation("reg_mb_champs")
-            assert client.ACTIVE_VGC_FORMATS == ["gen9championsvgc2026regmb"]
+            # Its own format first, then older Champions regs; never mainline.
+            assert client.ACTIVE_VGC_FORMATS == [
+                "gen9championsvgc2026regmb",
+                "gen9championsvgc2026regma",
+            ]
             client._session_state().current_format = "gen9championsvgc2026regmb"
 
         with _patch_session(second_session):

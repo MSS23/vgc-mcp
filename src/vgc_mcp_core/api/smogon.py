@@ -98,12 +98,36 @@ class SmogonStatsClient:
         if cfg.session_regulation is None:
             regulation = inferred_regulation() or regulation
         formats = cfg.get_smogon_formats(regulation)
+        if cfg.get_format_system(regulation) == "champions":
+            # A Champions calc never falls back to mainline usage (EVs). On a
+            # new reg's first month its own file does not exist yet, so walk
+            # the older Champions regs, newest first.
+            older = self._formats_for_system("champions", started_by=regulation)
+            return formats + [f for f in older if f not in formats]
         return formats or cfg.get_all_smogon_formats()
+
+    def _formats_for_system(self, system: str, started_by: Optional[str] = None) -> list[str]:
+        """Smogon formats of every regulation in `system`, newest start first.
+
+        With `started_by`, only regulations that started no later than it.
+        """
+        cfg = self.regulation_config
+
+        def start(code: str) -> str:
+            return str((cfg.get_regulation(code) or {}).get("start_date") or "")
+
+        codes = [c for c in cfg.list_regulation_codes() if cfg.get_format_system(c) == system]
+        if started_by:
+            codes = [c for c in codes if start(c) <= start(started_by)]
+        codes.sort(key=start, reverse=True)
+        return list(dict.fromkeys(f for c in codes for f in cfg.get_smogon_formats(c)))
 
     @property
     def VGC_FORMATS(self) -> list[str]:  # noqa: N802 — legacy constant-style API, callers depend on the name
         """List formats with the active regulation first, then fallbacks."""
         active = self.ACTIVE_VGC_FORMATS
+        if active and all(self._is_champions_format(f) for f in active):
+            return active  # Champions sessions never list mainline formats
         return active + [
             fmt for fmt in self.regulation_config.get_all_smogon_formats() if fmt not in active
         ]
@@ -202,7 +226,9 @@ class SmogonStatsClient:
                 return data
             elif response.status_code == 404:
                 logger.debug(f"Smogon stats not found: {month}/{format_name}/{rating}")
-                self.cache.set("smogon_missing", cache_key, value=True, expire=3600)
+                # Champions files appear once a month; remember a miss longer.
+                expire = 21600 if self._is_champions_format(format_name) else 3600
+                self.cache.set("smogon_missing", cache_key, value=True, expire=expire)
         except httpx.RequestError as e:
             logger.warning(f"Smogon request error for {url}: {e}")
 
@@ -268,9 +294,14 @@ class SmogonStatsClient:
         Returns:
             Usage stats data with metadata about source
         """
-        months = [month] if month else self._get_recent_months(12)
         formats = [format_name] if format_name else self.ACTIVE_VGC_FORMATS
         ratings = self._ratings_to_try(rating, formats)
+        champions_only = all(self._is_champions_format(f) for f in formats)
+        # Champions walks several regs' formats, so keep the walk short:
+        # 2 months x 2 ratings per format (a missing file is cached for 6 h).
+        months = [month] if month else self._get_recent_months(2 if champions_only else 12)
+        if champions_only and rating is None:
+            ratings = ratings[:2]
 
         # Try combinations until we find one that works
         for m in months:

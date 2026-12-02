@@ -102,5 +102,7 @@ def register_ui_resources(mcp: FastMCP) -> None:
             title=title,
             description=description,
             mime_type=UI_MIME_TYPE,
-            meta={"ui": RESOURCE_UI_META},
+            # ttlMs / cacheScope: cache hints newer clients read; older ones
+            # ignore unknown _meta keys. The versioned URI still busts caches.
+            meta={"ui": RESOURCE_UI_META, "ttlMs": 3_600_000, "cacheScope": "private"},
         )(_reader(card))

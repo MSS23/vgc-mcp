@@ -14,11 +14,13 @@ roll, both spreads and a Showdown paste you can copy.
 It covers two format systems:
 
 - **Mainline VGC** (Regulations F, G, H, I): EVs, 252 per stat, 508 total.
-- **Pokémon Champions** (Regulations M-A, M-B, M-C and later): Stat Points,
+- **Pokémon Champions** (Regulations M-A, M-B, M-C, M-D and later): Stat Points,
   32 per stat, 66 total, no IVs, Mega Evolution, no Tera.
 
 The format is picked from the Pokémon you mention, so you rarely have to say
-which one you mean.
+which one you mean. Stat Points you pass always mean Champions: they are
+never dropped for an EV spread, and a session set to a mainline regulation
+rejects them with an error.
 
 ---
 

@@ -1,5 +1,11 @@
 # Changelog
 
+- Review: bind each HTTP lifespan to its own session managers when multiple apps are constructed.
+
+- Review: validate rescue method logging, escape untrusted log fields, and assemble chunked request bodies in linear time.
+
+- Review: Aura Guard only reduces physical contact attacks.
+
 All notable changes to the VGC MCP Server will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
@@ -7,7 +13,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Pokemon Champions Regulation M-D (`reg_md_champs`, Version 1.3.0), live from
+  2026-12-02T02:00Z to 2027-03-03T02:00Z and now the default Champions
+  regulation. Roster is M-C plus 23 species (255): Heatran, Latias, Latios,
+  Regirock, Regice, Registeel, Regigigas, Regieleki, Regidrago, Cobalion,
+  Terrakion, Virizion, Grumpig, Flygon, Zangoose, Seviper, Kecleon, Porygon-Z,
+  Cryogonal, Grafaiai, Flamigo, Dondozo and Tatsugiri. New Mega Stones:
+  Heatranite, Tatsugirinite, Latiasite, Latiosite (85 total). "Reg MD" / "MD"
+  phrasings resolve to it.
+- Every Pokemon Champions Mega now has its post-Mega ability (Serebii,
+  2 Dec 2026): all 41 forms, including Mega Absol / Garchomp / Lucario Z,
+  both Meowstic genders and the three Mega Tatsugiri. Mega Scrafty now
+  Intimidates, Mega Starmie gets Huge Power, and so on. `Mega Lucario Z`
+  style names (`-z` suffix) now resolve. Mega Heatran (Water Compaction) and
+  Mega Tatsugiri (Special Order) are added to the offline ability table, and
+  Heatranite, Tatsugirinite, Latiasite and Latiosite are known Mega Stones.
+  "Leek" resolves to PokeAPI's `stick`.
+- Damage calc models the Champions signature abilities: Dragonize (Normal
+  moves become Dragon, 1.2x), Fire Mane (1.5x Fire), Aura Guard (0.5x contact
+  damage taken), Mega Sol (the user's moves act as in sun), Eelevate (Ground
+  immunity), Special Order (+1 Sp. Atk on entry) and Piercing Drill (1/4
+  damage through Protect, via the new `DamageModifiers.target_protected`).
+  Also new: Fairy Aura / Dark Aura (and Aura Break), Protean / Libero STAB on
+  every move, Shell Armor / Battle Armor blocking crits, and Infiltrator
+  ignoring screens.
+
 ### Fixed
+- Hosted server: requests whose MCP session died with the process (Render
+  free-plan spin-down or a redeploy) no longer get 404 "Session not found" or
+  400 "Missing session ID". They are served by a stateless session manager
+  and logged as `session-rescue reason=missing|unknown`; live sessions keep
+  their state, and an `initialize` with a stale id opens a fresh session.
+  This mitigates the "Unable to reach" MCP App card error; the host-side half
+  of that error is an open Claude bug and may still occur. `/health` now
+  reports `started_at` and `uptime_seconds`, the startup log names the `mcp`
+  package version, and card resources carry `ttlMs` / `cacheScope` cache
+  hints.
+- Stat Points were silently ignored on Champions day one. With no session
+  regulation and a species missing from the roster data (Heatran before M-D),
+  a calc fell back to mainline Reg F: the `attacker_sps` / `defender_sps`
+  strings were never read and a Reg F EV spread from April filled the build.
+  Explicit Stat Points now force Champions (`detect_champions_format(...,
+  sp_spread=True)`) in `calculate_damage_output`, `render_damage_calc` (an
+  `SP` suffix), the multi-calc tools and the bulk calcs, and a session set to
+  mainline rejects them instead of dropping them. A Champions calc never uses
+  a mainline usage spread: with no Champions data yet it uses your Stat Points
+  or 0 SP and says so (`champions_notices`), and the response now carries
+  `format_system`. The Smogon client walks only Champions formats in a
+  Champions session (the live reg, then older Champions regs), 2 months x 2
+  ratings, with misses cached for 6 hours (was 12 months x 3 ratings of Reg F,
+  48 requests).
 - MCP Apps v5 (card URIs now `ui://vgc-mcp/<card>/v5.html`). Damage card
   language switch: going en -> es -> en no longer leaves Spanish names. The en
   `tools/call` was dropped while the es call was still running, and the late

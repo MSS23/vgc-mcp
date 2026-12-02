@@ -42,6 +42,7 @@ def inferred_regulation() -> Optional[str]:
 def detect_champions_format(
     *pokemon_names: Optional[str],
     cfg: Optional[RegulationConfig] = None,
+    sp_spread: bool = False,
 ) -> bool:
     """Return True when the active format resolves to a Champions regulation.
 
@@ -49,8 +50,14 @@ def detect_champions_format(
 
     Resolution order:
     1. An existing user/session regulation always wins.
-    2. Otherwise infer (read-only) from the mentioned Pokemon names.
-    3. Otherwise fall back to the configured default regulation.
+    2. Explicit Stat Points (`sp_spread=True`: the caller got an `*_sps`
+       argument or an SP-unit spread) mean Champions, whatever the allowlist
+       says. Stat Points exist only in Champions.
+    3. Otherwise infer (read-only) from the mentioned Pokemon names.
+    4. Otherwise fall back to the configured default regulation.
+
+    A False return with `sp_spread=True` means the session is explicitly
+    mainline; callers must reject the SP input, never drop it silently.
     """
     cfg = cfg or get_regulation_config()
 
@@ -60,11 +67,11 @@ def detect_champions_format(
     if cfg.session_regulation is not None:
         return (cfg.get_format_system() or "mainline") == "champions"
 
-    # 2. Read-only inference from the Pokemon mentioned.
+    # 2. + 3. Read-only inference from Stat Points and the Pokemon mentioned.
     names = [n for n in pokemon_names if n]
-    if names:
+    if names or sp_spread:
         try:
-            info = infer_format_from_pokemon(names, cfg)
+            info = infer_format_from_pokemon(names, cfg, sp_spread=sp_spread)
             reg = info.get("regulation")
             if reg:
                 _INFERRED_REGULATION.set(reg)
@@ -74,6 +81,27 @@ def detect_champions_format(
 
     # 3. Fall back to the session's current (possibly default) format.
     return (cfg.get_format_system() or "mainline") == "champions"
+
+
+def champions_legality_notes(
+    *pokemon_names: Optional[str],
+    cfg: Optional[RegulationConfig] = None,
+) -> list[str]:
+    """Warnings for names not legal in the Champions reg this call resolved to.
+
+    Used after `detect_champions_format` returned True, so a roster-lag day
+    (a species added in-game before the data) warns instead of switching the
+    calc to mainline. Returns [] when the resolved reg is not Champions.
+    """
+    cfg = cfg or get_regulation_config()
+    reg = cfg.session_regulation or inferred_regulation() or cfg.active_regulation("champions")
+    if cfg.get_format_system(reg) != "champions":
+        return []
+    notes = []
+    for name in dict.fromkeys(n for n in pokemon_names if n):
+        if not cfg.is_pokemon_legal(name, reg):
+            notes.append(f"{name} is not legal in {reg} yet; calculated with Champions rules anyway.")
+    return notes
 
 
 def auto_detect_champions_format(

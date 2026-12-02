@@ -33,3 +33,15 @@ async def test_pokeapi_boundary_accepts_chaos_move_id():
     assert move.name == "parting-shot"
     client._fetch.assert_awaited_once_with("move/parting-shot")
     await client.close()
+
+
+def test_champions_names_resolve():
+    from vgc_mcp_core.utils.normalize import reorder_mega_prefix
+
+    # Special Order is not in PokeAPI yet; the snapshot carries it manually.
+    assert normalize_ability("Special Order") == "special-order"
+    assert normalize_ability("specialorder") == "special-order"
+    assert normalize_ability("Aura Guard") == "aura-guard"
+    # PokeAPI's id for Leek is still "stick".
+    assert normalize_item("Leek") == "stick"
+    assert reorder_mega_prefix("Mega Lucario Z") == "lucario-mega-z"

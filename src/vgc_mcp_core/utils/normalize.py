@@ -84,6 +84,8 @@ ITEM_ALIASES: dict[str, str] = {
     "colburberry": "colbur-berry",
     "babiriberry": "babiri-berry",
     "roseliberry": "roseli-berry",
+    # PokeAPI still calls Farfetch'd's Leek by its old name, Stick.
+    "leek": "stick",
 }
 
 # Smogon API returns concatenated move names (e.g., "surgingstrikes" instead of
@@ -333,7 +335,7 @@ def reorder_mega_prefix(name: str) -> str:
     suffix LAST ('manectric-mega', 'charizard-mega-y'), but users (and many
     tools) write the natural prefix order ('Mega Manectric', 'mega-charizard-y').
     This collapses that prefix order to the canonical suffix order, preserving a
-    trailing '-x'/'-y' variant suffix. Names without a leading 'mega-' (including
+    trailing '-x'/'-y'/'-z' variant suffix. Names without a leading 'mega-' (including
     those already in '<species>-mega' order) pass through unchanged.
 
     Examples:
@@ -350,7 +352,7 @@ def reorder_mega_prefix(name: str) -> str:
     rest = lower[len("mega-"):]
     base = rest
     suffix = ""
-    if rest.endswith(("-x", "-y")):
+    if rest.endswith(("-x", "-y", "-z")):
         base, suffix = rest[:-2], rest[-2:]
     return f"{base}-mega{suffix}"
 

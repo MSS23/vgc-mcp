@@ -104,6 +104,26 @@ class TestDatedDefault:
     def test_current_regulation_today_is_mc(self, cfg):
         assert cfg.active_regulation(now=utc(2026, 11, 29)) == "reg_mc_champs"
 
+    def test_md_uses_official_timestamps(self, cfg):
+        md = cfg._data["regulations"]["reg_md_champs"]
+        assert md["start_date"] == "2026-12-02T02:00:00Z"
+        assert md["end_date"] == "2027-03-03T02:00:00Z"
+
+    @pytest.mark.parametrize(
+        "now, expected",
+        [
+            (utc(2026, 12, 2, 1, 59, 59), "reg_mc_champs"),
+            (utc(2026, 12, 2, 2), "reg_md_champs"),
+            (utc(2026, 12, 2, 15, 37), "reg_md_champs"),
+            (utc(2027, 3, 3, 1, 59, 59), "reg_md_champs"),
+            # No successor yet: M-D stays the default after it ends.
+            (utc(2027, 3, 3, 2), "reg_md_champs"),
+        ],
+    )
+    def test_md_window(self, cfg, now, expected):
+        assert cfg.active_regulation("champions", now=now) == expected
+        assert cfg.active_regulation(now=now) == expected
+
     def test_pin_still_wins(self, cfg):
         cfg._data["current_regulation"] = "reg_f"
         assert cfg.current_regulation == "reg_f"
@@ -170,6 +190,26 @@ class TestMegaStones:
 
 
 class TestMcRoster:
+    def test_md_roster_is_mc_plus_23(self, cfg):
+        md = set(cfg.get_legal_pokemon("reg_md_champs"))
+        mc = set(cfg.get_legal_pokemon("reg_mc_champs"))
+        assert len(md) == 255 and mc < md and len(md - mc) == 23
+        assert len(cfg.get_legal_mega_stones("reg_md_champs")) == 85
+
+    @pytest.mark.parametrize(
+        "name",
+        ["heatran", "heatran-mega", "tatsugiri-curly-mega", "mega-tatsugiri", "latias-mega",
+         "latios", "greninja-battle-bond", "porygon-z", "regieleki", "terrakion"],
+    )
+    def test_md_new_species_legal_only_in_md(self, cfg, name):
+        assert cfg.is_pokemon_legal(name, "reg_md_champs")
+        assert not cfg.is_pokemon_legal(name, "reg_mc_champs") or name in ("greninja-battle-bond",)
+
+    @pytest.mark.parametrize("stone", ["Heatranite", "Tatsugirinite", "Latiasite", "Latiosite"])
+    def test_md_only_stones(self, cfg, stone):
+        assert cfg.is_mega_stone_legal(stone, "reg_md_champs")
+        assert not cfg.is_mega_stone_legal(stone, "reg_mc_champs")
+
     def test_watchog_kept_on_mc(self, cfg):
         # Kept deliberately: see the PR notes on the Serebii evidence conflict.
         assert cfg.is_pokemon_legal("watchog", "reg_mc_champs")

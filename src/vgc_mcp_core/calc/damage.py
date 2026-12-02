@@ -163,11 +163,13 @@ ATE_ABILITIES: dict[str, str] = {
     "pixilate": "Fairy",
     "refrigerate": "Ice",
     "galvanize": "Electric",
+    "dragonize": "Dragon",  # Mega Feraligatr (Champions): Normal -> Dragon, +20%
 }
 
 # Type immunity abilities - maps ability to list of immune types
 IMMUNITY_ABILITIES: dict[str, list[str]] = {
     "levitate": ["Ground"],
+    "eelevate": ["Ground"],  # Mega Eelektross (Champions): floats like Levitate
     "flash-fire": ["Fire"],
     "volt-absorb": ["Electric"],
     "motor-drive": ["Electric"],
@@ -317,6 +319,16 @@ MOD_MUSCLE_BAND = 4505      # ~1.1x (Muscle Band - physical moves)
 MOD_WISE_GLASSES = 4505     # ~1.1x (Wise Glasses - special moves)
 MOD_SHEER_FORCE = 5325      # ~1.3x (Sheer Force - moves with secondary effect)
 MOD_NORMAL_GEM = 6144       # 1.5x (Normal Gem - first Normal move, one-time use)
+
+# Pokemon Champions signature abilities (Serebii game text, 2 Dec 2026) and auras
+MOD_FIRE_MANE = 6144        # 1.5x (Fire Mane - Fire moves, Mega Pyroar)
+MOD_AURA_GUARD = 2048       # 0.5x (Aura Guard - contact damage taken, Mega Lucario Z)
+MOD_PIERCING_DRILL = 1024   # 0.25x (Piercing Drill - contact move through Protect)
+MOD_AURA = 5448             # ~1.33x (Fairy Aura / Dark Aura, field-wide)
+MOD_AURA_BREAK = 3072       # 0.75x (an aura reversed by Aura Break)
+
+# Abilities that stop critical hits against the holder.
+CRIT_BLOCK_ABILITIES = {"shell-armor", "battle-armor"}
 
 # Resistance berries - reduce super-effective damage by 50%
 RESISTANCE_BERRIES = {
@@ -724,6 +736,9 @@ def _calculate_damage_rolls(
                 atk_bonus = 1
         if atk_bonus:
             modifiers = replace(modifiers, attack_stage=modifiers.attack_stage + atk_bonus)
+        # Special Order (Mega Tatsugiri, Champions): +1 Sp. Atk on entering battle
+        if ab_norm == "special-order":
+            modifiers = replace(modifiers, special_attack_stage=modifiers.special_attack_stage + 1)
 
     # Auto-detect Ruin abilities from attacker/defender ability names.
     # Ruin abilities are field effects (not stat stages), so they always apply
@@ -762,6 +777,14 @@ def _calculate_damage_rolls(
     # Apply always-crit for moves like Surging Strikes, Wicked Blow, Frost Breath
     if always_crit:
         modifiers = replace(modifiers, is_critical=True)
+
+    # Shell Armor / Battle Armor block crits (Mega Scolipede); Mold Breaker ignores them.
+    if (
+        modifiers.is_critical
+        and normalize_ability(modifiers.defender_ability or "") in CRIT_BLOCK_ABILITIES
+        and normalize_ability(modifiers.attacker_ability or "") not in MOLD_BREAKER_ABILITIES
+    ):
+        modifiers = replace(modifiers, is_critical=False)
 
     # Non-damaging moves
     if not move.is_damaging:
@@ -829,6 +852,21 @@ def _calculate_damage_rolls(
     if modifiers.attacker_ability:
         atk_ability = normalize_ability(modifiers.attacker_ability)
         attacker_ignores_abilities = atk_ability in MOLD_BREAKER_ABILITIES
+
+    # Protect: the hit is blocked unless a Piercing Drill user (Mega Excadrill)
+    # lands a contact move, which then deals 1/4 damage (final modifier below).
+    piercing_protect = False
+    if modifiers.target_protected:
+        if normalize_ability(modifiers.attacker_ability or "") == "piercing-drill" and move.makes_contact:
+            piercing_protect = True
+        else:
+            return DamageResult(
+                min_damage=0, max_damage=0, min_percent=0, max_percent=0,
+                rolls=[0] * 16, defender_hp=1,
+                ko_chance="Blocked (Protect)",
+                is_guaranteed_ohko=False, is_possible_ohko=False,
+                details={"reason": "Target is protected"}
+            )
 
     # Check for ability-based type immunities (unless attacker ignores abilities)
     if modifiers.defender_ability and not attacker_ignores_abilities:
@@ -1164,6 +1202,9 @@ def _calculate_damage_rolls(
         # Dragon's Maw (1.5x Dragon) - Regidrago
         elif ability == "dragons-maw" and effective_move_type == "Dragon":
             bp_mods.append(MOD_DRAGONS_MAW)
+        # Fire Mane (1.5x Fire) - Mega Pyroar (Champions)
+        elif ability == "fire-mane" and effective_move_type == "Fire":
+            bp_mods.append(MOD_FIRE_MANE)
         # Water Bubble (2x Water moves) - Araquanid
         elif ability == "water-bubble" and effective_move_type == "Water":
             bp_mods.append(MOD_WATER_BUBBLE_ATK)
@@ -1177,6 +1218,18 @@ def _calculate_damage_rolls(
     # Ally Steely Spirit boost (1.5x Steel if ally has Steely Spirit)
     if modifiers.ally_steely_spirit and effective_move_type == "Steel":
         bp_mods.append(MOD_STEELY_SPIRIT)
+
+    # Fairy Aura / Dark Aura are field-wide (either battler may hold them; Mega
+    # Floette in Champions). Aura Break on either side reverses them to 0.75x.
+    # shortcut: only the attacker's and defender's abilities are read; an
+    # ally's aura is not modelled.
+    field_abilities = {
+        normalize_ability(modifiers.attacker_ability or ""),
+        normalize_ability(modifiers.defender_ability or ""),
+    }
+    aura_for_type = {"Fairy": "fairy-aura", "Dark": "dark-aura"}.get(effective_move_type)
+    if aura_for_type and aura_for_type in field_abilities:
+        bp_mods.append(MOD_AURA_BREAK if "aura-break" in field_abilities else MOD_AURA)
 
     # Apply -ate ability boost (1.2x) if Normal move was converted
     if ate_ability_boost:
@@ -1278,8 +1331,15 @@ def _calculate_damage_rolls(
         base_damage = apply_mod(base_damage, 1024)
 
     # 2. Weather modifier (6144/4096 = 1.5x boost, 2048/4096 = 0.5x nerf)
+    # Mega Sol (Mega Meganium, Champions): the user's moves act as if the sun
+    # were out. Primal weather on the field still wins.
+    attack_weather = modifiers.weather
+    if normalize_ability(modifiers.attacker_ability or "") == "mega-sol" and (
+        (attack_weather or "").lower().replace("-", "_") not in ("harsh_sun", "heavy_rain")
+    ):
+        attack_weather = "sun"
     weather_mod_4096 = _get_weather_mod_4096(
-        modifiers.weather, effective_move_type, move_name_normalized
+        attack_weather, effective_move_type, move_name_normalized
     )
     if weather_mod_4096 != MOD_NEUTRAL:
         base_damage = apply_mod(base_damage, weather_mod_4096)
@@ -1301,6 +1361,13 @@ def _calculate_damage_rolls(
     # Pre-calculate STAB modifier (4096-based)
     # Pass effective_move_type to account for type-changing abilities
     stab_mod_4096 = _get_stab_mod_4096(attacker, move, modifiers, effective_move_type)
+    # Protean / Libero (Mega Greninja): the user becomes the move's type first.
+    if (
+        stab_mod_4096 == MOD_NEUTRAL
+        and not modifiers.tera_active
+        and normalize_ability(modifiers.attacker_ability or "") in ("protean", "libero")
+    ):
+        stab_mod_4096 = MOD_STAB_BOOSTED if modifiers.has_adaptability else MOD_STAB
 
     # type_eff (and Tera Shell / Mind's Eye adjustments) were computed earlier,
     # before the base-power chain (needed for Collision Course). Reuse it here.
@@ -1323,7 +1390,8 @@ def _calculate_damage_rolls(
         final_mods.append(MOD_CRIT)
 
     # Screens — IGNORED on a critical hit (Reflect/Light Screen/Aurora Veil).
-    if not modifiers.is_critical:
+    # Infiltrator (Mega Chandelure) also ignores them.
+    if not modifiers.is_critical and normalize_ability(modifiers.attacker_ability or "") != "infiltrator":
         screen_mod_4096 = _get_screen_mod_4096(modifiers, is_physical)
         if screen_mod_4096 != MOD_NEUTRAL:
             final_mods.append(screen_mod_4096)
@@ -1378,6 +1446,10 @@ def _calculate_damage_rolls(
         if def_ability == "punk-rock" and move_name_normalized in SOUND_MOVES:
             final_mods.append(MOD_PUNK_ROCK_DEF)
 
+        # Aura Guard (0.5x contact damage taken) - Mega Lucario Z (Champions)
+        if def_ability == "aura-guard" and is_physical and move.makes_contact and not attacker_ignores_abilities:
+            final_mods.append(MOD_AURA_GUARD)
+
         # Neuroforce (1.25x on super-effective) - Necrozma-Ultra
         # Note: This is an offensive ability for the attacker
     if modifiers.attacker_ability:
@@ -1405,6 +1477,9 @@ def _calculate_damage_rolls(
             if effective_move_type == berry_type and (type_eff >= 2.0 or def_item == "chilan-berry"):
                 if normalize_ability(modifiers.attacker_ability or "") not in ("unnerve", "as-one-glastrier", "as-one-spectrier"):
                     final_mods.append(1024 if normalize_ability(modifiers.defender_ability or "") == "ripen" else MOD_RESISTANCE_BERRY)
+
+    if piercing_protect:
+        final_mods.append(MOD_PIERCING_DRILL)
 
     # Chain all final modifiers together
     final_mod_4096 = chain_mods(final_mods) if final_mods else MOD_NEUTRAL

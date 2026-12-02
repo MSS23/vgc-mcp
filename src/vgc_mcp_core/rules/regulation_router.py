@@ -91,6 +91,18 @@ _ALIASES: dict[str, str] = {
     "champions_regulation_mc": "reg_mc_champs",
     "ncp_mc": "reg_mc_champs",
 
+    # Reg MD — Pokemon Champions (superset of MC's roster, first Sub Legendaries)
+    "md": "reg_md_champs",
+    "m_d": "reg_md_champs",
+    "reg_md": "reg_md_champs",
+    "reg_m_d": "reg_md_champs",
+    "regulation_md": "reg_md_champs",
+    "regulation_m_d": "reg_md_champs",
+    "champions_md": "reg_md_champs",
+    "champions_reg_md": "reg_md_champs",
+    "champions_regulation_md": "reg_md_champs",
+    "ncp_md": "reg_md_champs",
+
     # Generic Champions phrasing -> the newest Champions regulation in
     # regulations.json (resolved at lookup time by `_champions_code`), so a reg
     # appended by scripts/sync_regulations.py becomes the default with no edit here.

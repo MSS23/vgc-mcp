@@ -10,7 +10,7 @@ VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Cha
 
 Supports two parallel format systems:
 - **Mainline VGC** (Reg F/G/H/I) — classic EV system, 0-252 per stat / 508 total
-- **Pokemon Champions VGC** (Reg MA/MB/MC; the default is whichever is live by date, MC today) — Stat Point system, 0-32 per stat / 66 total
+- **Pokemon Champions VGC** (Reg MA/MB/MC/MD; the default is whichever is live by date, MD today) — Stat Point system, 0-32 per stat / 66 total
 
 Each `PokemonBuild` carries a `format_system` flag (`"mainline"` default or
 `"champions"`); `calculate_all_stats` and damage calc dispatch on it
@@ -198,7 +198,10 @@ Points for Champions).
 **Format detection**: Calc, spread and stat tools call the read-only
 `vgc_mcp_core/rules/format_detect.py::detect_champions_format`. Build, team
 and import flows call `auto_detect_champions_format`, which may set the
-session regulation. Do not add private `_detect_champions` helpers.
+session regulation. Do not add private `_detect_champions` helpers. A tool
+that takes Stat Points passes `sp_spread=True` when the caller supplied any;
+SPs force Champions, and a False result then means an explicit mainline
+session, so return `INVALID_PARAMETER` rather than dropping the SPs.
 
 **Damage modifiers**: Build `DamageModifiers` with
 `DamageModifiers.from_scenario(...)` (weather, terrain, screens, stages,
@@ -247,6 +250,16 @@ cannot be lowered (no 0-Spe Trick Room / 0-Atk confusion tech). Natures are
 called "Stat Alignments" in-game but work identically (+10%/-10%). Champions
 has **Mega Evolution** (one per battle) and **no Terastallization**.
 
+**Champions Mega abilities**: `calc/mega_evolution.py::MEGA_FORM_ABILITY` holds
+every Mega's post-Mega ability (keys match `species_abilities.json`). The eight
+Champions signature abilities live in `calc/damage.py`: Dragonize
+(`ATE_ABILITIES`), Eelevate (`IMMUNITY_ABILITIES`), Fire Mane (1.5x Fire BP),
+Aura Guard (0.5x contact taken, Mold-Breaker-suppressible), Mega Sol (user's
+moves use sun unless primal weather), Special Order (+1 SpA on entry, like
+Intrepid Sword), Piercing Drill (1/4 damage through Protect, only when the
+caller sets `DamageModifiers.target_protected`). Spicy Spray, Water Compaction,
+Thermal Exchange and the KO boost of Eelevate have no damage effect.
+
 **Where to dispatch by format**:
 - `calc/stats.py::calculate_all_stats(pokemon)` — automatic, reads `pokemon.format_system`
 - `calc/damage.py::calculate_damage(...)` — automatic via `calculate_all_stats`
@@ -267,18 +280,24 @@ has **Mega Evolution** (one per battle) and **no Terastallization**.
 - `find_bulk_sps_to_survive(base_hp, base_def, raw_dmg)` → cheapest HP+Def SP allocation
 - `validate_sp_allocation(dict)` → 32/66 cap enforcement
 
-**Reg MA/MB/MC legality**: `regulations.json::reg_ma_champs` uses an explicit
+**Reg MA/MB/MC/MD legality**: `regulations.json::reg_ma_champs` uses an explicit
 `legal_pokemon` allowlist (186 species from Serebii); `reg_mb_champs` is a
 standalone 208-species list (a superset of MA's — 22 MB-only additions);
-`reg_mc_champs` (current default, live 2026-09-09T02:00Z to 2026-12-02T02:00Z exclusive, Smogon format
+`reg_mc_champs` (live 2026-09-09T02:00Z to 2026-12-02T02:00Z exclusive, Smogon format
 `gen9championsvgc2026regmc`) is a 232-species list (MB + 24, incl. Rillaboom,
 Cinderace, Inteleon, Indeedee, Baxcalibur, Salamence, Golisopod) with six new
 Megas (Salamence, Baxcalibur, Golisopod, Absol Z, Garchomp Z, Lucario Z — all
-present in PokeAPI). Dates: M-A 2026-04-08 to 06-16, M-B 06-17 to 09-08.
+present in PokeAPI). `reg_md_champs` (current default, live
+2026-12-02T02:00Z to 2027-03-03T02:00Z exclusive, Smogon format
+`gen9championsvgc2026regmd`, Version 1.3.0) is MC + 23 = 255 species, the first
+Sub Legendaries (Heatran, Latias, Latios, the Regis, the Swords of Justice) plus
+Tatsugiri, Dondozo, Flygon and others, with four new stones (Heatranite,
+Tatsugirinite, Latiasite, Latiosite) for 85. Sub Legendaries are not restricted
+(`restricted_limit` 0). Dates: M-A 2026-04-08 to 06-16, M-B 06-17 to 09-08.
 `regulations.json` has no `current_regulation` pin: the default is the reg whose
 `start_date`/`end_date` window contains now (`RegulationConfig.active_regulation`;
 an end bound may be a UTC timestamp; after the last reg ends the newest
-started one stays the default, so M-C stays live until M-D is added). Each Champions reg lists its
+started one stays the default, so M-D stays live until M-E is added). Each Champions reg lists its
 `legal_mega_stones`; mainline regs allow none (`is_mega_stone_legal`, checked by
 `validate_team_rules`). Reg F allows 0 restricteds. Generic "Champions" wording,
 Megas, held Mega Stones and Stat Point spreads resolve to the Champions reg live
@@ -293,9 +312,9 @@ injects a fake live Champions reg to keep it that way. `scripts/sync_regulations
 flagged `"provisional": true` with a usage-derived roster; verify against the
 official list before dropping the flag. Older regs stay reachable via explicit
 "Reg MB" / "Reg MA". Use
-`RegulationConfig.is_pokemon_legal(name, "reg_mc_champs")`
+`RegulationConfig.is_pokemon_legal(name, "reg_md_champs")`
 rather than `is_pokemon_banned`, since banlist mode doesn't apply to allowlist
-regulations. All three enforce item clause, level 50, and the 32/66 SP
+regulations. All four enforce item clause, level 50, and the 32/66 SP
 caps (`sp_per_stat_max` / `sp_total_max`).
 
 ### Critical Hits and Ruin Abilities
@@ -338,8 +357,12 @@ def make_pokemon(name, types, base_hp=80, ...):
 
 Production runs on Render's free plan (`render.yaml`): `vgc-mcp-http` on the
 `main` branch, auto-deploying only after GitHub CI passes
-(`autoDeployTrigger: checksPass`). `.github/workflows/keep-alive.yml` keeps the
-free instance awake with chained ~6-hour ping runs (see docs/deploy.md).
+(`autoDeployTrigger: checksPass`). The free instance sleeps after 15 minutes
+idle (the keep-alive workflow was removed; an external `/health` pinger is the
+zero-cost fix, see docs/deploy.md). Sessions are in-memory, so
+`http_middleware.SessionTolerantMCP` serves requests with a missing or dead
+`Mcp-Session-Id` statelessly instead of 400/404; never flip the app to
+`stateless_http=True` (that drops team/build/regulation state on every call).
 `scripts/verify_production.py --expected-sha <sha>` waits for that revision and
 smoke-tests `/mcp` (core profile) and `/mcp/full` (every tool).
 
