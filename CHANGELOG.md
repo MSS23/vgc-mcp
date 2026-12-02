@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Reg MA and MB `legal_pokemon` corrected: `patrat` → `watchog` (Serebii confirms
+  the final evolution is the legal species). Species count unchanged (186 / 208).
+  Reg MC still has both entries — see chaos-refresh PR for the pending follow-up.
 - MCP Apps v5 (card URIs now `ui://vgc-mcp/<card>/v5.html`). Damage card
   language switch: going en -> es -> en no longer leaves Spanish names. The en
   `tools/call` was dropped while the es call was still running, and the late
