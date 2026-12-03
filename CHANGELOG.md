@@ -40,6 +40,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignoring screens.
 
 ### Fixed
+- Bare species names PokeAPI has no default entry for now resolve instead of
+  returning `pokemon_not_found`: Tatsugiri, Aegislash, Gourgeist, Lycanroc,
+  Mimikyu, Morpeko, Maushold, Palafin, Pyroar, Squawkabilly and Toxtricity map
+  to their default form. `Mega Tatsugiri` / `tatsugiri-mega` map to
+  `tatsugiri-curly-mega` (all three Mega Tatsugiri share stats), and its
+  offline ability is Special Order, not base Tatsugiri's Commander.
 - Hosted server: requests whose MCP session died with the process (Render
   free-plan spin-down or a redeploy) no longer get 404 "Session not found" or
   400 "Missing session ID". They are served by a stateless session manager
