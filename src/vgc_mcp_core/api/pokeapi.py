@@ -60,6 +60,25 @@ POKEAPI_FORM_ALIASES = {
     "mega-mewtwo-y": "mewtwo-mega-y",
     "charizard-mega": "charizard-mega-y",  # default Mega Charizard -> Y form
     "mewtwo-mega": "mewtwo-mega-y",
+
+    # Bare species names with no default `/pokemon/<name>` in PokeAPI: map to
+    # the default variety (stats are shared, or it is the battle-start form).
+    "aegislash": "aegislash-shield",
+    "gourgeist": "gourgeist-average",
+    "lycanroc": "lycanroc-midday",
+    "mimikyu": "mimikyu-disguised",
+    "morpeko": "morpeko-full-belly",
+    "maushold": "maushold-family-of-four",
+    "palafin": "palafin-zero",
+    "pyroar": "pyroar-male",
+    "squawkabilly": "squawkabilly-green-plumage",
+    "toxtricity": "toxtricity-amped",
+    "tatsugiri": "tatsugiri-curly",
+    # Mega Tatsugiri has no form-less PokeAPI key; the curly/droopy/stretchy
+    # Megas share stats and ability. `_normalize_name` turns "Mega Tatsugiri"
+    # into "tatsugiri-mega" first; "mega-tatsugiri" covers callers that skip it.
+    "tatsugiri-mega": "tatsugiri-curly-mega",
+    "mega-tatsugiri": "tatsugiri-curly-mega",
 }
 
 
