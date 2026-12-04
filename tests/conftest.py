@@ -2,8 +2,10 @@
 
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
+from vgc_mcp_core.api import limitless
 from vgc_mcp_core.api.cache import APICache
 from vgc_mcp_core.models.pokemon import BaseStats
 from vgc_mcp_core.rules.regulation_loader import RegulationConfig, get_regulation_config
@@ -28,6 +30,19 @@ def _isolate_regulation_config():
     get_regulation_config().clear_session_override()
     yield
     get_regulation_config().clear_session_override()
+
+
+@pytest.fixture(autouse=True)
+def _offline_limitless():
+    """No test reaches the live Limitless API: the shared client answers 503.
+
+    Tests that need tournament data install their own client with
+    ``limitless.set_limitless_client``.
+    """
+    offline = limitless.LimitlessClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    limitless.set_limitless_client(offline)
+    yield offline
+    limitless.set_limitless_client(None)
 
 
 

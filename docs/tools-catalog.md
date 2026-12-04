@@ -1,8 +1,8 @@
 # Tool Catalog
 
-Auto-generated from the running server. **209 tools** organized by module.
+Auto-generated from the running server. **212 tools** organized by module.
 
-★ marks the **37 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
+★ marks the **40 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
 
 To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
@@ -176,6 +176,12 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 - **`full_matchup_report`** — Generate a comprehensive matchup report for the current team.
 - **`get_available_threats`** — List all common threat Pokemon available for matchup analysis.
 
+## meta_data_tools  (3 tools)
+
+- **`get_meta_snapshot`** ★ — Current meta for a regulation: usage %, top-cut %, top items,
+- **`get_top_teams`** ★ — Recent tournament teams using a Pokemon, best placing first, each
+- **`optimise_spread_vs_meta`** ★ — Pokemon Champions only: a Stat Point spread (32/stat, 66 total)
+
 ## meta_threat_tools  (3 tools)
 
 - **`analyze_spread_vs_threats`** — Analyze a spread against the top meta threats.
@@ -344,7 +350,7 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 - **`get_common_sets`** ★ — Get the most common competitive sets for a Pokemon.
 - **`get_current_format_info`** — Get information about the currently detected VGC format.
 - **`get_top_pokemon`** — Get the top used Pokemon in the current VGC format.
-- **`get_usage_stats`** ★ — Get Smogon usage statistics for a Pokemon in VGC.
+- **`get_usage_stats`** ★ — Get usage statistics for a Pokemon in VGC.
 - **`suggest_teammates`** — Get suggested teammates based on Smogon usage data.
 
 ## wizard_tools  (1 tools)

@@ -1,0 +1,294 @@
+"""Data priority (Smogon exact -> Limitless -> labelled fallback) and the new meta tools.
+
+HTTP is mocked: Smogon via _try_fetch_stats, Limitless via httpx.MockTransport.
+"""
+
+import json
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock, MagicMock
+
+import httpx
+import pytest
+from mcp.server.fastmcp import FastMCP
+
+from vgc_mcp.tools.meta_data_tools import register_meta_data_tools
+from vgc_mcp.tools.usage_tools import register_usage_tools
+from vgc_mcp_core.api import limitless as lt
+from vgc_mcp_core.api.pokeapi import PokeAPIClient
+from vgc_mcp_core.api.smogon import SmogonStatsClient
+from vgc_mcp_core.models.move import Move
+from vgc_mcp_core.models.pokemon import BaseStats, Nature
+from vgc_mcp_core.models.team import Team
+from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+from vgc_mcp_core.rules.vgc_rules import validate_team_rules
+from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.meta_handlers import resolve_meta_source
+
+MD_FMT = get_regulation_config().get_smogon_formats("reg_md_champs")[0]
+MC_FMT = get_regulation_config().get_smogon_formats("reg_mc_champs")[0]
+CHAOS = {
+    "info": {"number of battles": 1000},
+    "data": {
+        "Incineroar": {"usage": 0.5, "Abilities": {"intimidate": 10}, "Items": {"sitrusberry": 10},
+                       "Moves": {"fakeout": 9}, "Spreads": {"Careful:32/0/2/0/32/0": 10}, "Teammates": {}},
+        "Rillaboom": {"usage": 0.4, "Abilities": {"grassysurge": 8}, "Items": {"assaultvest": 8},
+                      "Moves": {"woodhammer": 8}, "Spreads": {"Adamant:32/32/0/0/2/0": 8}, "Teammates": {}},
+    },
+}
+
+
+def _smogon(available_formats):
+    cache = MagicMock()
+    cache.get.return_value = None
+    client = SmogonStatsClient(cache=cache)
+
+    async def fetch(month, fmt, rating):
+        return json.loads(json.dumps(CHAOS)) if fmt in available_formats else None
+
+    client._try_fetch_stats = fetch
+    return client
+
+
+def _mon(mid, name, item, ability, nature, moves):
+    return {"id": mid, "name": name, "item": item, "ability": ability, "attacks": moves, "nature": nature, "tera": None}
+
+
+TEAM_A = [
+    _mon("incineroar", "Incineroar", "Sitrus Berry", "Intimidate", "Careful", ["Fake Out", "Flare Blitz", "Parting Shot", "Protect"]),
+    _mon("garchomp", "Garchomp", "Garchompite Z", "Rough Skin", "Jolly", ["Earthquake", "Dragon Claw", "Protect", "Swords Dance"]),
+    _mon("tatsugiri", "Tatsugiri Stretchy Form", "Tatsugirinite", "Commander", "Modest", ["Draco Meteor", "Protect"]),
+]
+TEAM_B = [
+    _mon("incineroar", "Incineroar", "Safety Goggles", "Intimidate", "Careful", ["Fake Out", "Flare Blitz", "Knock Off", "Protect"]),
+    _mon("garchomp", "Garchomp", "Choice Scarf", "Rough Skin", "Jolly", ["Earthquake", "Dragon Claw", "Rock Slide", "Stomping Tantrum"]),
+]
+
+
+def _limitless(teams_per_event=(TEAM_A, TEAM_B), n_events=3):
+    now = datetime.now(timezone.utc)
+    events = [{"id": f"ev{i}", "name": f"Weekly Reg M-D #{i}", "format": "CUSTOM", "players": 30 + i,
+               "date": (now - timedelta(hours=6)).isoformat().replace("+00:00", "Z")} for i in range(n_events)]
+
+    def handler(request):
+        if request.url.path.endswith("/tournaments"):
+            return httpx.Response(200, json=events)
+        rows = [{"name": f"player{j}", "placing": j + 1, "record": {"wins": 6 - j, "losses": j, "ties": 0},
+                 "decklist": team} for j, team in enumerate(teams_per_event)]
+        return httpx.Response(200, json=rows)
+
+    client = lt.LimitlessClient(transport=httpx.MockTransport(handler), ttl=1800)
+    lt.set_limitless_client(client)
+    return client
+
+
+@pytest.fixture
+def md_session():
+    get_regulation_config().set_session_regulation("reg_md_champs")
+
+
+def _tools(smogon, pokeapi=None):
+    mcp = FastMCP("t")
+    register_usage_tools(mcp, smogon)
+    register_meta_data_tools(mcp, smogon, pokeapi or AsyncMock(spec=PokeAPIClient))
+    return {t.name: t.fn for t in mcp._tool_manager._tools.values()}
+
+
+# ---------- data priority ----------
+
+
+async def test_exact_smogon_file_wins(md_session):
+    _limitless()
+    src = await resolve_meta_source(_smogon({MD_FMT, MC_FMT}), "reg_md_champs")
+    assert src.kind == "smogon"
+    assert src.data_source["type"] == "smogon_chaos"
+    assert src.data_source["regulation"] == "reg_md_champs"
+    assert src.data_source["regulation_mismatch"] is False
+
+
+async def test_md_404_uses_limitless(md_session):
+    _limitless()
+    tools = _tools(_smogon({MC_FMT}))
+    result = await tools["get_usage_stats"](pokemon_name="incineroar")
+    assert result["data_source"]["type"] == "limitless"
+    assert result["data_source"]["regulation"] == "reg_md_champs"
+    assert result["data_source"]["events"] == 3 and result["data_source"]["lists"] == 6
+    assert result["source_line"].startswith("Source: Limitless VGC, 3 Reg M-D events (6 team lists)")
+    assert result["usage_percent"] == 100.0
+    assert result["spreads"] == [] and "no Stat Points" in result["spreads_note"]
+    assert result["_meta"]["regulation_mismatch"] is False
+
+    sets = await tools["get_common_sets"](pokemon_name="incineroar")
+    assert sets["top_spreads"] == [] and sets["data_source"]["type"] == "limitless"
+    top = await tools["get_top_pokemon"]()
+    assert top["top_pokemon"][0] == {"name": "Incineroar", "usage_percent": 100.0, "top_cut_percent": 100.0}
+
+
+async def test_both_fail_is_labelled_never_silent(md_session):
+    # conftest's default Limitless client answers 503
+    tools = _tools(_smogon({MC_FMT}))
+    result = await tools["get_usage_stats"](pokemon_name="incineroar")
+    assert result["_meta"]["regulation_mismatch"] is True
+    assert result["_meta"]["regulation_used"] == "reg_mc_champs"
+    assert result["_meta"]["requested_regulation"] == "reg_md_champs"
+    assert result["data_source"]["regulation_mismatch"] is True
+    assert "Reg M-D has no Smogon stats yet; showing Reg M-C" in result["source_line"]
+    assert any("Reg M-D has no Smogon stats yet" in w for w in result["warnings"])
+    assert any("Limitless unavailable" in w for w in result["warnings"])
+
+    info = await tools["get_current_format_info"]()
+    assert info["data_source"]["regulation_mismatch"] is True
+    assert "showing Reg M-C" in info["notice"]
+
+
+async def test_smogon_meta_always_carries_regulation_labels(md_session):
+    stats = await _smogon({MC_FMT}).get_usage_stats()
+    meta = stats["_meta"]
+    assert (meta["regulation_used"], meta["requested_regulation"], meta["regulation_mismatch"]) == (
+        "reg_mc_champs", "reg_md_champs", True)
+    assert meta["data_source"]["url"].endswith(f"{MC_FMT}-1630.json")
+
+
+# ---------- new tools ----------
+
+
+async def test_meta_snapshot_from_limitless(md_session):
+    _limitless()
+    snap = await _tools(_smogon(set()))["get_meta_snapshot"]()
+    usage = {r["species"]: r for r in snap["usage"]}
+    assert usage["Incineroar"]["usage_pct"] == 100.0
+    assert usage["Mega Garchomp Z"]["usage_pct"] == 50.0
+    assert usage["Mega Garchomp Z"]["top_cut_pct"] == 50.0
+    assert snap["sample"] == {"events": 3, "lists": 6}
+    assert snap["standout_teams"][0]["placing"] == 1 and "Level: 50" in snap["standout_teams"][0]["paste"]
+    assert snap["top_items"] and snap["data_source"]["type"] == "limitless"
+
+
+async def test_meta_snapshot_from_exact_smogon(md_session):
+    snap = await _tools(_smogon({MD_FMT}))["get_meta_snapshot"]()
+    assert snap["data_source"]["type"] == "smogon_chaos"
+    assert snap["usage"][0] == {"species": "Incineroar", "usage_pct": 50.0, "top_cut_pct": None}
+    assert snap["source_line"] == snap["_meta"]["source_line"]
+
+
+async def test_top_teams_mega_aware_with_paste(md_session):
+    _limitless()
+    result = await _tools(_smogon(set()))["get_top_teams"](pokemon="Mega Tatsugiri")
+    assert result["appearances"] == 3 and result["total_lists"] == 6
+    team = result["teams"][0]
+    assert team["placing"] == 1 and "Mega Tatsugiri" in team["species"]
+    assert team["event_url"].startswith("https://play.limitlesstcg.com/tournament/")
+    assert "Tatsugiri-Stretchy @ Tatsugirinite" in team["paste"]
+    assert "SPs" not in team["paste"] and "Tera" not in team["paste"]
+    assert result["teammates"]["Incineroar"] == 100.0
+    assert any("anecdotal" in w for w in result["warnings"])
+
+
+async def test_top_teams_unknown_regulation():
+    result = await _tools(_smogon(set()))["get_top_teams"](pokemon="incineroar", regulation="Reg ZZ")
+    assert result["error"] == "invalid_parameter"
+
+
+def _pokeapi():
+    pokeapi = AsyncMock(spec=PokeAPIClient)
+    stats = {
+        "incineroar": BaseStats(hp=95, attack=115, defense=90, special_attack=80, special_defense=90, speed=60),
+        "garchomp-mega-z": BaseStats(hp=108, attack=130, defense=85, special_attack=141, special_defense=85, speed=151),
+        "tatsugiri-stretchy-mega": BaseStats(hp=68, attack=65, defense=90, special_attack=135, special_defense=125, speed=92),
+        "garchomp": BaseStats(hp=108, attack=130, defense=95, special_attack=80, special_defense=85, speed=102),
+        "sneasler": BaseStats(hp=80, attack=130, defense=60, special_attack=40, special_defense=80, speed=120),
+    }
+    types = {"incineroar": ["fire", "dark"], "sneasler": ["fighting", "poison"], "tatsugiri-stretchy-mega": ["dragon", "water"]}
+    moves = {"flare-blitz": ("fire", 120, "physical"), "earthquake": ("ground", 100, "physical"),
+             "dragon-claw": ("dragon", 80, "physical"), "draco-meteor": ("dragon", 130, "special"),
+             "close-combat": ("fighting", 120, "physical"), "rock-slide": ("rock", 75, "physical"),
+             "stomping-tantrum": ("ground", 75, "physical"), "knock-off": ("dark", 65, "physical"),
+             "fake-out": ("normal", 40, "physical")}
+
+    async def get_stats(name):
+        return stats[name]
+
+    async def get_types(name):
+        return types.get(name, ["dragon", "ground"])
+
+    async def get_move(name, user_name=None):
+        if name not in moves:
+            return Move(name=name, type="normal", category="status")
+        t, p, c = moves[name]
+        return Move(name=name, type=t, category=c, power=p, accuracy=100)
+
+    pokeapi.get_base_stats.side_effect = get_stats
+    pokeapi.get_pokemon_types.side_effect = get_types
+    pokeapi.get_move.side_effect = get_move
+    return pokeapi
+
+
+async def test_optimise_spread_labels_every_opponent_assumed(md_session):
+    _limitless()
+    tools = _tools(_smogon(set()), _pokeapi())
+    result = await tools["optimise_spread_vs_meta"](pokemon="sneasler", nature="jolly", top_n=3)
+    assert "error" not in result, result
+    assert result["assumptions"] == "Limitless team lists do not include Stat Points; opponent spreads are ASSUMED."
+    assert result["opponents"], result
+    for opp in result["opponents"]:
+        assert opp["spread_label"] == "ASSUMED"
+        assert "32 SP" in opp["spread_assumption"]
+        assert opp["damage_pct"].endswith("%")
+    sps = result["recommended_sps"]
+    assert max(sps.values()) <= 32 and sum(sps.values()) <= 66
+    assert "SPs:" in result["showdown_paste"]
+    assert result["data_source"]["type"] == "limitless"
+    assert result["source_line"].startswith("Source: Limitless VGC")
+
+
+async def test_optimise_spread_applies_the_users_choice_scarf(md_session):
+    _limitless()
+    tools = _tools(_smogon(set()), _pokeapi())
+    # Mega Garchomp Z: assumed Jolly 32 SP = 223 Speed. Jolly 32 SP Sneasler is 189, 283 with Scarf.
+    plain = await tools["optimise_spread_vs_meta"](pokemon="sneasler", nature="jolly", item="White Herb", top_n=3)
+    scarf = await tools["optimise_spread_vs_meta"](pokemon="sneasler", nature="jolly", item="Choice Scarf", top_n=3)
+
+    def chomp(result):
+        return next(o for o in result["opponents"] if o["species"] == "Mega Garchomp Z")
+
+    assert chomp(plain)["outspeeds_them"] is False
+    assert chomp(scarf)["outspeeds_them"] is True and chomp(scarf)["your_speed"] > 223
+    assert not any("outspeed" in u["reason"] and u["species"] == "Mega Garchomp Z" for u in scarf["uncovered"])
+    assert scarf["recommended_sps"]["speed"] < 32  # Scarf reaches the benchmark with fewer points
+
+
+async def test_optimise_spread_rejects_mainline_and_throat_spray(md_session):
+    _limitless()
+    tools = _tools(_smogon(set()), _pokeapi())
+    mainline = await tools["optimise_spread_vs_meta"](pokemon="sneasler", regulation="Reg F")
+    assert mainline["error"] == "invalid_parameter"
+    spray = await tools["optimise_spread_vs_meta"](pokemon="sneasler", item="Throat Spray")
+    assert spray["error"] == "invalid_parameter" and "not available in Pokemon Champions" in spray["message"]
+
+
+# ---------- Throat Spray legality ----------
+
+
+@pytest.mark.parametrize("code", ["reg_ma_champs", "reg_mb_champs", "reg_mc_champs", "reg_md_champs"])
+def test_throat_spray_banned_in_every_champions_reg(code):
+    cfg = get_regulation_config()
+    assert cfg.is_item_banned("Throat Spray", code)
+    assert cfg.is_item_banned("throatspray", code)
+    assert not cfg.is_item_banned("Sitrus Berry", code)
+
+
+def test_throat_spray_allowed_in_mainline():
+    assert not get_regulation_config().is_item_banned("Throat Spray", "reg_f")
+
+
+def test_validate_team_rules_flags_throat_spray():
+    mon = build_pokemon(
+        name="incineroar",
+        base_stats=BaseStats(hp=95, attack=115, defense=90, special_attack=80, special_defense=90, speed=60),
+        types=["fire", "dark"], nature=Nature.CAREFUL, champions=True, item="Throat Spray",
+    )
+    team = Team()
+    team.add_pokemon(mon)
+    result = validate_team_rules(team, "reg_md_champs")
+    assert result["valid"] is False
+    assert result["banned_items"] == ["Throat Spray (incineroar)"]
+    assert any("Item not usable" in v for v in result["violations"])

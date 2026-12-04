@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import os
 
-FULL_TOOL_COUNT = 209
+FULL_TOOL_COUNT = 212
 
 CORE_TOOLS: frozenset[str] = frozenset(
     {
@@ -51,6 +51,9 @@ CORE_TOOLS: frozenset[str] = frozenset(
         # Usage data
         "get_usage_stats",
         "get_common_sets",
+        "get_meta_snapshot",
+        "get_top_teams",
+        "optimise_spread_vs_meta",
         # Format and legality
         "auto_detect_regulation_from_pokemon",
         "set_session_regulation",

@@ -79,8 +79,18 @@ def data_source_from_meta(meta: Optional[dict[str, Any]]) -> Optional[dict[str, 
         "format": meta.get("format"),
         "month": meta.get("month"),
         "rating": meta.get("rating"),
-        "notice": meta.get("notice"),
+        "notice": meta.get("notice") or meta.get("warning"),
     }
+    # Regulation labels from SmogonStatsClient: an older reg's spreads are
+    # allowed (Limitless lists carry no SPs) but never silently.
+    if "data_source" in meta:
+        source.update(
+            type="smogon_chaos",
+            regulation=meta.get("regulation_used"),
+            requested_regulation=meta.get("requested_regulation"),
+            regulation_mismatch=meta.get("regulation_mismatch"),
+            source_line=meta.get("source_line"),
+        )
     return {k: v for k, v in source.items() if v is not None} or None
 
 

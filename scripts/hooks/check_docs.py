@@ -40,6 +40,8 @@ DOC_MAP: dict[str, list[str]] = {
     "src/vgc_mcp_core/data/regulations.json": ["CLAUDE.md (Reg MA/MB/MC)", "docs/user-guide.md"],
     "src/vgc_mcp_core/calc/": ["docs/technical-guide.md", "CLAUDE.md (mechanics notes)"],
     "src/vgc_mcp_core/tools/": ["docs/api-reference.md"],
+    "src/vgc_mcp_core/api/": ["README.md (Data sources)", "CLAUDE.md (Limitless / Smogon Data Source)"],
+    "src/vgc_mcp_core/data_source.py": ["README.md (Data sources)", "CLAUDE.md (Limitless Data Source)"],
     "Dockerfile": ["docs/deploy.md"],
     "render.yaml": ["docs/deploy.md", "CLAUDE.md (Deployment)"],
     ".github/workflows/": ["docs/ci-cd.md"],

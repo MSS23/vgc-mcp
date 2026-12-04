@@ -45,8 +45,11 @@ rejects them with an error.
   get type coverage, weaknesses, synergy, speed tiers and leads, or run
   `prepare_team` for a full tournament prep report in one call (Markdown,
   JSON, Excel or PDF).
-- **Usage data.** Usage, common items, abilities, moves, spreads and
-  teammates from Smogon's monthly stats for the active regulation.
+- **Usage and meta data.** Usage, common items, abilities, moves, spreads and
+  teammates from Smogon's monthly stats for the active regulation, or from
+  recent Limitless tournament team lists when that regulation has no Smogon
+  file yet. Top tournament teams with pastes, and a Champions spread tuned
+  against the live meta.
 - **Battle copilot and replays.** Track a live game turn by turn and get a
   suggested next move, or analyse a public Showdown replay.
 - **Learning.** VGC glossary, type matchups, beginner build checks and sample
@@ -60,8 +63,8 @@ The hosted server is free and needs no account or API key.
 
 | Endpoint | What it serves |
 |---|---|
-| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 37 core tools (recommended) |
-| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 209 tools |
+| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 40 core tools (recommended) |
+| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 212 tools |
 | `https://vgc-mcp.onrender.com/sse` | Legacy HTTP+SSE, for older clients |
 
 The core profile covers almost every question and keeps the tool list short,
@@ -190,7 +193,7 @@ drifts from the code).
 | Spreads | `find_survival_evs`, `optimize_dual_survival_spread`, `optimize_multi_survival_spread`, `design_spread_with_benchmarks`, `verify_spread_benchmarks`, `recommend_verified_spreads` |
 | Speed and stats | `compare_speed`, `find_speed_evs_to_outspeed`, `analyze_outspeed_probability`, `get_pokemon_stats` |
 | Teams | `prepare_team`, `import_and_analyze`, `import_showdown_team`, `import_reference_team`, `add_pokemon_smart`, `export_team_to_paste` |
-| Usage | `get_usage_stats`, `get_common_sets` |
+| Usage and meta | `get_usage_stats`, `get_common_sets`, `get_meta_snapshot`, `get_top_teams`, `optimise_spread_vs_meta` |
 | Format and legality | `auto_detect_regulation_from_pokemon`, `set_session_regulation`, `validate_team_legality` |
 | Battle copilot | `start_battle`, `record_turn`, `suggest_next_move`, `end_battle` |
 | Learning | `welcome_new_user`, `show_capabilities`, `explain_vgc_term`, `analyze_replay` |
@@ -204,7 +207,7 @@ drifts from the code).
 | Spreads, stats and builds | 26 | `suggest_spread`, `optimize_bulk`, `get_spread_presets`, `check_build_for_mistakes` |
 | Speed and priority | 24 | speed tier lists, Tailwind and Trick Room checks, `analyze_turn_order` |
 | Team building and analysis | 75 | coverage, synergy, matchups, leads, game plans, archetypes, PokePaste, sample teams |
-| Usage and meta threats | 9 | `get_top_pokemon`, `suggest_teammates`, month-over-month usage |
+| Usage and meta threats | 12 | `get_top_pokemon`, `suggest_teammates`, month-over-month usage |
 | Regulation and legality | 19 | `list_available_regulations`, `get_format_rules`, `check_pokemon_legality` |
 | Battle and replays | 6 | `get_battle_state`, `analyze_replay` |
 | Learning, session and routing | 28 | glossary, stored "my Pokémon" context, `what_tool_should_i_use` |
@@ -278,6 +281,18 @@ Every card fills the chat width, stacks on phones (under 520px) and has
   to 1500 then 0), and reports the format, month, rating and source URL in
   every response. Chaos data ranks items, moves and spreads independently; it
   does not say which complete sets were used together.
+- **Limitless tournaments** (`play.limitlesstcg.com/api`, public, no key;
+  [docs](https://docs.limitlesstcg.com/developer/tournaments)): used when the
+  regulation has no Smogon file yet (Reg M-D today) and always for
+  `get_top_teams`. Up to 10 of the largest recent events of the regulation
+  that publish team lists, cached 45 minutes. Team lists have items,
+  abilities, natures and moves but no Stat Points, so spreads built from them
+  are labelled ASSUMED.
+- **Which source answered.** Every usage or meta response has a
+  `data_source` block and a `source_line` such as "Source: Limitless VGC, 8
+  Reg M-D events (491 team lists), 2 Dec-3 Dec 2026." If only an older
+  regulation's Smogon file exists, the response says so
+  (`regulation_mismatch: true`).
 - **PokeAPI** (`pokeapi.co`): base stats, types, abilities, moves, learnsets.
   Responses are cached on disk.
 - **PokePaste** (`pokepast.es`) and **Showdown replays**

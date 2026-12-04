@@ -60,7 +60,16 @@ async def test_active_regulation_month_and_source_are_explicit():
         "gen9championsvgc2026regmb",
         1630,
     )
-    assert stats["_meta"] == {
+    meta = dict(stats["_meta"])
+    source = meta.pop("data_source")
+    assert source["type"] == "smogon_chaos"
+    assert source["regulation"] == "reg_mb_champs"
+    assert source["regulation_mismatch"] is False
+    assert meta.pop("source_line") == "Source: Smogon chaos stats, Reg M-B, Jun 2026, 1630+ cutoff."
+    assert meta.pop("regulation_used") == "reg_mb_champs"
+    assert meta.pop("requested_regulation") == "reg_mb_champs"
+    assert meta.pop("regulation_mismatch") is False
+    assert meta == {
         "format": "gen9championsvgc2026regmb",
         "month": "2026-06",
         "month_display": "June 2026 Usage Stats",

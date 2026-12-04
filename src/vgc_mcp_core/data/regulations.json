@@ -384,6 +384,7 @@
       "bring_limit": 4,
       "sp_per_stat_max": 32,
       "sp_total_max": 66,
+      "banned_items": ["throat-spray"],
       "legality_mode": "allowlist",
       "legal_mega_stones": [
         "venusaurite", "charizardite-x", "charizardite-y", "blastoisinite", "beedrillite", "pidgeotite",
@@ -451,6 +452,7 @@
       "bring_limit": 4,
       "sp_per_stat_max": 32,
       "sp_total_max": 66,
+      "banned_items": ["throat-spray"],
       "legality_mode": "allowlist",
       "legal_mega_stones": [
         "venusaurite", "charizardite-x", "charizardite-y", "blastoisinite", "beedrillite", "pidgeotite",
@@ -523,6 +525,7 @@
       "bring_limit": 4,
       "sp_per_stat_max": 32,
       "sp_total_max": 66,
+      "banned_items": ["throat-spray"],
       "legality_mode": "allowlist",
       "legal_mega_stones": [
         "venusaurite", "charizardite-x", "charizardite-y", "blastoisinite", "beedrillite", "pidgeotite",
@@ -600,6 +603,7 @@
       "bring_limit": 4,
       "sp_per_stat_max": 32,
       "sp_total_max": 66,
+      "banned_items": ["throat-spray"],
       "legality_mode": "allowlist",
       "legal_mega_stones": [
         "venusaurite", "charizardite-x", "charizardite-y", "blastoisinite", "beedrillite", "pidgeotite",

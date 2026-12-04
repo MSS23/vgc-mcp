@@ -1,11 +1,11 @@
 # API Reference
 
-Complete tool catalog for the VGC MCP Server with 209 tools for competitive Pokemon team building.
+Complete tool catalog for the VGC MCP Server with 212 tools for competitive Pokemon team building.
 
 ## Profiles
 
-`/mcp` serves the 37 core tools (starred in [tools-catalog.md](tools-catalog.md));
-`/mcp/full` serves all 209. The seven deprecated aliases were removed; call the
+`/mcp` serves the 40 core tools (starred in [tools-catalog.md](tools-catalog.md));
+`/mcp/full` serves all 212. The seven deprecated aliases were removed; call the
 canonical tool instead:
 
 | Removed | Use instead |
@@ -461,9 +461,18 @@ Import a team from Pokemon Showdown paste format.
 
 ## Usage Statistics Tools
 
+**Source priority** for every usage and meta tool: the session regulation's
+own Smogon chaos file; else Limitless tournament team lists
+([API docs](https://docs.limitlesstcg.com/developer/tournaments)); else an
+older regulation's Smogon file with `regulation_mismatch: true`. Each response
+has `data_source` (`type: "smogon_chaos"` or `"limitless"`) and `source_line`.
+Passing `format_name` or `month` asks for Smogon directly.
+
 ### get_usage_stats
 
-Get Pokemon usage percentages from Smogon Stats.
+Get Pokemon usage percentages (Smogon, or Limitless when the regulation has no
+Smogon file yet; Limitless answers have `spreads: []`, top-cut %, natures and
+an anecdotal warning under 5 appearances).
 
 **Parameters:**
 - `pokemon_name` (string): Pokemon to look up
@@ -513,6 +522,54 @@ Get the most common EV spread, item, and moves for a Pokemon.
   "showdown_paste": "..."
 }
 ```
+
+---
+
+### get_meta_snapshot
+
+Meta overview for a regulation.
+
+**Parameters:** `regulation` (optional, e.g. `"Reg M-D"`), `days` (1-30,
+default 7), `top` (default 12).
+
+**Returns:** `usage` rows `{species, usage_pct, top_cut_pct}` (Megas listed
+separately, e.g. "Mega Garchomp Z"), `top_items`, `top_abilities`,
+`top_moves`, `standout_teams` (player, event, placing, record, url, paste),
+`sample: {events, lists}`, `warnings`, `data_source`, `source_line`.
+
+---
+
+### get_top_teams
+
+Tournament teams using a Pokemon, best placing then largest event first.
+Limitless only (Smogon has no team lists).
+
+**Parameters:** `pokemon` (e.g. `"Mega Tatsugiri"` matches any Tatsugiri
+holding Tatsugirinite), `regulation`, `limit` (default 12), `days` (default 7).
+
+**Returns:** `teams[]` (player, event, event_url, placing, record, species,
+`paste`: Level 50, no EVs/SPs line, no Tera line), `teammates`, `items`,
+`abilities`, `moves`, `natures` (percent of the Pokemon's appearances),
+`appearances`, `total_lists`, `data_source`, `source_line`.
+
+---
+
+### optimise_spread_vs_meta
+
+Pokemon Champions only. Finds a Stat Point spread (32/stat, 66 total) that
+survives the strongest common move of, and/or outspeeds, the top `top_n`
+(1-6) meta threats from Limitless.
+
+**Parameters:** `pokemon`, `nature`, `item`, `ability` (each defaults to the
+Pokemon's most common tournament choice), `top_n` (6), `survive` (true),
+`outspeed` (true), `regulation`.
+
+**Returns:** `recommended_sps`, `final_stats`, `showdown_paste`, `opponents[]`
+(set, `spread_label: "ASSUMED"`, `spread_assumption`, `damage_pct`,
+`survives`, `outspeeds_them`), `uncovered[]`, `assumptions`, `data_source`,
+`source_line`. Opponent spreads are assumed (32 SP in the move's attacking
+stat, 32 SP Speed) because Limitless team lists carry no Stat Points. Throat
+Spray is rejected (not in Pokemon Champions).
 
 ---
 
@@ -618,7 +675,7 @@ Valid natures:
 
 ## Complete Tool List
 
-For a complete list of all 209 tools, run in Claude Desktop:
+For a complete list of all 212 tools, run in Claude Desktop:
 
 > "List all your VGC tools"
 
