@@ -342,7 +342,7 @@ Add DNS records as instructed, then:
    - Optional: `VGC_MCP_API_KEY` to require bearer authentication.
    - Optional: `VGC_MCP_RATE_LIMIT` and `VGC_MCP_RATE_WINDOW` for per-IP limits.
    - Optional: `VGC_MCP_PROFILE=full` to serve every tool at `/mcp` instead of
-     the 37-tool core profile. `/mcp/full` always serves every tool.
+     the 40-tool core profile. `/mcp/full` always serves every tool.
    - Optional: `VGC_MCP_TRUSTED_PROXY_HOPS` (default 1) — how many proxies
      append to `X-Forwarded-For`. The limiter keys on that hop, never the
      client-supplied leftmost entry.
@@ -601,7 +601,7 @@ curl https://your-server.com/health
   "status": "healthy",
   "service": "vgc-mcp",
   "tool_modules": 52,
-  "tools": 209,
+  "tools": 212,
   "active_sessions": 0
 }
 ```

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Objective:** Give competitive Pokémon players exact answers (damage, spreads, speed, team prep) inside the AI assistant they already use, for both mainline VGC and Pokémon Champions, readable on a phone. **Success:** Calcs match Pokémon Showdown's calculator roll for roll; the format is detected without the user asking; the model picks the right tool first time; the hosted server stays free.
 
-VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 209 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 37-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 209. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the CI catalog-drift gate checks `docs/tools-catalog.md`.
+VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 212 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 40-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 212. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the CI catalog-drift gate checks `docs/tools-catalog.md`.
 
 Supports two parallel format systems:
 - **Mainline VGC** (Reg F/G/H/I) — classic EV system, 0-252 per stat / 508 total
@@ -97,7 +97,7 @@ src/
 │   ├── presentation.py   # MCP server `instructions=` block (phone-width output rules)
 │   └── config.py         # Settings (API URLs, VGC defaults, EV limits)
 │
-└── vgc_mcp/              # MCP server (209 tools) — entry: vgc-mcp / vgc-mcp-http
+└── vgc_mcp/              # MCP server (212 tools) — entry: vgc-mcp / vgc-mcp-http
     ├── server.py         # FastMCP setup, registration, core + full servers, HTTP app
     ├── profiles.py       # CORE_TOOLS (served at /mcp) and FULL_TOOL_COUNT
     ├── ui/               # MCP Apps cards (ui://vgc-mcp/<card>/<UI_ASSET_VERSION>.html) for render_tools.py
@@ -315,7 +315,9 @@ official list before dropping the flag. Older regs stay reachable via explicit
 `RegulationConfig.is_pokemon_legal(name, "reg_md_champs")`
 rather than `is_pokemon_banned`, since banlist mode doesn't apply to allowlist
 regulations. All four enforce item clause, level 50, and the 32/66 SP
-caps (`sp_per_stat_max` / `sp_total_max`).
+caps (`sp_per_stat_max` / `sp_total_max`), and ban Throat Spray via
+`banned_items` (`RegulationConfig.is_item_banned`, checked by
+`validate_team_rules`).
 
 ### Critical Hits and Ruin Abilities
 
@@ -365,6 +367,25 @@ zero-cost fix, see docs/deploy.md). Sessions are in-memory, so
 `stateless_http=True` (that drops team/build/regulation state on every call).
 `scripts/verify_production.py --expected-sha <sha>` waits for that revision and
 smoke-tests `/mcp` (core profile) and `/mcp/full` (every tool).
+
+## Limitless Data Source and Source Priority
+
+Usage and meta answers follow one priority
+(`vgc_mcp_core/tools/meta_handlers.py::resolve_meta_source`): the requested
+regulation's own Smogon file (`get_usage_stats(..., exact_only=True)`), else
+Limitless team lists (`vgc_mcp_core/api/limitless.py`), else an older reg's
+Smogon file labelled `regulation_mismatch: true`. Never a silent swap: Smogon
+`_meta` always carries `regulation_used`, `requested_regulation`,
+`regulation_mismatch`, `data_source` and `source_line`
+(`vgc_mcp_core/data_source.py`). Limitless uses only `GET
+/tournaments?game=VGC&limit=100` and `GET /tournaments/{id}/standings`
+(https://docs.limitlesstcg.com/developer/tournaments); events are picked by
+name (`name_pattern`, NFKC-folded), cached per (reg, days) in a 4-entry in-process LRU (a refresh whose
+standings requests all fail keeps the old snapshot, marked stale),
+rate limited to 40 requests per 5 minutes. Team lists have no Stat Points, so
+`optimise_spread_vs_meta` labels every opponent spread ASSUMED. Tests never
+reach Limitless: `tests/conftest.py` installs an offline client (503);
+install your own with `limitless.set_limitless_client`.
 
 ## Smogon Data Source
 

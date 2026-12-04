@@ -546,7 +546,7 @@ def test_no_new_model_visible_tools():
     from vgc_mcp.server import mcp
 
     names = {t.name for t in asyncio.run(mcp.list_tools())}
-    assert len(names) == FULL_TOOL_COUNT == 209
+    assert len(names) == FULL_TOOL_COUNT == 212
     assert {n for n in names if n.startswith("render_")} == {"render_damage_calc", "render_team_card", "render_speed_tiers"}
 
 

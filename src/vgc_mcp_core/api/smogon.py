@@ -10,6 +10,7 @@ from weakref import WeakKeyDictionary
 import httpx
 
 from ..config import logger, settings
+from ..data_source import mismatch_warning, smogon_source, source_line
 from ..rules.format_detect import inferred_regulation
 from ..rules.regulation_loader import RegulationConfig, get_regulation_config
 from ..utils.normalize import reorder_mega_prefix
@@ -85,6 +86,38 @@ class SmogonStatsClient:
                 self._session_states[config] = state
             return state
 
+    def requested_regulation(self) -> str:
+        """Regulation the caller is playing: the session's, else the one this
+        call inferred from the Pokemon involved, else the live default."""
+        cfg = self.regulation_config
+        regulation = cfg.current_regulation
+        if cfg.session_regulation is None:
+            regulation = inferred_regulation() or regulation
+        return str(regulation)
+
+    def regulation_for_format(self, fmt: Optional[str]) -> Optional[str]:
+        """Regulation code whose Smogon formats include ``fmt``."""
+        cfg = self.regulation_config
+        return next((c for c in cfg.list_regulation_codes() if fmt in cfg.get_smogon_formats(c)), None)
+
+    def formats_for_regulation(self, regulation: str, exact_only: bool = False) -> list[str]:
+        """Smogon formats to try for ``regulation``.
+
+        Champions regs append the older Champions regs' formats (newest first)
+        unless ``exact_only``; the response then says the regulation differs.
+        """
+        cfg = self.regulation_config
+        formats = cfg.get_smogon_formats(regulation)
+        if exact_only:
+            return formats
+        if cfg.get_format_system(regulation) == "champions":
+            # A Champions calc never falls back to mainline usage (EVs). On a
+            # new reg's first month its own file does not exist yet, so walk
+            # the older Champions regs, newest first.
+            older = self._formats_for_system("champions", started_by=regulation)
+            return formats + [f for f in older if f not in formats]
+        return formats or cfg.get_all_smogon_formats()
+
     @property
     def ACTIVE_VGC_FORMATS(self) -> list[str]:  # noqa: N802
         """Smogon formats for the calling session's active regulation.
@@ -93,18 +126,7 @@ class SmogonStatsClient:
         inferred one from the Pokemon involved, use that regulation's formats,
         so usage data matches the format the calc is running in.
         """
-        cfg = self.regulation_config
-        regulation = cfg.current_regulation
-        if cfg.session_regulation is None:
-            regulation = inferred_regulation() or regulation
-        formats = cfg.get_smogon_formats(regulation)
-        if cfg.get_format_system(regulation) == "champions":
-            # A Champions calc never falls back to mainline usage (EVs). On a
-            # new reg's first month its own file does not exist yet, so walk
-            # the older Champions regs, newest first.
-            older = self._formats_for_system("champions", started_by=regulation)
-            return formats + [f for f in older if f not in formats]
-        return formats or cfg.get_all_smogon_formats()
+        return self.formats_for_regulation(self.requested_regulation())
 
     def _formats_for_system(self, system: str, started_by: Optional[str] = None) -> list[str]:
         """Smogon formats of every regulation in `system`, newest start first.
@@ -281,6 +303,9 @@ class SmogonStatsClient:
         format_name: Optional[str] = None,
         rating: Optional[int] = None,
         month: Optional[str] = None,
+        *,
+        regulation: Optional[str] = None,
+        exact_only: bool = False,
     ) -> dict[str, Any]:
         """
         Fetch chaos.json usage stats with auto-detection.
@@ -290,11 +315,22 @@ class SmogonStatsClient:
             rating: Rating cutoff; omit for 1630 competitive weighting.
                 Explicit 0 requests unweighted data.
             month: Format "YYYY-MM", defaults to latest available
+            regulation: Regulation to fetch for (default: the session's).
+            exact_only: Only that regulation's own files; never an older reg's.
 
         Returns:
-            Usage stats data with metadata about source
+            Usage stats data with metadata about source. ``_meta`` always says
+            which regulation the file belongs to (``regulation_used``), which
+            one was asked for (``requested_regulation``) and whether they
+            differ (``regulation_mismatch``), plus ``data_source`` and
+            ``source_line``.
         """
-        formats = [format_name] if format_name else self.ACTIVE_VGC_FORMATS
+        if format_name:
+            formats = [format_name]
+            requested = regulation or self.regulation_for_format(format_name)
+        else:
+            requested = regulation or self.requested_regulation()
+            formats = self.formats_for_regulation(requested, exact_only=exact_only)
         ratings = self._ratings_to_try(rating, formats)
         champions_only = all(self._is_champions_format(f) for f in formats)
         # Champions walks several regs' formats, so keep the walk short:
@@ -342,6 +378,24 @@ class SmogonStatsClient:
                             f"{fmt}-{resolved_rating}.json"
                         ),
                     }
+
+                    used = self.regulation_for_format(fmt)
+                    source = smogon_source(
+                        regulation=used,
+                        requested_regulation=requested,
+                        format_name=fmt,
+                        month=m,
+                        rating=resolved_rating,
+                    )
+                    data["_meta"].update(
+                        regulation_used=used,
+                        requested_regulation=requested,
+                        regulation_mismatch=source["regulation_mismatch"],
+                        data_source=source,
+                        source_line=source_line(source),
+                    )
+                    if source["regulation_mismatch"]:
+                        data["_meta"]["warning"] = mismatch_warning(requested, used)
 
                     # Add notice if data source upgraded mid-session
                     notice = self.check_data_freshness()

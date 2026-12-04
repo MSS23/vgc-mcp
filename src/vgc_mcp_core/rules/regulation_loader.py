@@ -349,6 +349,16 @@ class RegulationConfig:
         stones = self.get_legal_mega_stones(regulation)
         return stones is None or _norm_item(item) in stones
 
+    def get_banned_items(self, regulation: Optional[str] = None) -> set[str]:
+        """Held items the regulation bans (normalized names), e.g. {"throat-spray"}."""
+        return set(self.get_regulation(regulation).get("banned_items", []))
+
+    def is_item_banned(self, item: Optional[str], regulation: Optional[str] = None) -> bool:
+        """True if ``item`` is on the regulation's ``banned_items`` list."""
+        from ..utils.normalize import normalize_item
+
+        return bool(item) and normalize_item(str(item)) in self.get_banned_items(regulation)
+
     def get_sp_limits(self, regulation: Optional[str] = None) -> dict[str, int]:
         """Get Champions stat-point caps. Returns {} for non-champions formats."""
         reg_data = self.get_regulation(regulation)

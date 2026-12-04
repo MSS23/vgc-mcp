@@ -14,6 +14,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Limitless tournament data (`vgc_mcp_core/api/limitless.py`), from the public
+  Limitless API (https://docs.limitlesstcg.com/developer/tournaments): the
+  largest (up to 10) events of the regulation in the last 7 days (`days`, max
+  30), picked by name (`M-D` etc., since new-reg events are tagged `CUSTOM` or
+  the previous reg's format) and kept only when they publish team lists.
+  Cached in memory for 45 minutes (`VGC_LIMITLESS_TTL_SECONDS`, 30-60 min,
+  at most 4 snapshots kept), one refresh shared by concurrent calls, stale
+  data served (labelled) if a refresh fails or every standings request errors, and a 40-requests-per-5-minutes limiter that also obeys 429
+  and the `ratelimit` header.
+- Three core tools (core 40, full 212): `get_meta_snapshot` (usage %, top-cut
+  %, top items/abilities/moves, standout teams), `get_top_teams` (tournament
+  teams using a Pokemon, Mega-aware, each with a Level 50 Showdown paste) and
+  `optimise_spread_vs_meta` (a Champions Stat Point spread that survives
+  and/or outspeeds the top meta threats, counting Choice Scarf on either side;
+  every opponent spread is labelled ASSUMED, because team lists carry no Stat
+  Points).
+- Every usage, meta and Smogon-sourced spread output carries a `data_source`
+  block (`smogon_chaos` with the regulation used and requested, or
+  `limitless` with the events used) and a one-line `source_line`.
+- Throat Spray is banned in every Pokemon Champions regulation (M-A to M-D) via
+  a new `banned_items` field in `regulations.json`; `validate_team_legality`
+  reports it. Source: Bulbapedia's Champions item index (trivia: shown in a
+  trailer, not available at release),
+  https://bulbapedia.bulbagarden.net/wiki/List_of_items_by_index_number_in_Pok%C3%A9mon_Champions
 - Pokemon Champions Regulation M-D (`reg_md_champs`, Version 1.3.0), live from
   2026-12-02T02:00Z to 2027-03-03T02:00Z and now the default Champions
   regulation. Roster is M-C plus 23 species (255): Heatran, Latias, Latios,
@@ -40,6 +64,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignoring screens.
 
 ### Fixed
+- Usage data no longer silently swaps regulations. Reg M-D has no Smogon file
+  yet, so M-D sessions were quietly given Reg M-C stats. Usage tools
+  (`get_usage_stats`, `get_common_sets`, `get_top_pokemon`,
+  `suggest_teammates`, `compare_pokemon_month_over_month`,
+  `get_current_format_info`) now use the exact regulation's Smogon file, else
+  Limitless team lists, else the older regulation's file with
+  `regulation_mismatch: true`, `regulation_used`, `requested_regulation` and a
+  warning. Calc tools that borrow an older reg's Champions spreads say so in
+  their `data_source`.
 - Bare species names PokeAPI has no default entry for now resolve instead of
   returning `pokemon_not_found`: Tatsugiri, Aegislash, Gourgeist, Lycanroc,
   Mimikyu, Morpeko, Maushold, Palafin, Pyroar, Squawkabilly and Toxtricity map

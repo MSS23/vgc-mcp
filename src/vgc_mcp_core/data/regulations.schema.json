@@ -80,6 +80,11 @@
           "items": { "type": "string" },
           "description": "Mega Stones usable in this regulation (normalized item names). Mainline regs leave it out: no Mega Stone is usable there."
         },
+        "banned_items": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Held items not usable in this regulation (normalized item names), e.g. throat-spray in Pokemon Champions."
+        },
         "sp_per_stat_max": { "type": "integer", "minimum": 1 },
         "sp_total_max": { "type": "integer", "minimum": 1 }
       },

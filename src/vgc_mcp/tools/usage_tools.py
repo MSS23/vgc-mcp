@@ -1,18 +1,33 @@
 """MCP tools for Smogon usage data."""
 
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from vgc_mcp_core.api.smogon import SmogonStatsClient
+from vgc_mcp_core.data_source import mismatch_warning
 from vgc_mcp_core.team.manager import TeamManager
+from vgc_mcp_core.tools import meta_handlers as mh
 from vgc_mcp_core.tools.preparation_handlers import reference_sets
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 
-def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: Optional[TeamManager] = None):
+async def _source(smogon: SmogonStatsClient, rating: Optional[int]) -> mh.MetaSource:
+    """Data priority for a tool call with no explicit Smogon format or month."""
+    return await mh.resolve_meta_source(smogon, str(smogon.requested_regulation()), rating=rating)
+
+
+def _not_in_lists(pokemon_name: str, src: mh.MetaSource) -> dict[str, Any]:
+    return src.attach(error_response(
+        ErrorCodes.POKEMON_NOT_FOUND,
+        f"No tournament team lists in this sample include {pokemon_name}",
+        suggestions=["Check spelling (e.g. 'Mega Tatsugiri', 'Hisuian Arcanine')", "This Pokemon may be unused right now"],
+    ))
+
+
+def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: Optional[TeamManager] = None) -> None:
     """Register Smogon usage data tools with the MCP server."""
 
     @mcp.tool(
@@ -47,19 +62,36 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 description="Smogon stats month in YYYY-MM format; omit for the latest available month",
             ),
         ] = None,
-    ) -> dict:
-        """Get Smogon usage statistics for a Pokemon in VGC.
+    ) -> dict[str, Any]:
+        """Get usage statistics for a Pokemon in VGC.
 
         Returns usage percentage, common items, abilities, moves, spreads,
-        and teammates.
+        and teammates. Uses the session regulation's Smogon file when it
+        exists, else Limitless tournament team lists (no spreads), else an
+        older regulation's Smogon file labelled regulation_mismatch.
+        Always show `source_line`.
         """
         try:
-            usage = await smogon.get_pokemon_usage(
-                pokemon_name,
-                format_name,
-                rating,
-                month,
-            )
+            if format_name is None and month is None:
+                src = await _source(smogon, rating)
+                if src.kind == "limitless":
+                    found = mh.limitless_species_usage(src, pokemon_name)
+                    return found or _not_in_lists(pokemon_name, src)
+                stats_meta = src.meta
+                usage = await smogon.get_pokemon_usage(
+                    pokemon_name, stats_meta.get("format"), stats_meta.get("rating"), stats_meta.get("month")
+                )
+                if usage:
+                    return src.attach(usage)
+            else:
+                usage = await smogon.get_pokemon_usage(
+                    pokemon_name,
+                    format_name,
+                    rating,
+                    month,
+                )
+                if usage:
+                    return mh.label_smogon_result(usage)
 
             if not usage:
                 return error_response(
@@ -102,13 +134,26 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 description="Smogon stats month in YYYY-MM format; omit for latest",
             ),
         ] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Get the most common competitive sets for a Pokemon.
 
-        Returns top items, abilities, moves, EV spreads, and Tera types with
-        usage rates.
+        Returns top items, abilities, moves, EV/SP spreads, and Tera types with
+        usage rates. Same source priority as get_usage_stats (Limitless lists
+        have no spreads). Always show `source_line`.
         """
         try:
+            src = None
+            if format_name is None and month is None:
+                src = await _source(smogon, rating)
+                if src.kind == "limitless":
+                    found = mh.limitless_common_sets(src, pokemon_name)
+                    if found is None:
+                        return _not_in_lists(pokemon_name, src)
+                    found["complete_sets"] = reference_sets(
+                        team_manager, pokemon_name, [src.regulation]
+                    ) if team_manager is not None else []
+                    return found
+                format_name, rating, month = (src.meta.get(k) for k in ("format", "rating", "month"))
             sets = await smogon.get_common_sets(
                 pokemon_name,
                 format_name,
@@ -124,7 +169,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
             sets["complete_sets"] = reference_sets(
                 team_manager, pokemon_name, [sets.get("_meta", {}).get("format", "")]
             ) if team_manager is not None else []
-            return sets
+            return src.attach(sets) if src else mh.label_smogon_result(sets)
 
         except Exception as e:
             return error_response(ErrorCodes.INTERNAL_ERROR, str(e))
@@ -157,12 +202,19 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 description="Smogon stats month in YYYY-MM format; omit for latest",
             ),
         ] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Get suggested teammates based on Smogon usage data.
 
         Returns common teammates with usage correlation percentages.
         """
         try:
+            src = None
+            if format_name is None and month is None:
+                src = await _source(smogon, rating)
+                if src.kind == "limitless":
+                    found = mh.limitless_teammates(src, pokemon_name, limit)
+                    return found or _not_in_lists(pokemon_name, src)
+                format_name, rating, month = (src.meta.get(k) for k in ("format", "rating", "month"))
             teammates = await smogon.suggest_teammates(
                 pokemon_name,
                 format_name,
@@ -176,7 +228,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                     ErrorCodes.INTERNAL_ERROR, f"No teammate data found for {pokemon_name}"
                 )
 
-            return teammates
+            return src.attach(teammates) if src else mh.label_smogon_result(teammates)
 
         except Exception as e:
             return error_response(ErrorCodes.INTERNAL_ERROR, str(e))
@@ -190,7 +242,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
             openWorldHint=True,
         ),
     )
-    async def get_current_format_info() -> dict:
+    async def get_current_format_info() -> dict[str, Any]:
         """Get information about the currently detected VGC format.
 
         Returns the current format name, month, actual and configured
@@ -199,8 +251,16 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
         doesn't have the latest regulation's stats yet.
         """
         try:
-            # Trigger a fetch to populate current format info
-            stats = await smogon.get_usage_stats()
+            src = await _source(smogon, None)
+            if src.kind == "limitless":
+                return src.attach({
+                    "current_format": None,
+                    "requested_regulation": src.regulation,
+                    "configured_regulation": smogon.regulation_config.current_regulation_name,
+                    "data_regulation": src.regulation,
+                    "notice": "No Smogon stats for this regulation yet; usage comes from Limitless tournament team lists.",
+                })
+            stats = src.stats or {}
 
             actual_reg_letter = smogon.current_regulation_from_data
             configured_formats = smogon.ACTIVE_VGC_FORMATS
@@ -220,7 +280,9 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
             }
 
             # Check for regulation mismatch
-            if data_format not in configured_formats:
+            if src.data_source.get("regulation_mismatch"):
+                result["notice"] = mismatch_warning(src.regulation, src.data_source.get("regulation"))
+            elif data_format not in configured_formats:
                 result["notice"] = (
                     f"Configured formats {configured_formats} but using {data_format} "
                     "because the preferred Smogon dataset was unavailable."
@@ -231,7 +293,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 if notice:
                     result["notice"] = notice
 
-            return result
+            return src.attach(result)
 
         except Exception as e:
             return error_response(ErrorCodes.INTERNAL_ERROR, str(e))
@@ -261,13 +323,20 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 description="Smogon stats month in YYYY-MM format; omit for latest",
             ),
         ] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Get the top used Pokemon in the current VGC format.
 
         Returns a list of top Pokemon with usage percentages.
         """
         try:
-            stats = await smogon.get_usage_stats(format_name, rating, month)
+            src = None
+            if format_name is None and month is None:
+                src = await _source(smogon, rating)
+                if src.kind == "limitless":
+                    return mh.limitless_top_pokemon(src, limit)
+                stats = src.stats or {}
+            else:
+                stats = await smogon.get_usage_stats(format_name, rating, month)
 
             if "data" not in stats:
                 return error_response(ErrorCodes.API_ERROR, "Could not fetch usage stats")
@@ -281,13 +350,15 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
 
             pokemon_list.sort(key=lambda x: x["usage_percent"], reverse=True)
 
-            return {
+            result = {
                 "format": stats.get("_meta", {}).get("format"),
                 "month": stats.get("_meta", {}).get("month"),
                 "rating": stats.get("_meta", {}).get("rating"),
                 "source_url": stats.get("_meta", {}).get("source_url"),
                 "top_pokemon": pokemon_list[:limit],
+                "_meta": stats.get("_meta", {}),
             }
+            return src.attach(result) if src else mh.label_smogon_result(result)
 
         except Exception as e:
             return error_response(ErrorCodes.INTERNAL_ERROR, str(e))
@@ -312,7 +383,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
             Optional[Literal[0, 1500, 1630, 1760]],
             Field(description="Smogon weighting cutoff; omit for 1630 competitive data"),
         ] = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
         """Compare a Pokemon's usage between the current and previous month.
 
         Returns comparison data with identified meta shifts: usage percentage
@@ -320,6 +391,25 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
         popularity changes.
         """
         try:
+            src = None
+            if format_name is None:
+                src = await _source(smogon, rating)
+                if src.kind == "limitless":
+                    current = mh.limitless_species_usage(src, pokemon_name)
+                    if current is None:
+                        return _not_in_lists(pokemon_name, src)
+                    return src.attach({
+                        "pokemon": pokemon_name,
+                        "current": current,
+                        "previous": None,
+                        "changes": [],
+                        "notice": (
+                            "This regulation has no Smogon monthly stats yet and Limitless has no "
+                            "monthly history; showing current tournament usage only."
+                        ),
+                    })
+                format_name = src.meta.get("format")
+                rating = src.meta.get("rating")
             comparison = await smogon.compare_pokemon_usage(pokemon_name, format_name, rating)
 
             if not comparison:
@@ -329,6 +419,9 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                     suggestion="Pokemon may not have been used enough in both months",
                 )
 
+            if src:
+                comparison["_meta"] = src.meta
+                return src.attach(comparison)
             return comparison
 
         except Exception as e:

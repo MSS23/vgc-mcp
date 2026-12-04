@@ -68,6 +68,7 @@ def mock_smogon():
     client.ACTIVE_VGC_FORMATS = ["gen9vgc2024regh"]
     client.RATING_CUTOFFS = [0, 1500, 1630, 1760]
     client.check_data_freshness = MagicMock(return_value=None)
+    client.requested_regulation = MagicMock(return_value="reg_h")
     return client
 
 

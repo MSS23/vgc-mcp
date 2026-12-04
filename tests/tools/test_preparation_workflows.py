@@ -3,7 +3,7 @@
 import base64
 import json
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from mcp.server.fastmcp import FastMCP
@@ -64,6 +64,7 @@ def workflow():
              "tera_types": {"Fire": 40}, "spreads": [{"nature": "Adamant", "evs": {"hp": 252, "attack": 252, "special_defense": 4}}],
              "_meta": meta}
     smogon = AsyncMock()
+    smogon.requested_regulation = MagicMock(return_value="reg_i")
     smogon.get_usage_stats.return_value = {"data": {"Rillaboom": {"usage": .2}}, "_meta": meta}
     smogon.get_pokemon_usage.return_value = usage
     smogon.get_common_sets.return_value = {"pokemon": "Rillaboom", "_meta": meta}

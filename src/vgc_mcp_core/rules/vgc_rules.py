@@ -183,6 +183,15 @@ def validate_team_rules(team, regulation_code: str = None) -> dict:
             f"Mega Stone not usable in {regulation.name}: {', '.join(illegal_stones)}"
         )
 
+    # Items a regulation bans outright (Throat Spray is not in Pokemon Champions).
+    banned_items = [
+        f"{slot.pokemon.item} ({slot.pokemon.name})"
+        for slot in team.slots
+        if config.is_item_banned(slot.pokemon.item, reg_code)
+    ]
+    if banned_items:
+        violations.append(f"Item not usable in {regulation.name}: {', '.join(banned_items)}")
+
     # Check item clause
     if regulation.item_clause:
         item_result = check_item_clause(items)
@@ -216,6 +225,7 @@ def validate_team_rules(team, regulation_code: str = None) -> dict:
         "restricted_limit": regulation.restricted_limit,
         "restricted_pokemon": restricted_pokemon,
         "illegal_mega_stones": illegal_stones,
+        "banned_items": banned_items,
         "team_size": len(team.slots),
         "message": (
             "Team is legal for " + regulation.name
