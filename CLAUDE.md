@@ -383,7 +383,12 @@ Smogon file labelled `regulation_mismatch: true`. Never a silent swap: Smogon
 name (`name_pattern`, NFKC-folded), cached per (reg, days) in a 4-entry in-process LRU (a refresh whose
 standings requests all fail keeps the old snapshot, marked stale),
 rate limited to 40 requests per 5 minutes. Team lists have no Stat Points, so
-`optimise_spread_vs_meta` labels every opponent spread ASSUMED. Tests never
+`optimise_spread_vs_meta` labels every opponent spread ASSUMED, and
+`get_common_sets` / `get_usage_stats` fill spreads from the nearest older reg's
+chaos file (`meta_handlers.fill_spreads_from_chaos`, inside
+`SmogonStatsClient.preserved_session_state()` so the session format/month never
+move to the older reg), labelled
+`spreads_data_source` + `spreads_source_line`, top-level source still Limitless. Tests never
 reach Limitless: `tests/conftest.py` installs an offline client (503);
 install your own with `limitless.set_limitless_client`.
 

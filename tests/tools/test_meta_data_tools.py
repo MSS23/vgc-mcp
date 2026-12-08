@@ -93,6 +93,24 @@ def _tools(smogon, pokeapi=None):
     return {t.name: t.fn for t in mcp._tool_manager._tools.values()}
 
 
+def _assert_chaos_spreads(result, key):
+    """Spreads borrowed from Reg M-C chaos, labelled apart from the Limitless source."""
+    assert result[key] == [{"nature": "Careful", "sps": {"hp": 32, "attack": 0, "defense": 2, "special_attack": 0,
+                            "special_defense": 32, "speed": 0}, "format_system": "champions",
+                            "spread_string": "Careful:32/0/2/0/32/0", "usage": 100.0,
+                            "source": "smogon_chaos", "regulation": "reg_mc_champs"}]
+    ds = result["spreads_data_source"]
+    assert ds["type"] == "smogon_chaos" and ds["regulation"] == "reg_mc_champs"
+    assert ds["requested_regulation"] == "reg_md_champs" and ds["regulation_mismatch"] is True
+    assert ds["format"] == MC_FMT and ds["rating"] == 1630 and ds["month"]
+    assert "/chaos/" in ds["url"] and MC_FMT in ds["url"]
+    assert result["spreads_source_line"].startswith("Spreads: Smogon chaos stats, Reg M-C,")
+    assert "Reg M-D has no Smogon stats yet; spreads are from Reg M-C and may differ" in result["spreads_source_line"]
+    assert "Limitless" in result["spreads_note"] and "Reg M-C" in result["spreads_note"]
+    assert any("Spreads come from Reg M-C" in w for w in result["warnings"])
+    assert result["source_line"].startswith("Source: Limitless VGC")
+
+
 # ---------- data priority ----------
 
 
@@ -114,11 +132,15 @@ async def test_md_404_uses_limitless(md_session):
     assert result["data_source"]["events"] == 3 and result["data_source"]["lists"] == 6
     assert result["source_line"].startswith("Source: Limitless VGC, 3 Reg M-D events (6 team lists)")
     assert result["usage_percent"] == 100.0
-    assert result["spreads"] == [] and "no Stat Points" in result["spreads_note"]
     assert result["_meta"]["regulation_mismatch"] is False
+    _assert_chaos_spreads(result, "spreads")
 
     sets = await tools["get_common_sets"](pokemon_name="incineroar")
-    assert sets["top_spreads"] == [] and sets["data_source"]["type"] == "limitless"
+    assert sets["data_source"]["type"] == "limitless"
+    assert sets["_meta"]["source"] == "limitless"
+    _assert_chaos_spreads(sets, "top_spreads")
+    # usage/items stay Limitless-sourced
+    assert {"name": "Sitrus Berry", "usage": 50.0} in sets["top_items"]
     top = await tools["get_top_pokemon"]()
     assert top["top_pokemon"][0] == {"name": "Incineroar", "usage_percent": 100.0, "top_cut_percent": 100.0}
 
@@ -292,3 +314,82 @@ def test_validate_team_rules_flags_throat_spray():
     assert result["valid"] is False
     assert result["banned_items"] == ["Throat Spray (incineroar)"]
     assert any("Item not usable" in v for v in result["violations"])
+
+
+# ---------- Limitless spreads filled from the nearest chaos reg ----------
+
+
+async def test_limitless_spreads_empty_when_species_missing_in_chaos(md_session):
+    _limitless()
+    tools = _tools(_smogon({MC_FMT}))
+    sets = await tools["get_common_sets"](pokemon_name="garchomp")  # in lists, not in CHAOS
+    assert sets["data_source"]["type"] == "limitless"
+    assert sets["top_spreads"] == [] and "no Stat Points" in sets["spreads_note"]
+    assert "spreads_data_source" not in sets
+
+
+async def test_limitless_spreads_empty_when_chaos_fetch_fails(md_session):
+    _limitless()
+    smogon = _smogon(set())  # no chaos file for any reg
+    tools = _tools(smogon)
+    sets = await tools["get_common_sets"](pokemon_name="incineroar")
+    usage = await tools["get_usage_stats"](pokemon_name="incineroar")
+    for result, key in ((sets, "top_spreads"), (usage, "spreads")):
+        assert result["data_source"]["type"] == "limitless"
+        assert result[key] == [] and "no Stat Points" in result["spreads_note"]
+        assert "spreads_data_source" not in result
+
+    async def boom(*a, **k):
+        raise httpx.ConnectError("down")
+
+    smogon = _smogon({MC_FMT})  # M-C file exists, but the species fetch errors
+    smogon.get_pokemon_usage = boom
+    sets = await _tools(smogon)["get_common_sets"](pokemon_name="incineroar")
+    assert sets["data_source"]["type"] == "limitless"
+    assert sets["top_spreads"] == [] and "spreads_data_source" not in sets
+
+
+async def test_exact_smogon_file_unchanged_no_spreads_source(md_session):
+    _limitless()
+    tools = _tools(_smogon({MD_FMT, MC_FMT}))
+    sets = await tools["get_common_sets"](pokemon_name="incineroar")
+    assert sets["data_source"]["type"] == "smogon_chaos"
+    assert sets["data_source"]["regulation"] == "reg_md_champs"
+    assert sets["top_spreads"] and "source" not in sets["top_spreads"][0]
+    assert "spreads_data_source" not in sets and "spreads_source_line" not in sets
+
+
+async def test_borrowed_spreads_over_sp_caps_are_dropped(md_session, monkeypatch):
+    _limitless()
+    chaos = json.loads(json.dumps(CHAOS))
+    chaos["data"]["Incineroar"]["Spreads"] = {
+        "Careful:33/0/0/0/32/0": 10,   # 33 in one stat
+        "Careful:32/32/32/0/0/0": 10,  # 96 total
+        "Careful:32/0/2/0/32/0": 10,   # legal, exactly 66
+    }
+    monkeypatch.setitem(globals(), "CHAOS", chaos)
+    tools = _tools(_smogon({MC_FMT}))
+    sets = await tools["get_common_sets"](pokemon_name="incineroar")
+    assert [s["spread_string"] for s in sets["top_spreads"]] == ["Careful:32/0/2/0/32/0"]
+    assert sets["spreads_data_source"]["regulation_mismatch"] is True
+
+
+async def test_borrowed_spreads_leave_session_format_untouched(md_session):
+    _limitless()
+    smogon = _smogon({MC_FMT})
+    tools = _tools(smogon)
+    before = (smogon.current_format, smogon.current_month)
+    sets = await tools["get_common_sets"](pokemon_name="incineroar")
+    usage = await tools["get_usage_stats"](pokemon_name="incineroar")
+    assert sets["spreads_data_source"]["regulation"] == "reg_mc_champs"
+    assert usage["spreads_data_source"]["regulation"] == "reg_mc_champs"
+    assert (smogon.current_format, smogon.current_month) == before
+    assert smogon.check_data_freshness() is None
+    # a later session-format call is still answered for Reg M-D, not M-C
+    info = await tools["get_current_format_info"]()
+    assert info["data_source"]["type"] == "limitless"
+    assert info["data_source"]["regulation"] == "reg_md_champs"
+    again = await tools["get_common_sets"](pokemon_name="incineroar")
+    assert again["data_source"]["type"] == "limitless"
+    assert again["_meta"]["regulation_used"] == "reg_md_champs"
+    assert again["_meta"]["regulation_mismatch"] is False

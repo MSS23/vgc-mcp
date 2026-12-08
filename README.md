@@ -286,7 +286,10 @@ Every card fills the chat width, stacks on phones (under 520px) and has
   regulation has no Smogon file yet (Reg M-D today) and always for
   `get_top_teams`. Up to 10 of the largest recent events of the regulation
   that publish team lists, cached 45 minutes. Team lists have items,
-  abilities, natures and moves but no Stat Points, so spreads built from them
+  abilities, natures and moves but no Stat Points, so `get_common_sets` and
+  `get_usage_stats` take spreads from the nearest older regulation's Smogon
+  file, labelled in `spreads_data_source` (`regulation_mismatch: true`) and
+  `spreads_source_line`; spreads `optimise_spread_vs_meta` builds from lists
   are labelled ASSUMED.
 - **Which source answered.** Every usage or meta response has a
   `data_source` block and a `source_line` such as "Source: Limitless VGC, 8
