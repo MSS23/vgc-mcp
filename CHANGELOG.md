@@ -64,6 +64,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ignoring screens.
 
 ### Fixed
+- Limitless-backed usage tools no longer return empty spreads. When Limitless
+  answers (Reg M-D today has no Smogon file), `get_common_sets` (`top_spreads`)
+  and `get_usage_stats` (`spreads`) now fill spreads from the nearest older
+  Champions regulation's Smogon chaos file (Reg M-C), labelled in a separate
+  `spreads_data_source` block (`regulation_mismatch: true`) and
+  `spreads_source_line`, with a warning. Usage, items, abilities, moves and the
+  top-level `data_source` stay Limitless. Spreads over 32 SP per stat or 66
+  total are dropped; if that file lacks the species or the fetch fails,
+  spreads stay empty with the old note. The borrowed lookup runs inside
+  `SmogonStatsClient.preserved_session_state()`, so the session's current
+  format/month stay on the requested regulation. `scripts/verify_production.py` accepts
+  these labelled spreads (the weekly deploy check failed on empty spreads).
 - Usage data no longer silently swaps regulations. Reg M-D has no Smogon file
   yet, so M-D sessions were quietly given Reg M-C stats. Usage tools
   (`get_usage_stats`, `get_common_sets`, `get_top_pokemon`,

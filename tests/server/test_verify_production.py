@@ -95,3 +95,38 @@ def test_wait_for_revision_requires_exact_deployed_sha(monkeypatch):
     )
 
     assert health["revision"] == "expected"
+
+
+@pytest.mark.parametrize("bad", [None, "empty", "unlabelled", "no_line", "no_url"])
+def test_functional_checks_accept_labelled_limitless_spreads(monkeypatch, bad):
+    sets = {
+        "top_spreads": [{"nature": "Careful", "sps": {"hp": 32}}],
+        "data_source": {"type": "limitless"},
+        "_meta": {"source": "limitless"},
+        "spreads_data_source": {
+            "type": "smogon_chaos", "regulation": "reg_mc_champs", "regulation_mismatch": True,
+            "url": "https://www.smogon.com/stats/2026-11/chaos/gen9championsvgc2026regmc-1630.json",
+            "month": "2026-11", "format": "gen9championsvgc2026regmc", "rating": 1630},
+        "spreads_source_line": "Spreads: Smogon chaos stats, Reg M-C, Nov 2026, 1630+ cutoff.",
+    }
+    if bad == "empty":
+        sets["top_spreads"] = []
+    elif bad == "unlabelled":
+        sets["spreads_data_source"]["regulation_mismatch"] = False
+    elif bad == "no_line":
+        del sets["spreads_source_line"]
+    elif bad == "no_url":
+        del sets["spreads_data_source"]
+    damage = {"ohko_percent": 0, "details": {"outcome_distribution": [
+        {"damage": 16, "probability": .5}, {"damage": 19, "probability": .5}]}}
+    calls = []
+    def post(url, request, session_id=None):
+        calls.append(request["params"]["name"])
+        payload = sets if len(calls) == 1 else damage
+        return {"result": {"content": [{"type": "text", "text": json.dumps(payload)}]}}, Message()
+    monkeypatch.setattr(verify_production, "_post_mcp", post)
+    if bad:
+        with pytest.raises(RuntimeError):
+            verify_production.verify_functional_tools("https://example.invalid/mcp", "session")
+    else:
+        verify_production.verify_functional_tools("https://example.invalid/mcp", "session")

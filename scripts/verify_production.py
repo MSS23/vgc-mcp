@@ -107,11 +107,18 @@ def verify_functional_tools(mcp_url: str, session_id: str) -> None:
         "params": {"name": "get_common_sets", "arguments": {"pokemon_name": "incineroar"}},
     }, session_id=session_id)
     sets = _tool_payload(common)
-    meta = sets.get("_meta", {})
-    if not sets.get("top_spreads") or "/chaos/" not in meta.get("source_url", ""):
+    # Limitless-backed answers borrow spreads from an older reg's chaos file.
+    spreads_ds = sets.get("spreads_data_source")
+    meta = spreads_ds or sets.get("_meta", {})
+    url = meta.get("url" if spreads_ds else "source_url", "")
+    if not sets.get("top_spreads") or "/chaos/" not in url:
         raise RuntimeError(f"Common sets did not return sourced chaos spreads: {sets}")
-    if not all(key in meta for key in ("month", "format", "rating")):
+    if not all(meta.get(key) is not None for key in ("month", "format", "rating")):
         raise RuntimeError(f"Chaos metadata incomplete: {meta}")
+    if (sets.get("data_source") or {}).get("type") == "limitless" and not (
+        spreads_ds and spreads_ds.get("regulation_mismatch") is True and sets.get("spreads_source_line")
+    ):
+        raise RuntimeError(f"Limitless spreads not labelled with their chaos regulation: {sets}")
     paste = "Mew\nSerious Nature\n- Tackle"
     calculation, _ = _post_mcp(mcp_url, {
         "jsonrpc": "2.0", "id": 5, "method": "tools/call",

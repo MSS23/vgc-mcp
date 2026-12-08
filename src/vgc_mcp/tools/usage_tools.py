@@ -67,8 +67,10 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
 
         Returns usage percentage, common items, abilities, moves, spreads,
         and teammates. Uses the session regulation's Smogon file when it
-        exists, else Limitless tournament team lists (no spreads), else an
-        older regulation's Smogon file labelled regulation_mismatch.
+        exists, else Limitless tournament team lists (spreads then come from
+        the nearest older regulation's Smogon file, labelled in
+        `spreads_data_source`), else an older regulation's Smogon file
+        labelled regulation_mismatch.
         Always show `source_line`.
         """
         try:
@@ -76,7 +78,9 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 src = await _source(smogon, rating)
                 if src.kind == "limitless":
                     found = mh.limitless_species_usage(src, pokemon_name)
-                    return found or _not_in_lists(pokemon_name, src)
+                    if found is None:
+                        return _not_in_lists(pokemon_name, src)
+                    return await mh.fill_spreads_from_chaos(smogon, src, pokemon_name, found, "spreads", rating=rating)
                 stats_meta = src.meta
                 usage = await smogon.get_pokemon_usage(
                     pokemon_name, stats_meta.get("format"), stats_meta.get("rating"), stats_meta.get("month")
@@ -138,8 +142,9 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
         """Get the most common competitive sets for a Pokemon.
 
         Returns top items, abilities, moves, EV/SP spreads, and Tera types with
-        usage rates. Same source priority as get_usage_stats (Limitless lists
-        have no spreads). Always show `source_line`.
+        usage rates. Same source priority as get_usage_stats (under Limitless,
+        spreads come from an older regulation: show `spreads_source_line`).
+        Always show `source_line`.
         """
         try:
             src = None
@@ -149,6 +154,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                     found = mh.limitless_common_sets(src, pokemon_name)
                     if found is None:
                         return _not_in_lists(pokemon_name, src)
+                    await mh.fill_spreads_from_chaos(smogon, src, pokemon_name, found, "top_spreads", limit=5, rating=rating)
                     found["complete_sets"] = reference_sets(
                         team_manager, pokemon_name, [src.regulation]
                     ) if team_manager is not None else []

@@ -471,8 +471,14 @@ Passing `format_name` or `month` asks for Smogon directly.
 ### get_usage_stats
 
 Get Pokemon usage percentages (Smogon, or Limitless when the regulation has no
-Smogon file yet; Limitless answers have `spreads: []`, top-cut %, natures and
-an anecdotal warning under 5 appearances).
+Smogon file yet; Limitless answers have top-cut %, natures and an anecdotal
+warning under 5 appearances). Limitless lists have no Stat Points, so
+`spreads` then come from the nearest older Champions regulation's chaos file:
+each spread carries `source: "smogon_chaos"` and `regulation`, and the response
+adds `spreads_data_source` (a `smogon_chaos` block with `regulation_mismatch:
+true`, `format`, `month`, `rating`, `url`) and `spreads_source_line`. If that
+file lacks the Pokemon, `spreads` is `[]` with a `spreads_note`.
+`get_common_sets` does the same for `top_spreads` (top 5).
 
 **Parameters:**
 - `pokemon_name` (string): Pokemon to look up

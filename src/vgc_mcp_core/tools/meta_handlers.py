@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 from ..api import limitless as lt
 from ..api.smogon import SmogonStatsError
-from ..data_source import limitless_source, mismatch_warning, smogon_source, source_line
+from ..data_source import limitless_source, mismatch_warning, reg_label, smogon_source, source_line
 from ..rules.regulation_loader import get_regulation_config
 from ..rules.regulation_router import resolve_regulation
 from ..utils.errors import ErrorCodes, error_response
@@ -188,6 +188,79 @@ def limitless_common_sets(src: MetaSource, pokemon: str) -> Optional[dict[str, A
             "moves are marginal frequencies; see get_top_teams for complete lists."
         ),
     })
+
+
+def _legal_spread(spread: dict[str, Any]) -> bool:
+    """Stat Points within 32/stat and 66 total (EVs within 252/508)."""
+    for key, per_stat, total in (("sps", 32, 66), ("evs", 252, 508)):
+        alloc = spread.get(key)
+        if isinstance(alloc, dict):
+            values = list(alloc.values())
+            return all(isinstance(v, int) and 0 <= v <= per_stat for v in values) and sum(values) <= total
+    return False
+
+
+async def fill_spreads_from_chaos(
+    smogon: Any,
+    src: MetaSource,
+    pokemon_name: str,
+    result: dict[str, Any],
+    key: str,
+    limit: int = 10,
+    rating: Optional[int] = None,
+) -> dict[str, Any]:
+    """Fill a Limitless answer's empty spreads from the nearest Smogon chaos reg.
+
+    Limitless lists carry no Stat Points, so spreads come from the newest older
+    regulation's chaos file and get their own ``spreads_data_source``. Usage,
+    items, moves and the top-level source stay Limitless. Never raises: on any
+    miss the empty list and the honest note stay.
+    """
+    if src.kind != "limitless" or result.get(key):
+        return result
+    try:
+        # Borrowed lookup must not leave the session pointing at the older reg's file.
+        with smogon.preserved_session_state():
+            stats = await smogon.get_usage_stats(None, rating, None, regulation=src.regulation)
+            meta = stats.get("_meta") or {}
+            usage = await smogon.get_pokemon_usage(
+                pokemon_name, meta.get("format"), meta.get("rating"), meta.get("month")
+            )
+    except Exception:  # SmogonStatsError, network, parse: keep the Limitless answer
+        return result
+    used = meta.get("regulation_used")
+    spreads = [
+        {**s, "source": "smogon_chaos", "regulation": used}
+        for s in (usage or {}).get("spreads") or []
+        if _legal_spread(s)
+    ][:limit]
+    if not spreads:
+        return result
+    ds = smogon_source(
+        regulation=used,
+        requested_regulation=src.regulation,
+        format_name=meta.get("format"),
+        month=meta.get("month"),
+        rating=meta.get("rating"),
+    )
+    # "Spreads: Smogon chaos stats, Reg M-C, Nov 2026, 1630+ cutoff."
+    line = source_line({**ds, "regulation_mismatch": False}).replace("Source:", "Spreads:", 1)
+    if ds["regulation_mismatch"]:
+        req, got = reg_label(src.regulation), reg_label(used)
+        line = line[:-1] + f" ({req} has no Smogon stats yet; spreads are from {got} and may differ)."
+        note = (
+            f"Spreads are from {got} Smogon chaos stats ({req} has none yet), so they and their "
+            f"usage rates may differ; usage, items, abilities, moves and natures come from Limitless {req} lists."
+        )
+    else:
+        note = "Spreads are from Smogon chaos stats; everything else comes from Limitless lists."
+    result[key] = spreads
+    result["spreads_data_source"] = ds
+    result["spreads_source_line"] = line
+    result["spreads_note"] = note
+    warning = f"Spreads come from {reg_label(used)} Smogon stats, not {reg_label(src.regulation)}."
+    result["warnings"] = list(dict.fromkeys([*(result.get("warnings") or []), warning]))
+    return result
 
 
 def limitless_teammates(src: MetaSource, pokemon: str, limit: int) -> Optional[dict[str, Any]]:

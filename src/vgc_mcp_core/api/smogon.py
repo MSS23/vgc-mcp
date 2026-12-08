@@ -1,7 +1,9 @@
 """Smogon usage stats client with caching and retry logic."""
 
 import threading
-from dataclasses import dataclass
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Optional
@@ -85,6 +87,17 @@ class SmogonStatsClient:
                 state = _SmogonSessionState()
                 self._session_states[config] = state
             return state
+
+    @contextmanager
+    def preserved_session_state(self) -> Iterator[None]:
+        """Run side lookups (e.g. another reg's file) without changing this
+        session's current format/month or data-freshness notices."""
+        state = self._session_state()
+        saved = replace(state)
+        try:
+            yield
+        finally:
+            state.__dict__.update(vars(saved))
 
     def requested_regulation(self) -> str:
         """Regulation the caller is playing: the session's, else the one this
