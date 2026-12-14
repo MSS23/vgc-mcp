@@ -64,6 +64,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   labelled source.
 
 ### Fixed
+- Core tool descriptions stay under 700 chars on Python 3.11/3.12, which keep
+  docstring indentation (3.13 strips it): `calculate_damage_output`,
+  `compare_speed` and `prepare_team` were 781/730/775 there.
+- Pikalytics parser handles the page's markdown bold (`**Top on ladder**:`,
+  `| **Data Updated** | ... |`; also one matched `*`, `__` or `_` wrapper, a
+  colon inside the wrapper, and plain labels; mixed wrappers are rejected). The
+  live page never matched before, so Reg M-D spreads silently fell back to the
+  borrowed Reg M-C chaos spreads.
 - `prepare_team` works on Reg M-D (no chaos file): opponents from Limitless
   lists with spreads from the labelled spreads source; Champions pastes
   without SPs lines are filled and listed in assumptions.

@@ -91,17 +91,15 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
     ) -> CalcResultDict:
         """Damage range, % HP and KO verdict for one move: the main damage tool.
 
-        Use for "Does X OHKO Y?", "Can X survive Y?" and "How much does X's move
-        do to Y?". Handles Tera (non-Champions regulations only), items, abilities (Ruin abilities
-        still apply on crits), weather, terrain, screens, Helping Hand, Friend
-        Guard, stat stages, multi-hit, crits, spread moves and prior chip
-        (`defender_starting_hp_percent`) and Last Respects
-        (`fainted_allies`, see `move_note`).
+        For "Does X OHKO Y?", "Can X survive Y?". Handles Tera (non-Champions
+        only), items, abilities (Ruin still applies on crits), weather,
+        terrain, screens, Helping Hand, Friend Guard, stages, multi-hit,
+        crits, spread moves, prior chip (`defender_starting_hp_percent`) and
+        Last Respects (`fainted_allies`, see `move_note`).
 
-        Unset natures/EVs default to the top Smogon spreads; the defender is
-        checked against its top 3 spreads. Always show `attacker_spread` so the
-        user sees what was assumed. To find a spread rather than check one, use
-        find_survival_evs.
+        Unset natures/EVs use the top Smogon spreads; the defender is checked
+        against its top 3. Always show `attacker_spread`. To find a spread,
+        use find_survival_evs.
         """
         return await damage_handlers.calculate_damage_output(
             pokeapi,

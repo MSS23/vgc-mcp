@@ -25,6 +25,28 @@ Top on ladder: Adamant nature (52.9%), 2 HP / 32 Atk / 32 Spe SP spread (33.1%),
 """
 
 
+# The live page renders markdown bold on its labels (checked in production, 14 Dec 2026).
+# The two bold lines are verbatim; the other rows match the plain excerpt above.
+BASCULEGION_AI_BOLD = """# Basculegion - gen9championsvgc2026regmd
+
+| Field | Value |
+|-------|-------|
+| **Format** | gen9championsvgc2026regmd |
+| **Data Updated** | 2026-12-11 |
+
+## Overview
+
+**Top on ladder**: Adamant nature (52.9%), 2 HP / 32 Atk / 32 Spe SP spread (33.1%), from in-game ranked data captured 2026-12-11.
+
+## Moves
+- Last Respects: 96.1%
+"""
+
+# What the regexes shipped in 1.1.0 matched: plain labels only.
+OLD_TOP_LINE = r"Top on ladder:\s*(?P<nature>[A-Za-z]+) nature"
+OLD_UPDATED = r"\|\s*Data Updated\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|"
+
+
 def _client(handler, clock=None):
     return pk.PikalyticsClient(transport=httpx.MockTransport(handler), clock=clock or (lambda: 0.0))
 
@@ -127,3 +149,59 @@ async def test_locks_are_dropped_after_fetches():
     await asyncio.gather(*(client.top_spread(FMT, name) for name in ["A", "A", "B", "C"] * 3))
     assert client._locks == {} and client._lock_users == {}
     assert client.requests_made == 4  # Basculegion, A, B, C: one each
+
+
+def test_parse_live_bold_page():
+    import re
+
+    # The 1.1.0 regexes miss the live page, so this test would have failed then.
+    assert re.search(OLD_TOP_LINE, BASCULEGION_AI_BOLD) is None
+    assert re.search(OLD_UPDATED, BASCULEGION_AI_BOLD) is None
+    assert pk.parse_ai_page(BASCULEGION_AI_BOLD) == pk.parse_ai_page(BASCULEGION_AI)
+    top = pk.parse_ai_page(BASCULEGION_AI_BOLD)
+    assert top["spread_string"] == "Adamant:2/32/0/0/0/32"
+    assert top["captured"] == "2026-12-11" and top["data_updated"] == "2026-12-11"
+
+
+@pytest.mark.parametrize("label", [
+    "Top on ladder:", "**Top on ladder**:", "**Top on ladder:**", "*Top on ladder*:", "_Top on ladder_:", "__Top on ladder__:",
+])
+@pytest.mark.parametrize("updated", [
+    "| Data Updated | 2026-12-11 |", "| **Data Updated** | 2026-12-11 |", "| _Data Updated_ | 2026-12-11 |",
+    "Data Updated: 2026-12-11", "**Data Updated**: 2026-12-11", "**Data Updated:** 2026-12-11",
+])
+def test_parse_tolerates_markdown_emphasis(label, updated):
+    page = f"{updated}\n\n{label} Adamant nature (52.9%), 2 HP / 32 Atk / 32 Spe SP spread (33.1%)"
+    top = pk.parse_ai_page(page)
+    assert top["alloc"]["attack"] == 32 and top["data_updated"] == "2026-12-11"
+
+
+LINE = "Adamant nature (52.9%), 2 HP / 32 Atk / 32 Spe SP spread (33.1%)"
+
+
+@pytest.mark.parametrize("label", [
+    "*_Top on ladder**:", "**Top on ladder*:", "*Top on ladder**:", "_Top on ladder*:",
+    "__Top on ladder_:", "***Top on ladder***:", "**Top on ladder:*", "*_Top on ladder_*:",
+])
+def test_parse_rejects_mismatched_wrappers(label):
+    assert pk.parse_ai_page(f"{label} {LINE}") is None
+
+
+@pytest.mark.parametrize("updated", [
+    "| *_Data Updated** | 2026-12-11 |", "| **Data Updated* | 2026-12-11 |", "**Data Updated_: 2026-12-11",
+    "_Data Updated__: 2026-12-11", "**Data Updated:* 2026-12-11",
+])
+def test_data_updated_rejects_mismatched_wrappers(updated):
+    top = pk.parse_ai_page(f"{updated}\n\nTop on ladder: {LINE}")
+    assert top is not None and top["data_updated"] is None
+
+
+@pytest.mark.parametrize("spread", ["33 HP / 32 Atk", "32 HP / 32 Atk / 32 Spe", "4 HP / 8 HP / 32 Atk"])
+def test_bold_page_keeps_validation(spread):
+    assert pk.parse_ai_page(f"**Top on ladder**: Adamant nature (52.9%), {spread} SP spread (10%)") is None
+
+
+async def test_live_bold_page_through_the_client():
+    client = _client(lambda r: httpx.Response(200, text=BASCULEGION_AI_BOLD))
+    top = await client.top_spread(FMT, "Basculegion")
+    assert top is not None and top["nature"] == "Adamant" and top["data_updated"] == "2026-12-11"
