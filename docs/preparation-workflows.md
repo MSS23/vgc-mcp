@@ -70,6 +70,17 @@ Reports lock month, format and cutoff across their opponent fetches, keep
 configured BO3/BO1 fallbacks within the selected regulation, and flag sources
 older than two months. The data can be historical when a regulation is inactive.
 
+A regulation with no chaos file yet (Reg M-D today) takes opponents from
+Limitless team lists instead (`source.kind: "limitless"`), with spreads from
+the labelled spreads source (Pikalytics' same-reg ladder first, then the
+nearest older reg's chaos file, `spreads_source_lines`). A Champions paste with
+no SPs lines is filled from the most common spread (same nature preferred) and
+each fill is listed in `assumptions`. Speed tiers and `faster` flags use
+effective Speed (Mega form for a held stone, Choice Scarf), each matchup has a
+`speed` block with a Choice Scarf `item_note`, and physical attacks into an
+Intimidate user are calculated at -1. The PDF export still labels the source
+line "Chaos usage" for a Limitless report.
+
 Chaos gives **marginal frequencies**, not the joint usage of a complete set.
 Generated opponents therefore report `kind: usage_components`. The nature and
 allocation are drawn from an observed spread entry; item, ability and moves are

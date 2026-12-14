@@ -97,12 +97,20 @@ def register_speed_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional[
         target_pokemon: Annotated[str, Field(description="The target Pokemon to compare against", min_length=1)],
         nature: Annotated[str, Field(description="Your Pokemon's nature (ignored if speed_stat is provided)")] = "serious",
         speed_evs: Annotated[Union[Annotated[int, Field(ge=0, le=252)], str], Field(description="Speed EVs (0-252), or Stat Points (0-32) in Champions; also accepts the full 'HP/Atk/Def/SpA/SpD/Spe' slash string (its Spe value is used). Ignored if speed_stat is provided")] = 0,
-        speed_stat: Annotated[Optional[int], Field(description="Your Pokemon's final Speed stat (overrides the nature/EVs calculation)")] = None
+        speed_stat: Annotated[Optional[int], Field(description="Your Pokemon's final Speed stat (overrides the nature/EVs calculation)")] = None,
+        item: Annotated[Optional[str], Field(description="Your item: Choice Scarf (x1.5), Iron Ball (x0.5), or a Mega Stone (uses the Mega's Speed)")] = None,
+        ability: Annotated[Optional[str], Field(description="Your ability, if it changes Speed")] = None,
+        mega: Annotated[Optional[bool], Field(description="True if your Pokemon Mega Evolves; omit to decide from its name or Mega Stone")] = None,
+        tailwind: Annotated[bool, Field(description="Your side has Tailwind (x2)")] = False,
     ) -> CalcResultDict:
         """Analyze what percentage of a target Pokemon's common spreads you outspeed.
 
-        Uses real Smogon usage data when available, falling back to hardcoded
-        meta speed tiers and then calculated standard spreads.
+        Your Speed is effective Speed: Mega form, Choice Scarf, ability and
+        Tailwind apply. Target spreads come from Smogon usage, else the
+        labelled meta spreads source (Champions regs with no chaos file yet),
+        else meta speed tiers, else calculated standard spreads. When the
+        target's meta holds Choice Scarf, ``scenarios`` gives the shares with
+        and without it. Trick Room reverses the order; use compare_speed for it.
         """
         result = await speed_handlers.analyze_outspeed_probability(
             pokeapi,
@@ -112,5 +120,9 @@ def register_speed_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional[
             nature=nature,
             speed_evs=speed_evs,
             speed_stat=speed_stat,
+            item=item,
+            ability=ability,
+            mega=mega,
+            tailwind=tailwind,
         )
         return await speed_handlers.outspeed_contract(result, smogon)

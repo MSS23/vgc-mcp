@@ -779,41 +779,29 @@ def calculate_damage(..., is_burned: bool = False):
     return damage
 ```
 
+**Speed is one rule set.** Any new speed comparison calls
+`calc/effective_speed.py::effective_speed` (Mega form for a held Mega Stone,
+Choice Scarf, Iron Ball, Tailwind, paralysis, stages, Swift Swim and the other
+weather/terrain abilities, Unburden, Quick Feet) and `move_order` for Trick
+Room. Never compare raw Speed stats.
+
 ### 3. Adding a New Data Source
 
-**Example: Add support for Pikalytics data**
+**Example: the Pikalytics ladder client** (`vgc_mcp_core/api/pikalytics.py`)
 
-**Step 1: Create API client**
-
-```python
-# api/pikalytics.py
-import httpx
-from .cache import cached_get
-
-class PikalyticsClient:
-    BASE_URL = "https://pikalytics.com/api"
-
-    async def get_usage(self, format: str = "vgc2024"):
-        """Fetch usage data from Pikalytics."""
-        key = f"pikalytics:usage:{format}"
-        return cached_get(
-            key,
-            lambda: httpx.get(f"{self.BASE_URL}/{format}/usage").json(),
-            ttl=86400  # 1 day
-        )
-```
-
-**Step 2: Use in tools**
-
-```python
-# tools/usage_tools.py
-pikalytics = PikalyticsClient()
-
-@mcp.tool()
-async def get_pikalytics_usage(format: str = "vgc2024"):
-    """Get Pokemon usage data from Pikalytics."""
-    return await pikalytics.get_usage(format)
-```
+1. One client class over `httpx.AsyncClient` with an injectable `transport`
+   and `clock`, so tests never hit the network or wait on real time.
+2. Read only a documented endpoint (`/ai/pokedex/{format}/{species}`), with a
+   short timeout and an in-memory cache (6 h for a hit, 1 h for a miss) and
+   one request in flight per key.
+3. Never raise into tools: a 404, timeout, parse miss or illegal spread
+   returns None, and the caller falls through to the next source.
+4. Label everything the source answered (`source`, `regulation`, a
+   `spreads_source_line` with the source's required attribution, format,
+   capture date and link).
+5. Expose `get_*_client()` / `set_*_client()` and install an offline client
+   in `tests/conftest.py` (an autouse fixture, like Limitless and Pikalytics).
+   Production code must not detect pytest.
 
 ### 4. Testing New Tools
 

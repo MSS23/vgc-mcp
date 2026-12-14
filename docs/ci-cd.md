@@ -218,6 +218,20 @@ Checks Smogon's stats listing for a format `regulations.json` does not know and
 opens a PR with a provisional entry. It no longer runs on a schedule: start it
 from the Actions tab (`workflow_dispatch`) after Smogon posts a month's stats.
 
+### `wake.yml` — morning wake-up
+
+Two scheduled runs (`40 6 * * *` and `55 6 * * *` UTC, plus manual dispatch)
+GET `/health` with retries and then require a 200, so the free Render instance
+is awake before the morning. No checkout, `permissions: {}`, 4-minute timeout.
+
+### `publish-mcp.yml` — MCP Registry, manual only
+
+Publishes `server.json` to the official MCP Registry with GitHub OIDC (no
+secrets). It downloads `mcp-publisher` at a pinned version and verifies its
+signature with cosign before use. Run it from the Actions tab only after
+bumping the version: a published version cannot be reused, and
+`server.json`'s `version` must equal `pyproject.toml`'s.
+
 ### Keep-alive (removed)
 
 `keep-alive.yml` pinged `/health` around the clock with chained ~6-hour runs.

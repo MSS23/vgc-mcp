@@ -529,6 +529,35 @@ def mon_matches(mon: dict[str, Any], query: str, include_megas: bool = True) -> 
     return q in (species, root, _slug(mon["name"]), _parse_display_name(mon["name"]))
 
 
+def resolve_query(snapshot: dict[str, Any], query: str) -> dict[str, Any]:
+    """Map a user name onto the entry the lists actually hold.
+
+    Returns ``{"query", "resolved_from", "did_you_mean", "species", "mega_id"}``.
+    "Floette" / "Floette-Eternal" resolve to "Mega Floette" when every Floette
+    in the sample holds Floettite; "Raichu-Mega-Y" and "Mega Raichu Y" are the
+    same entry. A plain name with an exact plain entry stays plain; one that
+    only matches several Megas returns them in ``did_you_mean``.
+    """
+    mons = [m for team in snapshot.get("lists") or [] for m in team["mons"]]
+    q, is_mega, _ = _query_keys(query)
+    exact = next((m for m in mons if mon_matches(m, query, include_megas=False)), None)
+    if exact is not None:
+        return {"query": query, "resolved_from": None, "did_you_mean": [],
+                "species": exact["species"], "mega_id": exact["mega_id"] if is_mega else None}
+    if is_mega:
+        root = q.split("-mega")[0].split("-")[0]
+        hits = [m for m in mons if m["mega_id"] and m["species"].split("-")[0] == root]
+    else:
+        hits = [m for m in mons if mon_matches(m, query)]
+    keys = list(dict.fromkeys(entry_key(m) for m in hits))
+    if len(keys) == 1:
+        first = hits[0]
+        same = keys[0] == query or _query_keys(keys[0])[0] == q
+        return {"query": keys[0], "resolved_from": None if same else query, "did_you_mean": [],
+                "species": first["species"], "mega_id": first["mega_id"]}
+    return {"query": query, "resolved_from": None, "did_you_mean": keys[:5], "species": None, "mega_id": None}
+
+
 def species_summary(snapshot: dict[str, Any], pokemon: str) -> Optional[dict[str, Any]]:
     """Per-species usage built from team lists, or None if never seen."""
     lists = snapshot.get("lists") or []

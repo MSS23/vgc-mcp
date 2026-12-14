@@ -1889,7 +1889,9 @@ def register_render_tools(
                     nature = Nature(e.nature.lower())
                 except ValueError:
                     return _error(error_response(ErrorCodes.INVALID_NATURE, f"Invalid nature: {e.nature}"))
-                base = await pokeapi.get_base_stats(e.name)
+                # A held Mega Stone battles at the Mega form's Speed (Gen 7+ rule).
+                from vgc_mcp_core.calc.effective_speed import mega_form
+                base = await pokeapi.get_base_stats(mega_form(e.name, e.item) or e.name)
                 try:  # types only colour the monogram; never fail the ladder over them
                     types = list(await pokeapi.get_pokemon_types(e.name))
                 except Exception as exc:  # noqa: BLE001

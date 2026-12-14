@@ -87,14 +87,16 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         friend_guard: Annotated[bool, Field(description="True if ally has Friend Guard ability (reduces damage to 0.75x)")] = False,
         defender_starting_hp_percent: Annotated[float, Field(description="Defender's HP at the moment of the hit (0.1-100). Use this to model prior chip damage — e.g. 90.0 if defender has taken one Life Orb chip (10%), 75.0 if it lost a Sitrus to a previous hit. Affects KO computation only; damage rolls themselves are unchanged.")] = 100.0,
         attacker_starting_hp_percent: Annotated[float, Field(description="Attacker's HP %, used only for Multiscale / Shadow Shield activation checks (these abilities halve damage at full HP). Default 100.0 (full HP).")] = 100.0,
+        fainted_allies: Annotated[Optional[int], Field(ge=0, le=5, description="Last Respects only: the attacker's fainted party members (BP = 50 + 50 per ally, max 300). Omit to also get the 0-3 fainted ranges.")] = None,
     ) -> CalcResultDict:
         """Damage range, % HP and KO verdict for one move: the main damage tool.
 
         Use for "Does X OHKO Y?", "Can X survive Y?" and "How much does X's move
-        do to Y?". Handles Tera (both sides), items, abilities (Ruin abilities
+        do to Y?". Handles Tera (non-Champions regulations only), items, abilities (Ruin abilities
         still apply on crits), weather, terrain, screens, Helping Hand, Friend
         Guard, stat stages, multi-hit, crits, spread moves and prior chip
-        (`defender_starting_hp_percent`).
+        (`defender_starting_hp_percent`) and Last Respects
+        (`fainted_allies`, see `move_note`).
 
         Unset natures/EVs default to the top Smogon spreads; the defender is
         checked against its top 3 spreads. Always show `attacker_spread` so the
@@ -154,6 +156,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             friend_guard=friend_guard,
             defender_starting_hp_percent=defender_starting_hp_percent,
             attacker_starting_hp_percent=attacker_starting_hp_percent,
+            fainted_allies=fainted_allies,
         )
 
     @mcp.tool(

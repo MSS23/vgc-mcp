@@ -390,10 +390,12 @@ def create_http_app():
     from starlette.applications import Starlette
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
+    from starlette.requests import Request
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Mount, Route
 
-    from .http_middleware import SessionTolerantMCP
+    from . import telemetry
+    from .http_middleware import LegacyDiscoverMiddleware, SessionTolerantMCP
 
     # Create SSE transport - note the trailing slash for Mount compatibility
     sse = SseServerTransport("/messages/")
@@ -452,6 +454,10 @@ def create_http_app():
             "uptime_seconds": int((datetime.now(timezone.utc) - started).total_seconds()),
         })
 
+    async def stats(request: Request) -> JSONResponse:
+        """Tool-call counts and timings since start (no user content)."""
+        return JSONResponse(telemetry.snapshot())
+
     async def root(request):
         """Root endpoint with server info."""
         import importlib.metadata
@@ -473,6 +479,7 @@ def create_http_app():
                 "mcp_full": "/mcp/full",
                 "sse": "/sse",
                 "health": "/health",
+                "stats": "/stats",
                 "messages": "/messages/"
             },
             "connect": "Use /mcp (Streamable HTTP) in MCP clients, or /mcp/full "
@@ -509,6 +516,9 @@ def create_http_app():
     mcp._session_manager = None
     mcp_core._session_manager = None
     full_app = mcp.streamable_http_app()
+    # One log line + /stats aggregates per tool call (names and timings only).
+    telemetry.instrument(mcp, "full")
+    telemetry.instrument(mcp_core, "core")
     if served_mcp is mcp_core:
         streamable_app = mcp_core.streamable_http_app()
         mcp_routes = [*streamable_app.routes, *full_app.routes]
@@ -552,6 +562,7 @@ def create_http_app():
         routes=[
             Route("/", endpoint=root, methods=["GET"]),
             Route("/health", endpoint=health_check, methods=["GET"]),
+            Route("/stats", endpoint=stats, methods=["GET"]),
             # GET /sse = legacy HTTP+SSE handshake. POST /sse = a
             # streamable-HTTP client pointed at the legacy URL — forward it
             # to the /mcp handler instead of 405ing (see StreamableHTTPCompat).
@@ -566,6 +577,7 @@ def create_http_app():
         ],
         middleware=[
             *_build_middleware(CORSMiddleware, Middleware),
+            Middleware(LegacyDiscoverMiddleware, paths=rescue_routes.keys()),
             Middleware(SessionTolerantMCP, routes=rescue_routes),
         ],
         lifespan=lifespan,

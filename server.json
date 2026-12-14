@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.MSS23/vgc-mcp",
+  "title": "vgc-mcp: Pokémon VGC Coach",
+  "description": "Showdown-accurate Pokémon VGC damage calcs, spreads, speed tiers, team checks and meta data.",
+  "repository": {
+    "url": "https://github.com/MSS23/vgc-mcp",
+    "source": "github"
+  },
+  "version": "1.1.0",
+  "websiteUrl": "https://github.com/MSS23/vgc-mcp",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://vgc-mcp.onrender.com/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://vgc-mcp.onrender.com/mcp/full"
+    },
+    {
+      "type": "sse",
+      "url": "https://vgc-mcp.onrender.com/sse"
+    }
+  ]
+}

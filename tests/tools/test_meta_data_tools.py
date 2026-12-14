@@ -393,3 +393,137 @@ async def test_borrowed_spreads_leave_session_format_untouched(md_session):
     assert again["data_source"]["type"] == "limitless"
     assert again["_meta"]["regulation_used"] == "reg_md_champs"
     assert again["_meta"]["regulation_mismatch"] is False
+
+
+# ---------- Pikalytics same-regulation ladder spreads ----------
+
+from vgc_mcp_core.api import pikalytics as pk  # noqa: E402
+
+PIKA_INCIN = (
+    "| Data Updated | 2026-12-11 |\n"
+    "Top on ladder: Careful nature (40.0%), 32 HP / 2 Atk / 32 SpD SP spread (20.5%), "
+    "from in-game ranked data captured 2026-12-11.\n"
+)
+
+
+@pytest.fixture
+def pika():
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path.endswith("/Incineroar"):
+            return httpx.Response(200, text=PIKA_INCIN)
+        return httpx.Response(404)
+
+    pk.set_pikalytics_client(pk.PikalyticsClient(transport=httpx.MockTransport(handler)))
+    yield calls
+    pk.set_pikalytics_client(None)
+
+
+async def test_pikalytics_spread_first_then_borrowed_chaos(md_session, pika):
+    _limitless()
+    smogon = _smogon({MC_FMT})
+    before = (smogon.current_format, smogon.current_month)
+    sets = await _tools(smogon)["get_common_sets"](pokemon_name="incineroar")
+    first, second = sets["top_spreads"]
+    assert first["source"] == "pikalytics_ladder" and first["regulation"] == "reg_md_champs"
+    assert first["spread_string"] == "Careful:32/2/0/0/32/0" and first["usage"] == 20.5
+    assert first["sps"]["hp"] == 32 and "not an observed set" in first["pairing_note"]
+    assert second["source"] == "smogon_chaos" and second["regulation"] == "reg_mc_champs"
+    ds = sets["spreads_data_source"]
+    assert ds == {
+        "type": "pikalytics_ladder", "regulation": "reg_md_champs", "requested_regulation": "reg_md_champs",
+        "format": MD_FMT, "species": "Incineroar", "captured": "2026-12-11", "data_updated": "2026-12-11",
+        "url": f"https://www.pikalytics.com/ai/pokedex/{MD_FMT}/Incineroar",
+        "page_url": f"https://www.pikalytics.com/pokedex/{MD_FMT}/Incineroar",
+        "regulation_mismatch": False, "attribution": "According to Pikalytics",
+    }
+    assert [d["type"] for d in sets["spreads_data_sources"]] == ["pikalytics_ladder", "smogon_chaos"]
+    assert sets["spreads_data_sources"][1]["regulation_mismatch"] is True
+    line = sets["spreads_source_line"]
+    assert line.startswith("Spreads: According to Pikalytics, Reg M-D in-game ranked ladder")
+    assert "captured 2026-12-11" in line and "Reg M-C" in line
+    assert "Later spreads are from Reg M-C" in sets["spreads_note"]
+    assert any("Later spreads come from Reg M-C" in w for w in sets["warnings"])
+    assert sets["source_line"].startswith("Source: Limitless VGC")
+    assert (smogon.current_format, smogon.current_month) == before
+    assert pika == [f"/ai/pokedex/{MD_FMT}/Incineroar"]
+
+
+async def test_pikalytics_only_when_no_chaos(md_session, pika):
+    _limitless()
+    usage = await _tools(_smogon(set()))["get_usage_stats"](pokemon_name="incineroar")
+    assert [s["source"] for s in usage["spreads"]] == ["pikalytics_ladder"]
+    assert usage["spreads_data_sources"] == [usage["spreads_data_source"]]
+    assert usage["spreads_data_source"]["regulation_mismatch"] is False
+    assert "Reg M-C" not in usage["spreads_source_line"]
+    assert not any("Spreads come from" in w for w in usage["warnings"])
+
+
+async def test_pikalytics_miss_keeps_borrowed_chaos(md_session, pika):
+    _limitless()
+    sets = await _tools(_smogon({MC_FMT}))["get_common_sets"](pokemon_name="garchomp")  # 404 + not in chaos
+    assert sets["top_spreads"] == [] and "spreads_data_source" not in sets
+
+
+# ---------- name resolution ----------
+
+FLOETTE = _mon("floette", "Floette-Eternal", "Floettite", "Flower Veil", "Modest", ["Light of Ruin", "Moonblast"])
+RAICHU_X = _mon("raichu", "Raichu", "Raichunite X", "Lightning Rod", "Timid", ["Thunderbolt"])
+RAICHU_Y = _mon("raichu", "Raichu", "Raichunite Y", "Lightning Rod", "Timid", ["Thunderbolt"])
+
+
+@pytest.mark.parametrize("name", ["floette", "Floette", "Floette-Eternal", "floette eternal", "Floette-Mega"])
+async def test_plain_floette_resolves_to_mega(md_session, name):
+    _limitless(teams_per_event=(TEAM_A + [FLOETTE], TEAM_B))
+    tools = _tools(_smogon(set()))
+    sets = await tools["get_common_sets"](pokemon_name=name)
+    assert sets["pokemon"] == "Mega Floette", sets
+    assert sets["usage_percent"] == 50.0
+    assert sets.get("resolved_from") == (None if name == "Floette-Mega" else name)
+    usage = await tools["get_usage_stats"](pokemon_name=name)
+    assert usage["name"] == "Mega Floette"
+    teams = await tools["get_top_teams"](pokemon=name)
+    assert teams["appearances"] == 3 and teams["pokemon"] == "Mega Floette"
+
+
+async def test_mega_raichu_names_and_did_you_mean(md_session):
+    _limitless(teams_per_event=(TEAM_A + [RAICHU_X], TEAM_B + [RAICHU_Y]))
+    tools = _tools(_smogon(set()))
+    for name in ("Raichu-Mega-Y", "Mega Raichu Y", "mega-raichu-y"):
+        sets = await tools["get_common_sets"](pokemon_name=name)
+        assert sets["pokemon"] == "Mega Raichu Y", sets
+    amb = await tools["get_common_sets"](pokemon_name="raichu")
+    assert amb["error"] == "pokemon_not_found"
+    assert amb["did_you_mean"] == ["Mega Raichu X", "Mega Raichu Y"]
+    assert (await tools["get_usage_stats"](pokemon_name="raichu"))["did_you_mean"]
+    assert (await tools["suggest_teammates"](pokemon_name="raichu"))["did_you_mean"]
+
+
+async def test_plain_entry_wins_over_megas(md_session):
+    plain = _mon("raichu", "Raichu", "Focus Sash", "Lightning Rod", "Timid", ["Fake Out"])
+    _limitless(teams_per_event=(TEAM_A + [RAICHU_Y], TEAM_B + [plain]))
+    sets = await _tools(_smogon(set()))["get_common_sets"](pokemon_name="raichu")
+    assert sets["pokemon"] == "Raichu" and "resolved_from" not in sets
+    assert sets["top_items"] == [{"name": "Focus Sash", "usage": 100.0}]
+
+
+async def test_pikalytics_tries_mega_then_base_name(md_session):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path.rsplit("/", 1)[-1])
+        if request.url.path.endswith("/Floette-Eternal"):
+            return httpx.Response(200, text=PIKA_INCIN.replace("Careful", "Modest"))
+        return httpx.Response(404)
+
+    pk.set_pikalytics_client(pk.PikalyticsClient(transport=httpx.MockTransport(handler)))
+    try:
+        _limitless(teams_per_event=(TEAM_A + [FLOETTE], TEAM_B))
+        sets = await _tools(_smogon(set()))["get_common_sets"](pokemon_name="floette")
+    finally:
+        pk.set_pikalytics_client(None)
+    assert calls == ["Floette-Mega", "Floette-Eternal"]
+    assert sets["top_spreads"][0]["nature"] == "Modest"
+    assert sets["spreads_data_source"]["species"] == "Floette-Eternal"

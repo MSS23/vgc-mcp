@@ -256,3 +256,111 @@ def _log_rescue(reason: str, method: str, user_agent: str) -> None:
     from vgc_mcp_core.config import logger
 
     logger.info("session-rescue reason=%s method=%r ua=%r", reason, method[:120], user_agent[:120])
+
+
+class LegacyDiscoverMiddleware:
+    """Answer MCP 2026-07-28 ``server/discover`` with "Method not found".
+
+    Claude's connector probes ``server/discover`` before ``initialize``. The
+    SDK pinned here predates that revision and answered 400, which costs a
+    failed round trip (7-17 s on a cold start). A server that predates the
+    revision must answer JSON-RPC -32601 so the client falls back to
+    ``initialize``; this does that, listing the handshake revisions the SDK
+    supports and never advertising 2026-07-28.
+
+    Only a lone ``server/discover`` request (not a batch, not a notification)
+    POSTed to one of ``paths`` is answered here, with or without a session
+    id. Everything else is replayed to the app unchanged.
+    """
+
+    METHOD = "server/discover"
+
+    def __init__(self, app: ASGIApp, paths: Iterable[str]) -> None:
+        self.app = app
+        self.paths = set(paths)
+
+    async def __call__(self, scope: dict[str, Any], receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method") != "POST" or scope.get("path") not in self.paths:
+            return await self.app(scope, receive, send)
+
+        chunks = []
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunks.append(message.get("body", b""))
+            if not message.get("more_body"):
+                break
+        body = b"".join(chunks)
+
+        request = _lone_discover(body)
+        if request is None:
+            replayed = False
+
+            async def replay() -> dict[str, Any]:
+                nonlocal replayed
+                if not replayed:
+                    replayed = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return await receive()
+
+            return await self.app(scope, replay, send)
+
+        import json
+
+        from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
+
+        from vgc_mcp_core.config import logger
+
+        headers = dict(scope.get("headers") or [])
+        user_agent = headers.get(b"user-agent", b"").decode("latin-1")
+        logger.info("discover-legacy ua=%r", user_agent[:120])
+        payload = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": request["id"],
+                "error": {
+                    "code": -32601,
+                    "message": (
+                        "Method not found: server/discover (this server speaks MCP "
+                        f"{SUPPORTED_PROTOCOL_VERSIONS[-1]} and earlier; use initialize)"
+                    ),
+                    "data": {"supportedVersions": list(SUPPORTED_PROTOCOL_VERSIONS)},
+                },
+            }
+        )
+        # Same framing choice as the SDK's default (json_response=False):
+        # an SSE stream when the client accepts one, else plain JSON.
+        if b"text/event-stream" in headers.get(b"accept", b""):
+            content_type, out = b"text/event-stream", f"event: message\ndata: {payload}\n\n".encode()
+        else:
+            content_type, out = b"application/json", payload.encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [(b"content-type", content_type), (b"content-length", str(len(out)).encode())],
+            }
+        )
+        await send({"type": "http.response.body", "body": out})
+
+
+def _lone_discover(body: bytes) -> dict[str, Any] | None:
+    """The request dict if ``body`` is one ``server/discover`` request, else None."""
+    import json
+
+    if b"server/discover" not in body:
+        return None
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or payload.get("jsonrpc") != "2.0":
+        return None
+    if payload.get("method") != LegacyDiscoverMiddleware.METHOD:
+        return None
+    request_id = payload.get("id")
+    # JSON-RPC ids are strings or numbers; bool is an int subclass, so exclude it.
+    if isinstance(request_id, bool) or not isinstance(request_id, (str, int)):
+        return None
+    return payload

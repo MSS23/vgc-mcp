@@ -279,7 +279,7 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 - **`analyze_team_tailwind`** — Analyze how the current team performs with Tailwind active.
 - **`analyze_team_trick_room`** — Analyze how the current team performs under Trick Room.
 - **`calculate_speed_after_modifier`** — Calculate what a speed stat becomes after various modifiers.
-- **`compare_speed`** ★ — Compare speed between two Pokemon to determine who moves first.
+- **`compare_speed`** ★ — Compare two Pokemon's in-battle Speed and say who moves first.
 - **`find_speed_benchmark`** — Find what Pokemon/spreads hit a specific speed stat.
 - **`find_speed_evs_to_outspeed`** ★ — Find minimum Speed EVs needed to reach or exceed a target Speed stat.
 - **`get_full_speed_analysis`** — Get comprehensive speed control analysis for the current team.
