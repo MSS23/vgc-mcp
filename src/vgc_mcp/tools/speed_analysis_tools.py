@@ -76,14 +76,12 @@ def register_speed_analysis_tools(mcp: FastMCP, pokeapi: PokeAPIClient, team_man
     ) -> CalcResultDict:
         """Compare two Pokemon's in-battle Speed and say who moves first.
 
-        Uses effective Speed: the Mega form's Speed when a Pokemon holds its
-        Mega Stone (or is named as a Mega), Choice Scarf, Tailwind, paralysis,
-        stat stages and weather/terrain Speed abilities; Trick Room reverses
-        the order. A side whose nature, Speed or item is omitted is filled
-        from the meta's most common set (labelled in ``assumptions``), and
-        ``scenarios`` shows the result with and without Choice Scarf when
-        that species' meta holds one. Returns both spreads, base/final Speed,
-        multipliers, ``moves_first`` and a headline. In Champions sessions
+        Effective Speed: Mega form for a held Mega Stone or Mega name,
+        Choice Scarf, Tailwind, paralysis, stages, weather/terrain abilities;
+        Trick Room reverses the order. An omitted nature, Speed or item is
+        filled from the meta's most common set (``assumptions``);
+        ``scenarios`` shows with/without Choice Scarf. Returns both spreads,
+        final Speed, multipliers, ``moves_first``, headline. Champions:
         ``*_speed_evs`` are Stat Points (0-32).
         """
         return await speed_handlers.compare_speed_handler(
