@@ -112,8 +112,13 @@ def register_preparation_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Smo
     ) -> dict[str, Any]:
         """Prepare a Showdown team or current session team in one MCP call.
 
-        Returns rules checks, speed tiers, offensive/defensive threat comparisons,
-        dated chaos sources, a Markdown report and paste. Optional benchmarks_by_slot
+        Returns rules checks, effective-Speed tiers (Mega form, Choice Scarf),
+        offensive/defensive threat comparisons with per-matchup Speed and
+        Choice Scarf notes, labelled sources, a Markdown report and paste.
+        Regulations with no Smogon chaos file (Reg M-D) use Limitless team
+        lists with spreads from the labelled spreads source. A Champions
+        paste may omit SPs lines: each set's SPs are filled from its most
+        common spread and listed in assumptions. Optional benchmarks_by_slot
         (one-based slots) adds three verified spread alternatives per requested slot.
         Optional export returns file data for the MCP client; does not change the team.
         """

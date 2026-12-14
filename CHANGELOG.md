@@ -13,6 +13,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
+### Added
+- `calc/effective_speed.py`, one Speed rule set: Mega form Speed when a
+  Pokemon holds its Mega Stone, Choice Scarf, Iron Ball, Tailwind, paralysis,
+  stat stages, Swift Swim/Chlorophyll/Sand Rush/Slush Rush/Surge
+  Surfer/Unburden/Quick Feet; Trick Room as move order. Paralysis floors like
+  Showdown (`floor(spe * 50 / 100)`, 143 -> 71).
+- Reg M-D (and any reg without its own Smogon chaos file) spreads now come
+  first from Pikalytics' same-regulation in-game ladder (`/ai/pokedex`
+  endpoint, "According to Pikalytics", capture date, page link). The borrowed
+  older-reg chaos spreads follow, labelled. Each spread carries `source` and
+  `regulation`, and `spreads_data_sources` lists every source used. Spreads
+  with a repeated stat are dropped, links follow the client's base URL, and a
+  key's lock is freed once its fetch ends. Tests never reach Pikalytics: `tests/conftest.py` installs an offline client.
+- `calculate_damage_output` takes `fainted_allies` (0-5) for Last Respects
+  (BP 50 + 50 each, max 300). The response says which BP was used
+  (`move_note`) and, when the input is omitted, shows `last_respects_scaling`
+  for 0-3 fainted allies.
+- Hosted server answers the MCP 2026-07-28 `server/discover` probe (a lone
+  JSON-RPC 2.0 request with a string or integer id; anything else goes to the
+  SDK) with JSON-RPC -32601 and its supported protocol versions, so Claude falls back to
+  `initialize` at once instead of getting a 400.
+- One privacy-safe JSON log line per tool call (tool, profile, ms, ok,
+  error_type, result_bytes; no arguments, results, session ids, IPs or user
+  agents; `result_bytes` counts text blocks plus the structured payload;
+  cancellation is not recorded and propagates untouched) and `GET /stats`
+  with per-tool counts and p50/p95 since the last start.
+- `Wake Render` GitHub workflow pings /health at 06:40 and 06:55 UTC so the
+  free instance is up before the morning.
+- MCP Registry metadata: `server.json` (`io.github.MSS23/vgc-mcp`, version
+  1.1.0, the three hosted remotes), `glama.json` (maintainers), and a
+  manual-only `Publish to MCP Registry` workflow (`publish-mcp.yml`, GitHub
+  OIDC, no secrets, verified `mcp-publisher` download).
+
+### Changed
+- Version 1.1.0 (`pyproject.toml`, both `__version__`, `server.json`), pinned
+  together by `tests/test_version_sync.py`.
+- `compare_speed` takes items, abilities, Mega flags, `tailwind_side`,
+  `trick_room`, paralysis, stages, weather and terrain; returns both spreads,
+  final Speed, multipliers, `moves_first`, `assumptions`, and fills an
+  unspecified side from the meta's most common set with Choice Scarf
+  `scenarios`. Nature/Speed defaults are now "from the meta" (fallback
+  Serious/0, labelled).
+- `analyze_outspeed_probability` applies your Mega form, item, ability and
+  Tailwind, uses the labelled meta spreads source when no chaos distribution
+  exists, and reports `scenarios` with/without the target's Choice Scarf.
+- `scripts/verify_production.py` accepts Pikalytics ladder spreads as a
+  labelled source.
+
+### Fixed
+- `prepare_team` works on Reg M-D (no chaos file): opponents from Limitless
+  lists with spreads from the labelled spreads source; Champions pastes
+  without SPs lines are filled and listed in assumptions.
+- `prepare_team` speed tiers and `faster` flags use effective Speed (Mega
+  Metagross 178, Scarf Basculegion 214); each matchup has a `speed` block and
+  a Choice Scarf `item_note`; Intimidate applies to physical attacks into an
+  Intimidate user; Mega-stone holders are calculated as their Mega form.
+- `render_speed_tiers` uses the Mega form's Speed for an entry holding its
+  Mega Stone.
+- `get_common_sets`, `get_usage_stats`, `suggest_teammates` and
+  `get_top_teams` resolve "Floette", "Floette-Eternal" and "floette eternal"
+  to Mega Floette when only the Mega is in the lists. "Raichu-Mega-Y" and
+  "Mega Raichu Y" are the same entry. An ambiguous plain name returns
+  `did_you_mean`. A mapped name is reported in `resolved_from`.
+- Champions damage calcs label 2.0x STAB "Adaptability" (Champions has no
+  Tera). The damage tool says Tera applies to non-Champions regulations only.
+
 ### Added
 - Limitless tournament data (`vgc_mcp_core/api/limitless.py`), from the public
   Limitless API (https://docs.limitlesstcg.com/developer/tournaments): the

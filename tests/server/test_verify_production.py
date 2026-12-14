@@ -100,7 +100,7 @@ def test_wait_for_revision_requires_exact_deployed_sha(monkeypatch):
 @pytest.mark.parametrize("bad", [None, "empty", "unlabelled", "no_line", "no_url"])
 def test_functional_checks_accept_labelled_limitless_spreads(monkeypatch, bad):
     sets = {
-        "top_spreads": [{"nature": "Careful", "sps": {"hp": 32}}],
+        "top_spreads": [{"nature": "Careful", "sps": {"hp": 32}, "source": "smogon_chaos"}],
         "data_source": {"type": "limitless"},
         "_meta": {"source": "limitless"},
         "spreads_data_source": {
@@ -130,3 +130,50 @@ def test_functional_checks_accept_labelled_limitless_spreads(monkeypatch, bad):
             verify_production.verify_functional_tools("https://example.invalid/mcp", "session")
     else:
         verify_production.verify_functional_tools("https://example.invalid/mcp", "session")
+
+
+PIKA_DS = {
+    "type": "pikalytics_ladder", "regulation": "reg_md_champs", "format": "gen9championsvgc2026regmd",
+    "captured": "2026-12-11", "data_updated": "2026-12-11", "regulation_mismatch": False,
+    "url": "https://www.pikalytics.com/ai/pokedex/gen9championsvgc2026regmd/Basculegion",
+    "page_url": "https://www.pikalytics.com/pokedex/gen9championsvgc2026regmd/Basculegion",
+    "attribution": "According to Pikalytics",
+}
+CHAOS_DS = {
+    "type": "smogon_chaos", "regulation": "reg_mc_champs", "regulation_mismatch": True,
+    "url": "https://www.smogon.com/stats/2026-11/chaos/gen9championsvgc2026regmc-1630.json",
+    "month": "2026-11", "format": "gen9championsvgc2026regmc", "rating": 1630,
+}
+
+
+@pytest.mark.parametrize("bad", [None, "pika_only", "no_url", "no_date", "mismatch", "unsourced_spread", "empty"])
+def test_spread_sources_accept_pikalytics_ladder(bad):
+    sets = {
+        "top_spreads": [
+            {"nature": "Adamant", "sps": {"hp": 2, "attack": 32, "speed": 32}, "source": "pikalytics_ladder"},
+            {"nature": "Jolly", "sps": {"attack": 32, "speed": 32}, "source": "smogon_chaos"},
+        ],
+        "data_source": {"type": "limitless"},
+        "spreads_data_source": dict(PIKA_DS),
+        "spreads_data_sources": [dict(PIKA_DS), dict(CHAOS_DS)],
+        "spreads_source_line": "Spreads: According to Pikalytics, Reg M-D ...",
+    }
+    pika = sets["spreads_data_sources"][0]
+    if bad == "pika_only":
+        sets["top_spreads"] = sets["top_spreads"][:1]
+        sets["spreads_data_sources"] = [pika]
+    elif bad == "no_url":
+        pika["url"] = "https://www.pikalytics.com/pokedex/x/y"
+    elif bad == "no_date":
+        pika["captured"] = pika["data_updated"] = None
+    elif bad == "mismatch":
+        pika["regulation_mismatch"] = True
+    elif bad == "unsourced_spread":
+        del sets["top_spreads"][0]["source"]
+    elif bad == "empty":
+        sets["top_spreads"] = []
+    if bad in (None, "pika_only"):
+        verify_production.check_spread_sources(sets)
+    else:
+        with pytest.raises(RuntimeError):
+            verify_production.check_spread_sources(sets)

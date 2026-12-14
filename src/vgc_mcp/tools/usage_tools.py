@@ -67,20 +67,23 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
 
         Returns usage percentage, common items, abilities, moves, spreads,
         and teammates. Uses the session regulation's Smogon file when it
-        exists, else Limitless tournament team lists (spreads then come from
-        the nearest older regulation's Smogon file, labelled in
-        `spreads_data_source`), else an older regulation's Smogon file
-        labelled regulation_mismatch.
-        Always show `source_line`.
+        exists, else Limitless team lists (spreads from Pikalytics' same-reg
+        ladder, then the nearest older reg's Smogon file; each spread has a
+        `source`), else an older reg's Smogon file labelled
+        regulation_mismatch. 'Floette' resolves to the form the lists hold
+        (`resolved_from`). Always show `source_line`; for Pikalytics spreads
+        say "According to Pikalytics", the format and capture date, and link
+        `page_url`.
         """
         try:
             if format_name is None and month is None:
                 src = await _source(smogon, rating)
                 if src.kind == "limitless":
                     found = mh.limitless_species_usage(src, pokemon_name)
-                    if found is None:
-                        return _not_in_lists(pokemon_name, src)
-                    return await mh.fill_spreads_from_chaos(smogon, src, pokemon_name, found, "spreads", rating=rating)
+                    if found is None or "error" in found:
+                        return found or _not_in_lists(pokemon_name, src)
+                    lookup = mh.resolve_name(src, pokemon_name)["query"]
+                    return await mh.fill_spreads_from_chaos(smogon, src, lookup, found, "spreads", rating=rating)
                 stats_meta = src.meta
                 usage = await smogon.get_pokemon_usage(
                     pokemon_name, stats_meta.get("format"), stats_meta.get("rating"), stats_meta.get("month")
@@ -143,7 +146,8 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
 
         Returns top items, abilities, moves, EV/SP spreads, and Tera types with
         usage rates. Same source priority as get_usage_stats (under Limitless,
-        spreads come from an older regulation: show `spreads_source_line`).
+        spreads come from Pikalytics' same-regulation ladder and/or an older
+        regulation's Smogon file: show `spreads_source_line`).
         Always show `source_line`.
         """
         try:
@@ -152,9 +156,10 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 src = await _source(smogon, rating)
                 if src.kind == "limitless":
                     found = mh.limitless_common_sets(src, pokemon_name)
-                    if found is None:
-                        return _not_in_lists(pokemon_name, src)
-                    await mh.fill_spreads_from_chaos(smogon, src, pokemon_name, found, "top_spreads", limit=5, rating=rating)
+                    if found is None or "error" in found:
+                        return found or _not_in_lists(pokemon_name, src)
+                    lookup = mh.resolve_name(src, pokemon_name)["query"]
+                    await mh.fill_spreads_from_chaos(smogon, src, lookup, found, "top_spreads", limit=5, rating=rating)
                     found["complete_sets"] = reference_sets(
                         team_manager, pokemon_name, [src.regulation]
                     ) if team_manager is not None else []
@@ -402,8 +407,8 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                 src = await _source(smogon, rating)
                 if src.kind == "limitless":
                     current = mh.limitless_species_usage(src, pokemon_name)
-                    if current is None:
-                        return _not_in_lists(pokemon_name, src)
+                    if current is None or "error" in current:
+                        return current or _not_in_lists(pokemon_name, src)
                     return src.attach({
                         "pokemon": pokemon_name,
                         "current": current,

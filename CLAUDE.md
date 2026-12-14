@@ -319,6 +319,23 @@ caps (`sp_per_stat_max` / `sp_total_max`), and ban Throat Spray via
 `banned_items` (`RegulationConfig.is_item_banned`, checked by
 `validate_team_rules`).
 
+### Speed and other mechanics notes
+
+- Use `calc/effective_speed.py::effective_speed` for any speed comparison
+  (Mega form Speed for a held Mega Stone, Choice Scarf, Iron Ball, Tailwind,
+  paralysis, stages, weather/terrain abilities; `move_order` handles Trick
+  Room). Never compare raw stats. `compare_speed`,
+  `analyze_outspeed_probability`, `prepare_team` and `render_speed_tiers` use it.
+- `prepare_team` on a reg with no chaos file (Reg M-D) takes opponents from
+  Limitless lists and spreads from the labelled spreads source; a Champions
+  paste with no SPs lines is filled from the most common spread and listed in
+  `assumptions`.
+- Last Respects: `calculate_damage_output(fainted_allies=0-5)` sets
+  `DamageModifiers.fainted_party_count` (BP 50 + 50 each, max 300) and returns
+  a `move_note`; omitted, it adds `last_respects_scaling` for 0-3.
+- Champions has no Tera, so a 2.0x STAB there is labelled "Adaptability"; the
+  mainline label stays "Tera/Adaptability".
+
 ### Critical Hits and Ruin Abilities
 
 **IMPORTANT**: Ruin abilities (Sword of Ruin, Beads of Ruin, Tablets of Ruin, Vessel of Ruin) are **ability-based field effects**, NOT stat stage changes. They **always apply**, even on critical hits.
@@ -367,6 +384,16 @@ zero-cost fix, see docs/deploy.md). Sessions are in-memory, so
 `stateless_http=True` (that drops team/build/regulation state on every call).
 `scripts/verify_production.py --expected-sha <sha>` waits for that revision and
 smoke-tests `/mcp` (core profile) and `/mcp/full` (every tool).
+`http_middleware.LegacyDiscoverMiddleware` answers a lone MCP 2026-07-28
+`server/discover` request with JSON-RPC -32601 and the SDK's supported
+versions, so clients fall back to `initialize`; do not advertise 2026-07-28
+until the SDK supports it. `telemetry.py` logs one JSON `tool_call` line per
+call (no arguments, results, ids, IPs or user agents) and backs `GET /stats`
+(in-memory, resets on spin-down); it is wired in `create_http_app` only, never
+stdio, whose stdout is the protocol. `.github/workflows/wake.yml` pings
+`/health` at 06:40/06:55 UTC. Registry listing: `server.json` (its `version`
+must equal `pyproject.toml`'s) and `glama.json`; `publish-mcp.yml` publishes
+to the MCP Registry, manual dispatch only.
 
 ## Limitless Data Source and Source Priority
 
@@ -384,13 +411,25 @@ name (`name_pattern`, NFKC-folded), cached per (reg, days) in a 4-entry in-proce
 standings requests all fail keeps the old snapshot, marked stale),
 rate limited to 40 requests per 5 minutes. Team lists have no Stat Points, so
 `optimise_spread_vs_meta` labels every opponent spread ASSUMED, and
-`get_common_sets` / `get_usage_stats` fill spreads from the nearest older reg's
+`get_common_sets` / `get_usage_stats` fill spreads first from Pikalytics' same-reg
+in-game ladder (`vgc_mcp_core/api/pikalytics.py`: only the documented
+`/ai/pokedex/{format}/{species}` endpoint, 5 s timeout, 6 h hit / 1 h miss
+cache, one request in flight per key, never raises; the top nature and top
+spread are separate shares, so the pairing is labelled `pairing_note`), then
+from the nearest older reg's
 chaos file (`meta_handlers.fill_spreads_from_chaos`, inside
 `SmogonStatsClient.preserved_session_state()` so the session format/month never
 move to the older reg), labelled
-`spreads_data_source` + `spreads_source_line`, top-level source still Limitless. Tests never
-reach Limitless: `tests/conftest.py` installs an offline client (503);
-install your own with `limitless.set_limitless_client`.
+`spreads_data_source` + `spreads_source_line` (every source used in
+`spreads_data_sources`), top-level source still Limitless. Pikalytics
+attribution follows their guidelines: "According to Pikalytics", the format,
+the capture date and the `page_url` link. Name lookups in the Limitless tools
+resolve forms (`meta_handlers.resolve_name`: "Floette" -> Mega Floette when
+only the Mega is listed) and report `resolved_from`; an ambiguous name returns
+`did_you_mean`. Tests never reach Limitless or Pikalytics: `tests/conftest.py`
+installs offline clients (503); install your own with
+`limitless.set_limitless_client` / `pikalytics.set_pikalytics_client`.
+Production code never detects pytest.
 
 ## Smogon Data Source
 

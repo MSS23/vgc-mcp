@@ -66,9 +66,15 @@ The hosted server is free and needs no account or API key.
 | `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 40 core tools (recommended) |
 | `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 212 tools |
 | `https://vgc-mcp.onrender.com/sse` | Legacy HTTP+SSE, for older clients |
+| `https://vgc-mcp.onrender.com/health` | Up check (`started_at`, `uptime_seconds`) |
+| `https://vgc-mcp.onrender.com/stats` | Per-tool call counts, errors and p50/p95 ms since the last start (in memory; no arguments or user data are kept) |
 
 The core profile covers almost every question and keeps the tool list short,
 so the model picks the right tool first time.
+
+The server is described for the official MCP Registry in
+[`server.json`](server.json) (`io.github.MSS23/vgc-mcp`, same version as the
+package) and for Glama in [`glama.json`](glama.json).
 
 > **Cold starts:** the server runs on Render's free tier. A scheduled ping
 > keeps it awake, but if a request ever takes 30-60 seconds the instance was
@@ -290,7 +296,19 @@ Every card fills the chat width, stacks on phones (under 520px) and has
   `get_usage_stats` take spreads from the nearest older regulation's Smogon
   file, labelled in `spreads_data_source` (`regulation_mismatch: true`) and
   `spreads_source_line`; spreads `optimise_spread_vs_meta` builds from lists
-  are labelled ASSUMED.
+  are labelled ASSUMED. Names resolve to the listed form ("Floette" finds Mega
+  Floette, reported in `resolved_from`); an ambiguous name returns
+  `did_you_mean`.
+- **Pikalytics** (`pikalytics.com/ai/pokedex/<format>/<species>`, the
+  endpoint Pikalytics documents for AI agents): when a regulation has no
+  Smogon file, its own in-game ladder spread comes first, ahead of the
+  borrowed older-regulation chaos spreads. Following Pikalytics' guidelines,
+  every such spread is attributed ("According to Pikalytics"), names the
+  format, gives the capture date and links the Pikalytics page, in
+  `spreads_source_line` and `spreads_data_sources`. The page gives the top
+  nature and the top spread as separate shares, so their pairing is labelled
+  as not observed (`pairing_note`). Cached 6 hours; a miss or timeout just
+  falls through to the next source.
 - **Which source answered.** Every usage or meta response has a
   `data_source` block and a `source_line` such as "Source: Limitless VGC, 8
   Reg M-D events (491 team lists), 2 Dec-3 Dec 2026." If only an older

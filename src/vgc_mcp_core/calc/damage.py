@@ -1600,7 +1600,9 @@ def _calculate_damage_rolls(
         if stab_mod_4096 == MOD_STAB_TERA_ADAPT:  # 9216 = 2.25x
             applied_mods.append("STAB (2.25x - Tera+Adaptability)")
         elif stab_mod_4096 == MOD_STAB_BOOSTED:
-            applied_mods.append("STAB (2.0x - Tera/Adaptability)")
+            # Champions has no Tera, so a 2.0x STAB there is Adaptability.
+            champions = getattr(attacker, "format_system", "mainline") == "champions"
+            applied_mods.append("STAB (2.0x - Adaptability)" if champions else "STAB (2.0x - Tera/Adaptability)")
         else:
             applied_mods.append("STAB (1.5x)")
 

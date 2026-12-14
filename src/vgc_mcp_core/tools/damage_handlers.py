@@ -39,6 +39,7 @@ from vgc_mcp_core.utils.errors import (
     pokemon_not_found_error,
 )
 from vgc_mcp_core.utils.fuzzy import suggest_nature, suggest_pokemon_name
+from vgc_mcp_core.utils.normalize import normalize_move as _normalize_move
 from vgc_mcp_core.utils.normalize import (
     normalize_smogon_name as _normalize_smogon_name,  # noqa: F401  (re-exported for back-compat)
 )
@@ -247,6 +248,40 @@ def format_transparent_output(
     return "\n".join(lines)
 
 
+def last_respects_labels(
+    attacker: Any, defender: Any, move: Any, modifiers: DamageModifiers, result: Any,
+    fainted_allies: Optional[int],
+) -> dict[str, Any]:
+    """Last Respects is 50 BP + 50 per fainted ally (max 300): say which BP was used.
+
+    Without ``fainted_allies`` the 0-3 fainted ranges come too, since the
+    move is rarely used at 50 BP.
+    """
+    from dataclasses import replace
+
+    n = fainted_allies or 0
+    labels: dict[str, Any] = {
+        "move_note": (
+            f"Last Respects at {result.details.get('base_power', min(300, 50 + 50 * n))} BP "
+            f"({n} fainted all{'y' if n == 1 else 'ies'})"
+            + ("; pass fainted_allies for later turns." if fainted_allies is None else ".")
+        ),
+    }
+    if fainted_allies is None:
+        rows = []
+        for count in range(4):
+            r = calculate_damage(attacker, defender, move, replace(modifiers, fainted_party_count=count))
+            rows.append({
+                "fainted_allies": count,
+                "base_power": min(300, 50 + 50 * count),
+                "damage": f"{r.min_damage}-{r.max_damage}",
+                "percent": f"{format_percent(r.min_percent)}-{format_percent(r.max_percent)}%",
+                "ko_chance": r.ko_chance,
+            })
+        labels["last_respects_scaling"] = rows
+    return labels
+
+
 async def calculate_damage_output(
     pokeapi: PokeAPIClient,
     smogon: Optional[SmogonStatsClient],
@@ -302,9 +337,12 @@ async def calculate_damage_output(
     defender_starting_hp_percent: float = 100.0,
     attacker_starting_hp_percent: float = 100.0,
     critical_hit: bool = False,
+    fainted_allies: Optional[int] = None,
 ) -> dict[str, Any]:
     """Handler for the `calculate_damage_output` tool. ⭐ PRIMARY DAMAGE TOOL — use this for ANY damage / KO / survival question."""
     try:
+        if fainted_allies is not None and not 0 <= fainted_allies <= 5:
+            return error_response(ErrorCodes.INVALID_PARAMETER, "fainted_allies must be 0-5")
         # Auto-assign signature items for Pokemon that require them
         if attacker_item is None:
             from vgc_mcp_core.calc.items import get_signature_item
@@ -822,6 +860,7 @@ async def calculate_damage_output(
             defense_stage=defender_defense_stage,
             special_defense_stage=defender_special_defense_stage,
             is_critical=critical_hit,
+            fainted_party_count=fainted_allies or 0,
         )
 
         # Calculate damage against multiple defender spreads if available
@@ -899,6 +938,7 @@ async def calculate_damage_output(
                     defense_stage=defender_defense_stage,
                     special_defense_stage=defender_special_defense_stage,
                     is_critical=critical_hit,
+                    fainted_party_count=fainted_allies or 0,
                 )
 
                 # Calculate damage for this spread
@@ -1281,6 +1321,8 @@ async def calculate_damage_output(
         response["defender_showdown_paste"] = pokemon_build_to_showdown(defender)
 
         response["format_system"] = "champions" if is_champions else "mainline"
+        if _normalize_move(move.name or move_name) == "last-respects":
+            response.update(last_respects_labels(attacker, defender, move, modifiers, result, fainted_allies))
         if champions_notices:
             response["champions_notices"] = champions_notices
 

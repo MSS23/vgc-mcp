@@ -100,6 +100,45 @@ def _tool_payload(envelope: dict[str, Any] | None) -> dict[str, Any]:
     return payload
 
 
+def _pikalytics_ok(ds: dict) -> bool:
+    return (
+        "pikalytics.com/ai/pokedex/" in str(ds.get("url", ""))
+        and bool(ds.get("captured") or ds.get("data_updated"))
+        and ds.get("regulation_mismatch") is False
+    )
+
+
+def check_spread_sources(sets: dict) -> None:
+    """Spreads must be non-empty and each labelled: Pikalytics ladder or Smogon chaos."""
+    if not sets.get("top_spreads"):
+        raise RuntimeError(f"Common sets returned no spreads: {sets}")
+    spreads_ds = sets.get("spreads_data_source")
+    limitless = (sets.get("data_source") or {}).get("type") == "limitless"
+    if spreads_ds is None:
+        if limitless:
+            raise RuntimeError(f"Limitless spreads have no spreads_data_source: {sets}")
+        sources = [sets.get("_meta", {})]
+    else:
+        sources = sets.get("spreads_data_sources") or [spreads_ds]
+        if not sets.get("spreads_source_line"):
+            raise RuntimeError(f"Spreads have no spreads_source_line: {sets}")
+    for ds in sources:
+        if ds.get("type") == "pikalytics_ladder":
+            if not _pikalytics_ok(ds):
+                raise RuntimeError(f"Pikalytics spreads not labelled (url, capture date, same reg): {ds}")
+            continue
+        url = ds.get("url" if spreads_ds is not None else "source_url", "")
+        if "/chaos/" not in url:
+            raise RuntimeError(f"Common sets did not return sourced chaos spreads: {sets}")
+        if not all(ds.get(key) is not None for key in ("month", "format", "rating")):
+            raise RuntimeError(f"Chaos metadata incomplete: {ds}")
+        if limitless and ds.get("regulation_mismatch") is not True:
+            raise RuntimeError(f"Limitless spreads not labelled with their chaos regulation: {sets}")
+    for spread in sets["top_spreads"]:
+        if spreads_ds is not None and spread.get("source") not in ("pikalytics_ladder", "smogon_chaos"):
+            raise RuntimeError(f"Spread has no source label: {spread}")
+
+
 def verify_functional_tools(mcp_url: str, session_id: str) -> None:
     """Exercise real chaos retrieval and a deterministic calculation after deployment."""
     common, _ = _post_mcp(mcp_url, {
@@ -107,18 +146,8 @@ def verify_functional_tools(mcp_url: str, session_id: str) -> None:
         "params": {"name": "get_common_sets", "arguments": {"pokemon_name": "incineroar"}},
     }, session_id=session_id)
     sets = _tool_payload(common)
-    # Limitless-backed answers borrow spreads from an older reg's chaos file.
-    spreads_ds = sets.get("spreads_data_source")
-    meta = spreads_ds or sets.get("_meta", {})
-    url = meta.get("url" if spreads_ds else "source_url", "")
-    if not sets.get("top_spreads") or "/chaos/" not in url:
-        raise RuntimeError(f"Common sets did not return sourced chaos spreads: {sets}")
-    if not all(meta.get(key) is not None for key in ("month", "format", "rating")):
-        raise RuntimeError(f"Chaos metadata incomplete: {meta}")
-    if (sets.get("data_source") or {}).get("type") == "limitless" and not (
-        spreads_ds and spreads_ds.get("regulation_mismatch") is True and sets.get("spreads_source_line")
-    ):
-        raise RuntimeError(f"Limitless spreads not labelled with their chaos regulation: {sets}")
+    # Limitless-backed answers take spreads from Pikalytics' same-reg ladder or an older reg's chaos file.
+    check_spread_sources(sets)
     paste = "Mew\nSerious Nature\n- Tackle"
     calculation, _ = _post_mcp(mcp_url, {
         "jsonrpc": "2.0", "id": 5, "method": "tools/call",

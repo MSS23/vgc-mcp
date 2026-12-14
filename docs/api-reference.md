@@ -73,6 +73,7 @@ Calculate full damage output between two Pokemon with all modifiers.
 - `attacker_nature` (string, optional): Attacker's nature; may be fetched from Smogon
 - `attacker_hp_evs`, `attacker_atk_evs`, `attacker_def_evs`, `attacker_spa_evs`, `attacker_spd_evs`, `attacker_spe_evs` (integer, optional): Complete custom attacker EV spread
 - `defender_nature` (string, optional): Defender's nature; may be fetched from Smogon
+- `fainted_allies` (integer 0-5, optional): Last Respects power (50 + 50 per fainted ally, max 300). The response has `move_note` saying which BP was used; when omitted, `last_respects_scaling` lists 0-3 fainted allies.
 - `defender_hp_evs`, `defender_atk_evs`, `defender_def_evs`, `defender_spa_evs`, `defender_spd_evs`, `defender_spe_evs` (integer, optional): Complete custom defender EV spread
 - `attacker_item` (string, optional): Attacker's held item
 - `defender_item` (string, optional): Defender's held item
@@ -203,30 +204,33 @@ Optimize a defensive spread to survive 3-6 different attacks simultaneously.
 
 ### compare_speed
 
-Compare speeds between two Pokemon at specific spreads.
+Compare the effective Speed of two Pokemon (`calc/effective_speed.py`: Mega
+form, Choice Scarf, Iron Ball, Tailwind, paralysis, stages, weather/terrain
+abilities; Trick Room as move order).
 
 **Parameters:**
-- `pokemon1_name` (string, required)
-- `pokemon1_nature` (string, default: "serious")
-- `pokemon1_speed_evs` (integer, default: 252)
-- `pokemon2_name` (string, required)
-- `pokemon2_nature` (string, default: "serious")
-- `pokemon2_speed_evs` (integer, default: 252)
-- `tailwind_active` (boolean, default: false)
-- `trick_room_active` (boolean, default: false)
+- `pokemon1_name`, `pokemon2_name` (string, required)
+- `pokemon1_nature`, `pokemon2_nature` (string, optional): omitted = the meta's most common set (fallback Serious, labelled)
+- `pokemon1_speed_evs`, `pokemon2_speed_evs` (integer, optional): EVs or SPs; omitted = from the meta (fallback 0, labelled)
+- `pokemon1_item`, `pokemon2_item`, `pokemon1_ability`, `pokemon2_ability` (string, optional)
+- `pokemon1_mega`, `pokemon2_mega` (boolean, optional): use the Mega form
+- `tailwind_side` (`"pokemon1"`, `"pokemon2"`, `"both"`, optional), `trick_room` (boolean)
+- `pokemon1_paralyzed`, `pokemon2_paralyzed` (boolean), `pokemon1_stage`, `pokemon2_stage` (-6..6)
+- `weather`, `terrain` (string, optional)
 
-**Returns:**
-```json
-{
-  "pokemon1": "Dragapult",
-  "pokemon1_speed": 213,
-  "pokemon2": "Flutter Mane",
-  "pokemon2_speed": 205,
-  "result": "Dragapult outspeeds by 8 points",
-  "speed_difference": 8,
-  "outspeeds": true
-}
-```
+**Returns:** a `headline` (e.g. "Basculegion (214) outspeeds Raichu (178);
+depends on Choice Scarf"), per side `base`, `stat`, `final`, `multipliers`,
+`mega_form` and `filled_from_meta`, `moves_first`, `scenarios` (with and
+without the opponent's Choice Scarf when it was filled from the meta),
+`assumptions` and `data_source`.
+
+### analyze_outspeed_probability
+
+Share of the target's usage spreads you outspeed. Takes `item`, `ability`,
+`mega` and `tailwind` for your side; uses the labelled meta spreads source when
+no chaos distribution exists (`speed_data_source: "meta_spreads"`) and returns
+`scenarios` with and without the target's Choice Scarf and
+`target_common_items`.
 
 ---
 
@@ -479,6 +483,16 @@ adds `spreads_data_source` (a `smogon_chaos` block with `regulation_mismatch:
 true`, `format`, `month`, `rating`, `url`) and `spreads_source_line`. If that
 file lacks the Pokemon, `spreads` is `[]` with a `spreads_note`.
 `get_common_sets` does the same for `top_spreads` (top 5).
+Before the borrowed chaos spreads, the regulation's own Pikalytics in-game
+ladder spread comes first when Pikalytics has one (`source:
+"pikalytics_ladder"`, `regulation`, `nature_usage`, `pairing_note`); then
+`spreads_data_source` is that Pikalytics block (`url`, `page_url`,
+`captured`, `regulation_mismatch: false`), `spreads_data_sources` lists every
+source used, and `spreads_source_line` starts "Spreads: According to
+Pikalytics, ...". Limitless-backed lookups (`get_usage_stats`,
+`get_common_sets`, `suggest_teammates`, `get_top_teams`) resolve names to the
+listed form and report `resolved_from`; an ambiguous name returns
+`pokemon_not_found` with `did_you_mean`.
 
 **Parameters:**
 - `pokemon_name` (string): Pokemon to look up

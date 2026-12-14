@@ -416,6 +416,15 @@ start is visible from a plain GET. A cold start still stalls the first
 request for 12-60 seconds until the plan changes or a pinger keeps the
 instance awake.
 
+The `Wake Render` workflow (`.github/workflows/wake.yml`) GETs `/health` at
+06:40 and 06:55 UTC, with retries, so the instance is up before the morning;
+an external pinger (cron-job.org) keeps it warm for the rest of the day.
+
+Clients that try the MCP 2026-07-28 `server/discover` probe (one JSON-RPC
+2.0 request with a string or integer id) get JSON-RPC -32601 with the supported protocol versions (`LegacyDiscoverMiddleware` in
+`http_middleware.py`), so they fall back to `initialize` at once. Each probe
+logs `discover-legacy ua=<user agent>`.
+
 ### Troubleshooting a Render deploy
 
 Run Render's exact commands locally first:
@@ -605,6 +614,33 @@ curl https://your-server.com/health
   "active_sessions": 0
 }
 ```
+
+### Usage stats endpoint
+
+`GET /stats` returns per-tool `calls`, `errors`, `p50_ms` and `p95_ms` plus
+totals by profile, since the last start:
+
+```json
+{"since": "2026-12-14T13:20:47Z", "uptime_seconds": 1,
+ "note": "in-memory since last start; resets on Render spin-down",
+ "tools": {"get_pokemon_stats": {"calls": 1, "errors": 0, "p50_ms": 86, "p95_ms": 86}},
+ "totals": {"calls": 1, "errors": 0, "tools_used": 1, "by_profile": {"core": 1}, "p50_ms": 86, "p95_ms": 86}}
+```
+
+It is in memory only (percentiles over each tool's last 1000 calls) and resets
+on spin-down or redeploy. When `VGC_MCP_API_KEY` is set it needs the bearer
+token like every other non-health route, and it is rate limited.
+
+Every tool call on the HTTP server also writes one JSON line to stdout (search
+Render logs for `"event": "tool_call"`):
+
+```json
+{"event": "tool_call", "tool": "get_pokemon_stats", "profile": "core", "ms": 86, "ok": true, "error_type": null, "result_bytes": 1318}
+```
+
+The line has no arguments, results, session ids, IPs or user agents. An
+unknown tool name is logged as `<unknown>`. The stdio server is never
+instrumented, because its stdout carries the protocol.
 
 ### Uptime Monitoring
 

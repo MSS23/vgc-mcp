@@ -1,22 +1,33 @@
 """Preparation workflows shared by MCP transports; no client-specific UI."""
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Any, cast
+from typing import Any, Optional, cast
 
+from ..api import limitless as lt
 from ..api.pokeapi import PokeAPIClient
 from ..api.smogon import SmogonStatsClient, SmogonStatsError
 from ..calc.damage import calculate_damage
+from ..calc.effective_speed import SpeedResult, build_speed, mega_form
+from ..calc.mega_evolution import get_mega_ability
 from ..calc.modifiers import DamageModifiers
 from ..calc.outcomes import calculate_move_outcomes, result_from_outcomes
-from ..calc.stats import calculate_all_stats
 from ..calc.verified_spreads import recommend_verified_candidates, verify_benchmarks
+from ..data_source import reg_label
 from ..formats.showdown import (
     parse_showdown_team,
     parsed_to_pokemon_build,
     pokemon_build_to_showdown,
 )
-from ..models.pokemon import EVSpread, FormatSystem, Nature, PokemonBuild, StatPointSpread
+from ..models.pokemon import (
+    EVSpread,
+    FormatSystem,
+    Nature,
+    PokemonBuild,
+    StatPointSpread,
+    get_nature_modifier,
+)
 from ..models.preparation import BenchmarkSpec, ResolvedBenchmark, SourcedSet, validated_conditions
 from ..models.team import Team, TeamSlot
 from ..rules.regulation_loader import get_regulation_config
@@ -30,6 +41,13 @@ from ..utils.normalize import (
     normalize_pokemon_name,
 )
 from . import spread_contract as sc
+from .ability_helpers import intimidate_effect
+from .meta_handlers import (
+    MetaSource,
+    fill_spreads_from_chaos,
+    resolve_meta_source,
+    smogon_data_source,
+)
 
 
 def resolve_regulation(regulation: str | None) -> tuple[str, FormatSystem]:
@@ -40,13 +58,24 @@ def resolve_regulation(regulation: str | None) -> tuple[str, FormatSystem]:
     return code, cast(FormatSystem, config.get_format_system(code))
 
 
-async def hydrate_paste(paste: str, pokeapi: PokeAPIClient, regulation: str | None) -> list[PokemonBuild]:
+_ZERO_ALLOCATION = {"hp": 0, "atk": 0, "def": 0, "spa": 0, "spd": 0, "spe": 0}
+
+
+async def hydrate_paste(
+    paste: str, pokeapi: PokeAPIClient, regulation: str | None, missing: Optional[list[int]] = None,
+) -> list[PokemonBuild]:
+    """Builds from a paste. In Champions a set with no SPs/EVs line gets 0 SPs
+    (index appended to ``missing``) instead of failing the format check."""
     _, system = resolve_regulation(regulation)
     parsed = parse_showdown_team(paste)
     if not 1 <= len(parsed) <= 6:
         raise ValueError("Provide a Showdown paste with 1-6 Pokemon")
     builds = []
-    for mon in parsed:
+    for index, mon in enumerate(parsed):
+        if system == "champions" and mon.sps is None and not any(mon.evs.values()):
+            mon = replace(mon, sps=dict(_ZERO_ALLOCATION))
+            if missing is not None:
+                missing.append(index)
         Nature(mon.nature.lower())  # Reject misspelled natures rather than silently using Serious.
         if system == "champions" and (mon.tera_type or any(iv != 31 for iv in mon.ivs.values())):
             raise ValueError("Champions has no Terastallization or adjustable IVs; remove Tera Type and non-31 IV lines")
@@ -226,14 +255,126 @@ async def import_reference_handler(
             "notice": "Source attribution is supplied by the user, not independently authenticated. Stored for this MCP session."}
 
 
+_STATS = ("attack", "defense", "special_attack", "special_defense", "speed")
+_SPEED_ITEMS = ("Choice Scarf",)
+
+
+def default_allocation(nature: Nature, base: Any) -> dict[str, int]:
+    """Neutral legal SP spread when no source has one: max the nature's
+    boosted stat, then Speed (attackers) or the other defence (bulky natures)."""
+    boosted = next((st for st in _STATS if get_nature_modifier(nature, st) > 1), None)
+    offense = "attack" if base.attack >= base.special_attack else "special_attack"
+    if boosted in (None, "attack", "special_attack", "speed"):
+        main = boosted if boosted in ("attack", "special_attack") else offense
+        return {"hp": 2, main: 32, "speed": 32}
+    other = "special_defense" if boosted == "defense" else "defense"
+    return {"hp": 32, str(boosted): 32, other: 2}
+
+
+def _allocation_label(alloc: dict[str, Any]) -> str:
+    return "/".join(str(alloc.get(k, 0)) for k in ("hp", *_STATS))
+
+
+def _share(items: dict[str, Any], item: str) -> Optional[float]:
+    target = normalize_item(item)
+    return next((float(v) for k, v in items.items() if normalize_item(str(k)) == target), None)
+
+
+async def species_spreads(
+    name: str, src: MetaSource, smogon: SmogonStatsClient, system: FormatSystem,
+) -> tuple[list[dict[str, Any]], Optional[str]]:
+    """Spreads for a species from the labelled spreads source, and its source line."""
+    key = "sps" if system == "champions" else "evs"
+    if src.kind == "limitless":
+        for query in dict.fromkeys([name, name.split("-")[0]]):
+            filled = await fill_spreads_from_chaos(smogon, src, query, {"spreads": []}, "spreads")
+            spreads = [sp for sp in filled["spreads"] if isinstance(sp.get(key), dict)]
+            if spreads:
+                return spreads, filled.get("spreads_source_line")
+        return [], None
+    meta = (src.stats or {}).get("_meta") or {}
+    usage = await smogon.get_pokemon_usage(name, meta.get("format"), meta.get("rating"), meta.get("month"))
+    spreads = [sp for sp in (usage or {}).get("spreads") or [] if isinstance(sp.get(key), dict)]
+    return spreads, src.source_line if spreads else None
+
+
+def _pick_spread(spreads: list[dict[str, Any]], nature: Optional[str]) -> Optional[dict[str, Any]]:
+    same = [sp for sp in spreads if str(sp.get("nature", "")).lower() == str(nature or "").lower()]
+    return (same or spreads)[0] if (same or spreads) else None
+
+
+def _limitless_id(snapshot: dict[str, Any], name: str) -> str:
+    """Server species id for a Limitless query ("Mega Floette" -> its Mega id)."""
+    is_mega = lt._query_keys(name)[1]
+    for team in snapshot.get("lists") or []:
+        for m in team["mons"]:
+            if lt.mon_matches(m, name, include_megas=is_mega):
+                return str(m["mega_id"] if is_mega and m["mega_id"] else m["species"])
+    return normalize_pokemon_name(name)
+
+
+async def limitless_build(
+    name: str, src: MetaSource, smogon: SmogonStatsClient, pokeapi: PokeAPIClient, system: FormatSystem,
+) -> tuple[PokemonBuild, dict[str, Any]]:
+    """Opponent from Limitless lists (most common nature/item/ability/moves)
+    with its allocation from the labelled spreads source."""
+    summary = lt.species_summary(src.snapshot or {}, name)
+    if summary is None:
+        raise ValueError(f"{name} does not appear in the {src.regulation} Limitless team lists")
+    species = _limitless_id(src.snapshot or {}, name)
+    nature_name = next(iter(summary["natures"]), None)
+    spreads, spreads_line = await species_spreads(species, src, smogon, system)
+    spread = _pick_spread(spreads, nature_name)
+    nature = Nature(str(nature_name or (spread or {}).get("nature") or "serious").lower())
+    stats, types = await asyncio.gather(pokeapi.get_base_stats(species), pokeapi.get_pokemon_types(species))
+    key = "sps" if system == "champions" else "evs"
+    alloc = dict(spread[key]) if spread else default_allocation(nature, stats)
+    ability = (get_mega_ability(species) if mega_form(species) else None) or next(iter(summary["abilities"]), None)
+    build = PokemonBuild(
+        name=species, base_stats=stats, types=types, nature=nature, format_system=system,
+        evs=EVSpread(**alloc) if system == "mainline" else EVSpread(),
+        sps=StatPointSpread(**alloc) if system == "champions" else None,
+        ability=normalize_ability(ability) if ability else None,
+        item=normalize_item(next(iter(summary["items"]), "")) or None,
+        moves=[normalize_move(m) for m in list(summary["moves"])[:4]],
+    )
+    source = {
+        "kind": "limitless_marginals", "regulation": src.regulation, "query": name,
+        "usage_percent": summary["usage_percent"], "sample": summary["sample"],
+        "items": summary["items"], "spread_usage_percent": (spread or {}).get("usage"),
+        "allocation_source": spreads_line or f"No spread found; assumed default {_allocation_label(alloc)}.",
+        "data_source": src.data_source, "source_line": src.source_line,
+        "methodology": ("Most common nature, item and ability plus the four most common moves from Limitless "
+                        "team lists, each ranked independently: not an observed complete set. Allocation from "
+                        "the labelled spreads source."),
+    }
+    return build, source
+
+
+async def battle_form(build: PokemonBuild, pokeapi: PokeAPIClient) -> PokemonBuild:
+    """The build as it battles: a base species holding its Mega Stone becomes
+    the Mega form (stats, types, ability); the paste keeps the base species."""
+    form = mega_form(build.name, build.item)
+    if not form or "-mega" in normalize_pokemon_name(build.name):
+        return build
+    try:
+        stats, types = await asyncio.gather(pokeapi.get_base_stats(form), pokeapi.get_pokemon_types(form))
+    except Exception:  # noqa: BLE001 - keep the base form; prepare_team says so in assumptions
+        return build
+    ability = get_mega_ability(form)
+    return build.model_copy(update={"base_stats": stats, "types": types,
+                                    "ability": normalize_ability(ability) if ability else build.ability})
+
+
 async def prepare_team_handler(
     team_paste: str | None, regulation: str | None, opponent_names: list[str] | None,
     meta_limit: int, benchmarks_by_slot: dict[int, list[BenchmarkSpec]] | None,
     pokeapi: PokeAPIClient, smogon: SmogonStatsClient, manager: TeamManager,
 ) -> dict[str, Any]:
     code, system = resolve_regulation(regulation)
+    missing: list[int] = []
     if team_paste:
-        builds = await hydrate_paste(team_paste, pokeapi, code)
+        builds = await hydrate_paste(team_paste, pokeapi, code, missing)
     else:
         current = manager.get_current_team()
         if current is None:
@@ -243,14 +384,53 @@ async def prepare_team_handler(
         raise ValueError("Team format differs from selected regulation")
     if any(slot < 1 or slot > len(builds) for slot in (benchmarks_by_slot or {})):
         raise ValueError("Benchmark slots are one-based and must exist in the team")
-    team = Team(slots=[TeamSlot(pokemon=p, slot_index=i) for i, p in enumerate(builds)])
     formats = get_regulation_config().get_smogon_formats(code)
-    stats = await preparation_dataset(smogon, formats)
-    dataset = stats["_meta"]
-    names = opponent_names or sorted(stats["data"], key=lambda name: -stats["data"][name].get("usage", 0))[:meta_limit]
+    notes: list[str] = []
+    try:
+        stats: Optional[dict[str, Any]] = await preparation_dataset(smogon, formats)
+    except SmogonStatsError:
+        stats = None
+    if stats is not None:
+        dataset = stats["_meta"]
+        src = MetaSource("smogon", code, smogon_data_source(dataset, code), stats=stats)
+        names = opponent_names or sorted(stats["data"], key=lambda name: -stats["data"][name].get("usage", 0))[:meta_limit]
+    else:
+        # No chaos file for this regulation (Reg M-D today): Limitless lists, else
+        # an older regulation's chaos file, labelled as such.
+        src = await resolve_meta_source(smogon, code)
+        notes.extend(w for w in src.warnings if w)
+        if src.kind == "limitless":
+            names = opponent_names or [row["species"] for row in lt.usage_rows(src.snapshot or {})[:meta_limit]]
+        else:
+            data = (src.stats or {}).get("data") or {}
+            names = opponent_names or sorted(data, key=lambda name: -data[name].get("usage", 0))[:meta_limit]
+        dataset = (src.stats or {}).get("_meta") or {}
     if not 1 <= len(names) <= 12:
         raise ValueError("Choose 1-12 opponent names")
-    opponents = [await common_build(name, pokeapi, smogon, code, dataset) for name in names]
+    if src.kind == "limitless":
+        opponents = [await limitless_build(name, src, smogon, pokeapi, system) for name in names]
+    else:
+        used = src.data_source.get("regulation") or code
+        opponents = [await common_build(name, pokeapi, smogon, used, dataset) for name in names]
+        if used != code:
+            for _, source in opponents:
+                source.update(requested_regulation=code, regulation_mismatch=True)
+    filled_assumptions = []
+    for index in missing:
+        pokemon = builds[index]
+        spreads, line = await species_spreads(pokemon.name, src, smogon, system)
+        spread = _pick_spread(spreads, pokemon.nature.value)
+        alloc = dict(spread["sps"]) if spread else default_allocation(pokemon.nature, pokemon.base_stats)
+        builds[index] = pokemon.model_copy(update={"sps": StatPointSpread(**alloc)})
+        how = (f"from the most common {sc.species(pokemon.name)} spread"
+               + (f" (a {spread['nature']} spread)" if spread and str(spread["nature"]).lower() != pokemon.nature.value else "")
+               + f". {line}") if spread else ("as a neutral default (no spread in the source): the nature's boosted "
+                                            "stat plus Speed, or HP plus both defences for bulky natures.")
+        filled_assumptions.append(f"{sc.species(pokemon.name)}: no SPs in the paste; filled {_allocation_label(alloc)} SP {how}")
+    team = Team(slots=[TeamSlot(pokemon=p, slot_index=i) for i, p in enumerate(builds)])
+    battlers = [await battle_form(p, pokeapi) for p in builds]
+    my_speed = [await build_speed(b, pokeapi) for b in battlers]
+    opp_speed = [await build_speed(o, pokeapi) for o, _ in opponents]
     move_cache: dict[tuple[str, str], Any] = {}
     async def moves_for(pokemon: PokemonBuild) -> list[Any]:
         moves = []
@@ -261,23 +441,57 @@ async def prepare_team_handler(
             if move_cache[key].is_damaging:
                 moves.append(move_cache[key])
         return moves
+
+    def field_for(attacker: PokemonBuild, defender: PokemonBuild) -> tuple[DamageModifiers, Optional[str]]:
+        effect = intimidate_effect(defender_ability=defender.ability, attacker_ability=attacker.ability,
+                                   attacker_item=attacker.item)
+        if not effect:
+            return DamageModifiers(multiple_targets=True), None
+        return DamageModifiers(multiple_targets=True, attack_stage=effect["atk"],
+                               special_attack_stage=effect["spa"]), effect["label"]
+
+    async def speed_note(opponent: PokemonBuild, source: dict[str, Any], mine: SpeedResult) -> Optional[str]:
+        """Say how a common Choice Scarf changes the order, whichever item the opponent got."""
+        for item in _SPEED_ITEMS:
+            share = _share(source.get("items") or {}, item)
+            if not share:
+                continue
+            held = normalize_item(opponent.item or "") == normalize_item(item)
+            alt = await build_speed(opponent, pokeapi, item=None if held else item)
+            word = "without" if held else "with"
+            order = "faster" if mine.final > alt.final else "slower" if mine.final < alt.final else "tied"
+            return (f"{share}% of {sc.species(opponent.name)} sets hold {item}; {word} it, "
+                    f"{sc.species(opponent.name)} is at {alt.final} Speed and you are {order}.")
+        return None
+
     rows: list[dict[str, Any]] = []
-    for pokemon in builds:
-        moves = await moves_for(pokemon)
-        for opponent, source in opponents:
+    for pokemon, battler, mine in zip(builds, battlers, my_speed):
+        moves = await moves_for(battler)
+        for (opponent, source), theirs in zip(opponents, opp_speed):
             opposing_moves = await moves_for(opponent)
-            field = DamageModifiers(multiple_targets=True)
-            outgoing = [(move, calculate_damage(pokemon, opponent, move, field)) for move in moves]
-            incoming = [(move, calculate_damage(opponent, pokemon, move, field)) for move in opposing_moves]
+            out_field, out_intim = field_for(battler, opponent)
+            in_field, in_intim = field_for(opponent, battler)
+            outgoing = [(move, calculate_damage(battler, opponent, move, out_field)) for move in moves]
+            incoming = [(move, calculate_damage(opponent, battler, move, in_field)) for move in opposing_moves]
             def best(calcs: list[Any]) -> dict[str, Any] | None:
                 if not calcs:
                     return None
                 move, damage = max(calcs, key=lambda pair: (pair[1].ohko_percent, pair[1].max_damage))
                 return {"move": move.name, "damage": damage.damage_range, "ohko_percent": damage.ohko_percent}
-            rows.append({"pokemon": pokemon.name, "opponent": opponent.name, "outgoing": best(outgoing),
-                         "incoming": best(incoming), "faster": calculate_all_stats(pokemon)["speed"] > calculate_all_stats(opponent)["speed"],
-                         "pokemon_showdown_paste": pokemon_build_to_showdown(pokemon),
-                         "opponent_showdown_paste": pokemon_build_to_showdown(opponent), "source": source})
+            result = "faster" if mine.final > theirs.final else "slower" if mine.final < theirs.final else "tie"
+            speed = {"pokemon": mine.final, "opponent": theirs.final, "result": result,
+                     "pokemon_multipliers": mine.multipliers, "opponent_multipliers": theirs.multipliers,
+                     "pokemon_form": mine.form, "opponent_form": theirs.form, "opponent_item": opponent.item}
+            note = await speed_note(opponent, source, mine)
+            if note:
+                speed["item_note"] = note
+            row = {"pokemon": pokemon.name, "opponent": opponent.name, "outgoing": best(outgoing),
+                   "incoming": best(incoming), "faster": mine.final > theirs.final, "speed": speed,
+                   "pokemon_showdown_paste": pokemon_build_to_showdown(pokemon),
+                   "opponent_showdown_paste": pokemon_build_to_showdown(opponent), "source": source}
+            if out_intim or in_intim:
+                row["intimidate"] = {"on_your_attacks": out_intim, "on_their_attacks": in_intim}
+            rows.append(row)
     adjustments = []
     for slot, specs in (benchmarks_by_slot or {}).items():
         pokemon = builds[slot - 1]
@@ -293,33 +507,68 @@ async def prepare_team_handler(
     legality["valid"] = not legality["violations"]
     legality["message"] = "Configured species, team and allocation checks passed" if legality["valid"] else "Team has rule violations"
     legality["scope"] = "Configured species, restricted limit, item/species clauses and validated allocation caps. Move learnsets and event-specific availability require separate validation."
-    now = datetime.now(timezone.utc)
-    month = datetime.strptime(dataset["month"], "%Y-%m")
-    age_months = (now.year - month.year) * 12 + now.month - month.month
     paste = "\n\n".join(pokemon_build_to_showdown(p) for p in builds)
+    if src.kind == "limitless":
+        ds = src.data_source
+        spreads_lines = list(dict.fromkeys(s["allocation_source"] for _, s in opponents))
+        date_range = ds.get("date_range") or {}
+        source = {
+            "kind": "limitless", "month": f"{date_range.get('start')} to {date_range.get('end')}",
+            "format": f"Limitless {reg_label(code)} team lists",
+            "rating": "n/a", "source_url": (ds.get("event_urls") or [ds.get("api")])[0],
+            "age_months": 0, "stale": bool(ds.get("stale")), "data_source": ds,
+            "source_line": src.source_line, "spreads_source_lines": spreads_lines,
+        }
+        source_lines = [src.source_line, *spreads_lines]
+        opponent_note = ("Limitless opponents use the most common nature, item and ability plus the four most common "
+                         "moves from tournament team lists, each ranked independently: not observed complete sets. "
+                         "Their allocations come from the spreads source named in each opponent's source.")
+    else:
+        now = datetime.now(timezone.utc)
+        month = datetime.strptime(dataset["month"], "%Y-%m")
+        age_months = (now.year - month.year) * 12 + now.month - month.month
+        source = {**dataset, "age_months": age_months, "stale": age_months > 2}
+        if src.data_source.get("regulation_mismatch"):
+            source.update(regulation_mismatch=True, requested_regulation=code)
+        source_lines = [f"Source: {dataset['month']} / {dataset['format']} / rating {dataset['rating']}",
+                        f"Chaos data: {dataset['source_url']}"]
+        opponent_note = "Chaos opponents combine independent usage components, not observed complete sets."
     report: dict[str, Any] = {
         "regulation": code, "format_system": system, "showdown_paste": paste,
-        "source": {**dataset, "age_months": age_months, "stale": age_months > 2},
+        "source": source, "data_source": src.data_source, "source_line": src.source_line,
         "legality": legality, "team_summary": TeamAnalyzer().get_summary(team),
-        "speed_tiers": [{"pokemon": p.name, "speed": calculate_all_stats(p)["speed"]} for p in builds],
+        "speed_tiers": sorted(({"pokemon": p.name, "speed": r.final, "stat": r.stat, "mega_form": r.form,
+                                "multipliers": r.multipliers} for p, r in zip(builds, my_speed)),
+                              key=lambda row: -cast(int, row["speed"])),
         "matchups": rows, "verified_adjustments": adjustments,
         "complete_reference_sets": [r for p, _ in opponents for r in reference_sets(manager, p.name, formats)],
-        "assumptions": ["Doubles with two targets present for spread moves, full HP, neutral field, conditional on landing the default number of hits.",
-                        "Speed tiers and faster flags compare raw Speed stats; items, abilities, speed control and move priority are not included.",
-                        "Chaos opponents combine independent usage components, not observed complete sets.",
-                        "Matchups compare individual attacks; they are not battle-win probabilities.",
-                        "Supply benchmarks_by_slot to obtain verified minimum-investment, offense and bulk alternatives."],
+        "warnings": notes,
+        "assumptions": [
+            *filled_assumptions,
+            "Doubles with two targets present for spread moves, full HP, neutral field, conditional on landing the default number of hits.",
+            "A Pokemon holding its Mega Stone is calculated as its Mega form (stats, types, ability, Speed) from turn one.",
+            "Speed tiers and faster flags use effective Speed: Mega form, Choice Scarf/Iron Ball and Speed abilities that need no field. Tailwind, Trick Room, paralysis, weather and terrain are not applied, and a Speed tie is not 'faster'. Move priority is not compared.",
+            "When an opponent's sets commonly hold Choice Scarf, the matchup's speed item_note gives the order with and without it.",
+            "Intimidate is applied once to physical attacks into a Pokemon with Intimidate (Defiant, Competitive, Clear Body and the other blockers follow the shared rules); other entry effects are not.",
+            opponent_note,
+            "Matchups compare individual attacks; they are not battle-win probabilities.",
+            "Supply benchmarks_by_slot to obtain verified minimum-investment, offense and bulk alternatives.",
+        ],
     }
     lines = [f"# Team preparation: {code}", "", "```", paste, "```", "",
              "Copy this and paste it directly into Pokemon Showdown's teambuilder.", "",
-             f"Source: {dataset['month']} / {dataset['format']} / rating {dataset['rating']}",
-             f"Chaos data: {dataset['source_url']}", "", legality["message"], "",
-             "| Pokemon | Opponent | Best damage dealt | Strongest incoming attack | Faster |",
+             *source_lines, *notes, "", legality["message"], "",
+             "| Pokemon | Opponent | Best damage dealt | Strongest incoming attack | Speed |",
              "|---|---|---|---|---|"]
     for row in rows:
-        def label(value: dict[str, Any] | None) -> str:
+        def label(value: Any) -> str:
             return f"{value['move']}: {value['damage']} ({value['ohko_percent']:.2f}% OHKO)" if value else "No damaging moves"
-        lines.append(f"| {row['pokemon']} | {row['opponent']} | {label(row['outgoing'])} | {label(row['incoming'])} | {row['faster']} |")
+        spd: Any = row["speed"]
+        lines.append(f"| {row['pokemon']} | {row['opponent']} | {label(row['outgoing'])} | {label(row['incoming'])} | "
+                     f"{spd['pokemon']} vs {spd['opponent']} ({spd['result']}) |")
+    item_notes = list(dict.fromkeys(row["speed"]["item_note"] for row in rows if row["speed"].get("item_note")))
+    if item_notes:
+        lines.extend(["", "## Speed items to watch", "", *item_notes])
     lines.extend(["", "## Exact opponent spreads", ""])
     for opponent, _ in opponents:
         lines.extend(["```", pokemon_build_to_showdown(opponent), "```", ""])

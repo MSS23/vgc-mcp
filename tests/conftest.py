@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 
-from vgc_mcp_core.api import limitless
+from vgc_mcp_core.api import limitless, pikalytics
 from vgc_mcp_core.api.cache import APICache
 from vgc_mcp_core.models.pokemon import BaseStats
 from vgc_mcp_core.rules.regulation_loader import RegulationConfig, get_regulation_config
@@ -44,6 +44,18 @@ def _offline_limitless():
     yield offline
     limitless.set_limitless_client(None)
 
+
+@pytest.fixture(autouse=True)
+def _offline_pikalytics():
+    """No test reaches live Pikalytics: the shared client answers 503 (no spread).
+
+    Tests that need ladder data install their own client with
+    ``pikalytics.set_pikalytics_client``.
+    """
+    offline = pikalytics.PikalyticsClient(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
+    pikalytics.set_pikalytics_client(offline)
+    yield offline
+    pikalytics.set_pikalytics_client(None)
 
 
 @pytest.fixture

@@ -155,22 +155,55 @@ def unknown_regulation(regulation: Optional[str]) -> dict[str, Any]:
 # ---------- Limitless-shaped answers for the existing usage tools ----------
 
 
+def resolve_name(src: MetaSource, pokemon: str) -> dict[str, Any]:
+    """``lt.resolve_query`` on the source's snapshot (empty when not Limitless)."""
+    return lt.resolve_query(src.snapshot or {}, pokemon)
+
+
+def ambiguous_name(src: MetaSource, pokemon: str, candidates: list[str]) -> dict[str, Any]:
+    """POKEMON_NOT_FOUND with ``did_you_mean`` when a plain name matches several forms."""
+    return src.attach(error_response(
+        ErrorCodes.POKEMON_NOT_FOUND,
+        f"{pokemon} matches several entries in these team lists: {', '.join(candidates)}",
+        suggestions=[f"Ask for '{c}'" for c in candidates[:3]],
+        did_you_mean=candidates,
+    ))
+
+
+def _summary(src: MetaSource, pokemon: str) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    name = resolve_name(src, pokemon)
+    if name["did_you_mean"]:
+        return None, name
+    return lt.species_summary(src.snapshot or {}, name["query"]), name
+
+
+def _with_resolution(result: dict[str, Any], name: dict[str, Any]) -> dict[str, Any]:
+    if name.get("resolved_from"):
+        result["resolved_from"] = name["resolved_from"]
+    return result
+
+
 def limitless_species_usage(src: MetaSource, pokemon: str) -> Optional[dict[str, Any]]:
-    summary = lt.species_summary(src.snapshot or {}, pokemon)
+    """Usage from team lists; None when unseen, a did_you_mean error when ambiguous."""
+    summary, name = _summary(src, pokemon)
+    if name["did_you_mean"]:
+        return ambiguous_name(src, pokemon, name["did_you_mean"])
     if summary is None:
         return None
-    return src.attach(summary)
+    return src.attach(_with_resolution(summary, name))
 
 
 def limitless_common_sets(src: MetaSource, pokemon: str) -> Optional[dict[str, Any]]:
-    usage = lt.species_summary(src.snapshot or {}, pokemon)
+    usage, name = _summary(src, pokemon)
+    if name["did_you_mean"]:
+        return ambiguous_name(src, pokemon, name["did_you_mean"])
     if usage is None:
         return None
 
     def rows(d: dict[str, float], n: int) -> list[dict[str, Any]]:
         return [{"name": k, "usage": v} for k, v in list(d.items())[:n]]
 
-    return src.attach({
+    return src.attach(_with_resolution({
         "pokemon": usage["name"],
         "usage_percent": usage["usage_percent"],
         "top_cut_percent": usage["top_cut_percent"],
@@ -187,7 +220,7 @@ def limitless_common_sets(src: MetaSource, pokemon: str) -> Optional[dict[str, A
             "Counts from Limitless tournament team lists. Items, abilities, natures and "
             "moves are marginal frequencies; see get_top_teams for complete lists."
         ),
-    })
+    }, name))
 
 
 def _legal_spread(spread: dict[str, Any]) -> bool:
@@ -200,24 +233,86 @@ def _legal_spread(spread: dict[str, Any]) -> bool:
     return False
 
 
-async def fill_spreads_from_chaos(
-    smogon: Any,
-    src: MetaSource,
-    pokemon_name: str,
-    result: dict[str, Any],
-    key: str,
-    limit: int = 10,
-    rating: Optional[int] = None,
-) -> dict[str, Any]:
-    """Fill a Limitless answer's empty spreads from the nearest Smogon chaos reg.
+def pikalytics_format(regulation: str) -> Optional[str]:
+    """Pikalytics format id: the regulation's Smogon format (best-of-one)."""
+    formats = get_regulation_config().get_smogon_formats(regulation)
+    return next((f for f in formats if not f.endswith("bo3")), formats[0] if formats else None)
 
-    Limitless lists carry no Stat Points, so spreads come from the newest older
-    regulation's chaos file and get their own ``spreads_data_source``. Usage,
-    items, moves and the top-level source stay Limitless. Never raises: on any
-    miss the empty list and the honest note stay.
-    """
-    if src.kind != "limitless" or result.get(key):
-        return result
+
+def pikalytics_names(src: MetaSource, pokemon_name: str) -> list[str]:
+    """Pikalytics page names to try: Mega form first ("Raichu-Mega-Y"), then base ("Floette-Eternal")."""
+    from ..formats.showdown import format_showdown_species
+    from ..utils.normalize import normalize_pokemon_name, reorder_mega_prefix
+
+    name = resolve_name(src, pokemon_name)
+    ids = [name.get("mega_id"), name.get("species")]
+    if not any(ids):
+        slug = reorder_mega_prefix(normalize_pokemon_name(pokemon_name))
+        ids = [slug, slug.split("-mega")[0] if "-mega" in slug else None]
+    return list(dict.fromkeys(format_showdown_species(i) for i in ids if i))
+
+
+async def pikalytics_spread(src: MetaSource, pokemon_name: str) -> Optional[dict[str, Any]]:
+    """Same-regulation ladder spread from Pikalytics, labelled, or None. Never raises."""
+    from ..api import pikalytics as pk
+
+    fmt = pikalytics_format(src.regulation)
+    if not fmt:
+        return None
+    client = pk.get_pikalytics_client()
+    try:
+        for species in pikalytics_names(src, pokemon_name):
+            top = await client.top_spread(fmt, species)
+            if top:
+                break
+        else:
+            return None
+    except Exception:  # noqa: BLE001 - a spread source must never break the answer
+        return None
+    alloc_key = "sps" if top["format_system"] == "champions" else "evs"
+    ds = {
+        "type": "pikalytics_ladder",
+        "regulation": src.regulation,
+        "requested_regulation": src.regulation,
+        "format": fmt,
+        "species": top["species"],
+        "captured": top.get("captured"),
+        "data_updated": top.get("data_updated"),
+        "url": top["url"],
+        "page_url": top["page_url"],
+        "regulation_mismatch": False,
+        "attribution": pk.ATTRIBUTION,
+    }
+    spread = {
+        "nature": top["nature"],
+        alloc_key: top["alloc"],
+        "format_system": top["format_system"],
+        "spread_string": top["spread_string"],
+        "usage": top["spread_share"],
+        "nature_usage": top["nature_share"],
+        "pairing_note": (
+            "Pikalytics reports the top nature and the top spread as separate ladder shares; "
+            "this pairing of them is not an observed set."
+        ),
+        "source": "pikalytics_ladder",
+        "regulation": src.regulation,
+    }
+    return {"spread": spread, "data_source": ds}
+
+
+def pikalytics_line(ds: dict[str, Any]) -> str:
+    """'Spreads: According to Pikalytics, Reg M-D in-game ranked ladder (gen9...), captured 2026-12-11.'"""
+    when = ds.get("captured") or ds.get("data_updated") or "unknown date"
+    return (
+        f"Spreads: {ds['attribution']}, {reg_label(ds['regulation'])} in-game ranked ladder "
+        f"({ds['format']}), captured {when}. {ds['page_url']}"
+    )
+
+
+async def _chaos_spreads(
+    smogon: Any, src: MetaSource, pokemon_name: str, limit: int, rating: Optional[int]
+) -> Optional[tuple[list[dict[str, Any]], dict[str, Any]]]:
+    """Nearest-regulation chaos spreads and their data_source, or None."""
     try:
         # Borrowed lookup must not leave the session pointing at the older reg's file.
         with smogon.preserved_session_state():
@@ -227,7 +322,7 @@ async def fill_spreads_from_chaos(
                 pokemon_name, meta.get("format"), meta.get("rating"), meta.get("month")
             )
     except Exception:  # SmogonStatsError, network, parse: keep the Limitless answer
-        return result
+        return None
     used = meta.get("regulation_used")
     spreads = [
         {**s, "source": "smogon_chaos", "regulation": used}
@@ -235,7 +330,7 @@ async def fill_spreads_from_chaos(
         if _legal_spread(s)
     ][:limit]
     if not spreads:
-        return result
+        return None
     ds = smogon_source(
         regulation=used,
         requested_regulation=src.regulation,
@@ -243,10 +338,15 @@ async def fill_spreads_from_chaos(
         month=meta.get("month"),
         rating=meta.get("rating"),
     )
+    return spreads, ds
+
+
+def _chaos_line(src: MetaSource, ds: dict[str, Any]) -> tuple[str, str]:
+    """(spreads_source_line, note) for a chaos spread source."""
     # "Spreads: Smogon chaos stats, Reg M-C, Nov 2026, 1630+ cutoff."
     line = source_line({**ds, "regulation_mismatch": False}).replace("Source:", "Spreads:", 1)
     if ds["regulation_mismatch"]:
-        req, got = reg_label(src.regulation), reg_label(used)
+        req, got = reg_label(src.regulation), reg_label(ds["regulation"])
         line = line[:-1] + f" ({req} has no Smogon stats yet; spreads are from {got} and may differ)."
         note = (
             f"Spreads are from {got} Smogon chaos stats ({req} has none yet), so they and their "
@@ -254,27 +354,83 @@ async def fill_spreads_from_chaos(
         )
     else:
         note = "Spreads are from Smogon chaos stats; everything else comes from Limitless lists."
+    return line, note
+
+
+async def fill_spreads_from_chaos(
+    smogon: Any,
+    src: MetaSource,
+    pokemon_name: str,
+    result: dict[str, Any],
+    key: str,
+    limit: int = 10,
+    rating: Optional[int] = None,
+) -> dict[str, Any]:
+    """Fill a Limitless answer's empty spreads, best same-regulation source first.
+
+    Limitless lists carry no Stat Points. Order: 1) Pikalytics in-game ladder
+    top spread for the same regulation; 2) the newest older regulation's
+    Smogon chaos spreads (``regulation_mismatch`` true). Every spread keeps
+    ``source`` and ``regulation``; ``spreads_data_source`` is the first
+    source used and ``spreads_data_sources`` lists all. Usage, items, moves and
+    the top-level source stay Limitless. Never raises: on any miss the empty
+    list and the honest note stay.
+    """
+    if src.kind != "limitless" or result.get(key):
+        return result
+    pika = await pikalytics_spread(src, pokemon_name)
+    chaos = await _chaos_spreads(smogon, src, pokemon_name, limit, rating)
+    sources: list[dict[str, Any]] = []
+    spreads: list[dict[str, Any]] = []
+    lines: list[str] = []
+    notes: list[str] = []
+    warnings: list[str] = []
+    if pika:
+        spreads.append(pika["spread"])
+        sources.append(pika["data_source"])
+        lines.append(pikalytics_line(pika["data_source"]))
+        notes.append(
+            f"The first spread is Pikalytics' top {reg_label(src.regulation)} in-game ladder spread "
+            f"(captured {pika['data_source'].get('captured') or pika['data_source'].get('data_updated')}); "
+            "its nature is the separate top-nature share, so the pairing is not observed."
+        )
+    if chaos:
+        chaos_spreads, ds = chaos
+        spreads.extend(chaos_spreads[: max(0, limit - len(spreads))])
+        sources.append(ds)
+        line, note = _chaos_line(src, ds)
+        lines.append(line)
+        notes.append(note if not pika else note.replace("Spreads are from", "Later spreads are from", 1))
+        if ds["regulation_mismatch"]:
+            warnings.append(
+                f"{'Later spreads' if pika else 'Spreads'} come from {reg_label(ds['regulation'])} "
+                f"Smogon stats, not {reg_label(src.regulation)}."
+            )
+    if not spreads:
+        return result
     result[key] = spreads
-    result["spreads_data_source"] = ds
-    result["spreads_source_line"] = line
-    result["spreads_note"] = note
-    warning = f"Spreads come from {reg_label(used)} Smogon stats, not {reg_label(src.regulation)}."
-    result["warnings"] = list(dict.fromkeys([*(result.get("warnings") or []), warning]))
+    result["spreads_data_source"] = sources[0]
+    result["spreads_data_sources"] = sources
+    result["spreads_source_line"] = " ".join(lines)
+    result["spreads_note"] = " ".join(notes)
+    result["warnings"] = list(dict.fromkeys([*(result.get("warnings") or []), *warnings]))
     return result
 
 
 def limitless_teammates(src: MetaSource, pokemon: str, limit: int) -> Optional[dict[str, Any]]:
-    usage = lt.species_summary(src.snapshot or {}, pokemon)
+    usage, name = _summary(src, pokemon)
+    if name["did_you_mean"]:
+        return ambiguous_name(src, pokemon, name["did_you_mean"])
     if usage is None:
         return None
-    return src.attach({
+    return src.attach(_with_resolution({
         "pokemon": usage["name"],
         "suggested_teammates": [
             {"name": k, "usage_with": v} for k, v in list(usage["teammates"].items())[:limit]
         ],
         "sample": usage["sample"],
         "warnings": usage["warnings"],
-    })
+    }, name))
 
 
 def limitless_top_pokemon(src: MetaSource, limit: int) -> dict[str, Any]:
@@ -369,7 +525,8 @@ async def get_top_teams(
     src = MetaSource("limitless", code, limitless_source(snap), snapshot=snap)
     if snap.get("stale"):
         src.warnings.append("Limitless refresh failed; showing the last cached data.")
-    teams = lt.teams_with(snap, pokemon)
+    name = lt.resolve_query(snap, pokemon)
+    teams = lt.teams_with(snap, name["query"])
     total = len(snap.get("lists") or [])
     if not teams:
         return src.attach(error_response(
@@ -379,7 +536,7 @@ async def get_top_teams(
             appearances=0,
             total_lists=total,
         ))
-    summary = lt.species_summary(snap, pokemon) or {}
+    summary = lt.species_summary(snap, name["query"]) or {}
     result = {
         "pokemon": summary.get("name") or pokemon,
         "regulation": code,
@@ -394,4 +551,8 @@ async def get_top_teams(
         "paste_note": "Pastes are Level 50 with no EVs/SPs lines and no Tera line: Limitless lists carry neither.",
         "warnings": summary.get("warnings", []),
     }
+    if name["resolved_from"]:
+        result["resolved_from"] = name["resolved_from"]
+    if name["did_you_mean"]:
+        result["did_you_mean"] = name["did_you_mean"]
     return src.attach(result)

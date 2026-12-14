@@ -1,0 +1,36 @@
+# Wake the Render free instance before the morning.
+#
+# The service sleeps after 15 min idle (from about 00:15 London). The
+# cron-job.org /health pings that start at 07:00 get an instant 503 from
+# Render while it sleeps and do NOT wake it, so the first real client
+# (around 08:00) paid the whole cold start. A request with retries does wake
+# it, so do that here shortly before 07:00; cron-job.org keeps it warm after.
+#
+# Times are UTC: 06:40/06:55 UTC = London in winter (GMT). During BST they
+# land at 07:40/07:55 London, after the cron-job.org window opens. GitHub
+# schedules can also start late, hence two runs and generous retries.
+name: Wake Render
+
+on:
+  schedule:
+    - cron: "40 6 * * *"
+    - cron: "55 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Wake the service
+        run: >-
+          curl --fail --silent --show-error --retry 6 --retry-delay 20 --retry-all-errors
+          --max-time 90 -A "vgc-mcp-wake/1.0 (+https://github.com/MSS23/vgc-mcp)"
+          -o /dev/null -w "wake: HTTP %{http_code} in %{time_total}s\n"
+          https://vgc-mcp.onrender.com/health
+      - name: Confirm it is up
+        run: >-
+          test "$(curl --silent --max-time 30 -A "vgc-mcp-wake/1.0 (+https://github.com/MSS23/vgc-mcp)"
+          -o /dev/null -w "%{http_code}" https://vgc-mcp.onrender.com/health)" = 200

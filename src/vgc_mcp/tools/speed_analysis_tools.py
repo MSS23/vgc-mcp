@@ -6,7 +6,7 @@ This module consolidates:
 - Speed control analysis (Trick Room, Tailwind, drops)
 """
 
-from typing import Annotated, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -31,12 +31,10 @@ from vgc_mcp_core.calc.speed_control import (
 )
 from vgc_mcp_core.calc.stats import calculate_speed, find_speed_evs
 from vgc_mcp_core.config import EV_BREAKPOINTS_LV50
-from vgc_mcp_core.formats.showdown import format_showdown_species
 from vgc_mcp_core.models.pokemon import Nature
 from vgc_mcp_core.team.manager import TeamManager
 from vgc_mcp_core.tools import speed_handlers
 from vgc_mcp_core.tools.calc_result import CalcResultDict
-from vgc_mcp_core.tools.response_contract import apply_contract
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 
@@ -55,136 +53,51 @@ def register_speed_analysis_tools(mcp: FastMCP, pokeapi: PokeAPIClient, team_man
         ),
     )
     async def compare_speed(
-        pokemon1_name: Annotated[str, Field(description="First Pokemon's name", min_length=1)],
+        pokemon1_name: Annotated[str, Field(description="First Pokemon's name (a Mega name like 'Mega Metagross' uses the Mega's Speed)", min_length=1)],
         pokemon2_name: Annotated[str, Field(description="Second Pokemon's name", min_length=1)],
-        pokemon1_nature: Annotated[str, Field(description="First Pokemon's nature")] = "serious",
-        pokemon1_speed_evs: Annotated[Union[Annotated[int, Field(ge=0, le=252)], str], Field(description="First Pokemon's Speed EVs (0-252); Stat Points 0-32 in Champions sessions. Also accepts the full 'HP/Atk/Def/SpA/SpD/Spe' slash string (its Spe value is used).")] = 0,
-        pokemon2_nature: Annotated[str, Field(description="Second Pokemon's nature")] = "serious",
-        pokemon2_speed_evs: Annotated[Union[Annotated[int, Field(ge=0, le=252)], str], Field(description="Second Pokemon's Speed EVs (0-252); Stat Points 0-32 in Champions sessions. Also accepts the full 'HP/Atk/Def/SpA/SpD/Spe' slash string (its Spe value is used).")] = 0
+        pokemon1_nature: Annotated[Optional[str], Field(description="First Pokemon's nature; omit to use its most common meta nature")] = None,
+        pokemon1_speed_evs: Annotated[Optional[Union[Annotated[int, Field(ge=0, le=252)], str]], Field(description="First Pokemon's Speed EVs (0-252); Stat Points 0-32 in Champions sessions. Also accepts the full 'HP/Atk/Def/SpA/SpD/Spe' slash string (its Spe value is used). Omit to use its most common meta spread.")] = None,
+        pokemon2_nature: Annotated[Optional[str], Field(description="Second Pokemon's nature; omit to use its most common meta nature")] = None,
+        pokemon2_speed_evs: Annotated[Optional[Union[Annotated[int, Field(ge=0, le=252)], str]], Field(description="Second Pokemon's Speed EVs or SPs, like pokemon1_speed_evs. Omit to use its most common meta spread.")] = None,
+        pokemon1_item: Annotated[Optional[str], Field(description="First Pokemon's item (Choice Scarf x1.5, Iron Ball x0.5, a Mega Stone uses the Mega's Speed). Omit to use its most common meta item; 'none' for no item.")] = None,
+        pokemon2_item: Annotated[Optional[str], Field(description="Second Pokemon's item, like pokemon1_item")] = None,
+        pokemon1_ability: Annotated[Optional[str], Field(description="First Pokemon's ability (Swift Swim, Chlorophyll, Sand Rush, Slush Rush, Surge Surfer, Unburden, Quick Feet)")] = None,
+        pokemon2_ability: Annotated[Optional[str], Field(description="Second Pokemon's ability")] = None,
+        pokemon1_mega: Annotated[Optional[bool], Field(description="True: first Pokemon Mega Evolves; False: it does not. Omit to decide from its name or held Mega Stone.")] = None,
+        pokemon2_mega: Annotated[Optional[bool], Field(description="Like pokemon1_mega, for the second Pokemon")] = None,
+        tailwind_side: Annotated[Literal["none", "pokemon1", "pokemon2", "both"], Field(description="Which side has Tailwind (x2 Speed)")] = "none",
+        trick_room: Annotated[bool, Field(description="Trick Room active: the slower Pokemon moves first")] = False,
+        pokemon1_paralyzed: Annotated[bool, Field(description="First Pokemon is paralyzed (x0.5)")] = False,
+        pokemon2_paralyzed: Annotated[bool, Field(description="Second Pokemon is paralyzed (x0.5)")] = False,
+        pokemon1_stage: Annotated[int, Field(ge=-6, le=6, description="First Pokemon's Speed stage (-6 to +6)")] = 0,
+        pokemon2_stage: Annotated[int, Field(ge=-6, le=6, description="Second Pokemon's Speed stage (-6 to +6)")] = 0,
+        weather: Annotated[Optional[str], Field(description="Weather: rain, sun, sand or snow (for Swift Swim etc.)")] = None,
+        terrain: Annotated[Optional[str], Field(description="Terrain: electric (for Surge Surfer)")] = None,
     ) -> CalcResultDict:
-        """Compare speed between two Pokemon to determine who moves first.
+        """Compare two Pokemon's in-battle Speed and say who moves first.
 
-        In a Pokemon Champions (Reg MA) session the ``*_speed_evs`` arguments are
-        interpreted as Speed Stat Points (0-32, 66-point budget) and Speed uses
-        the SP formula (e.g. Flutter Mane Timid 32 Spe SP -> 205). The per-mon
-        investment field is labelled ``sps`` instead of ``evs`` in that case.
+        Uses effective Speed: the Mega form's Speed when a Pokemon holds its
+        Mega Stone (or is named as a Mega), Choice Scarf, Tailwind, paralysis,
+        stat stages and weather/terrain Speed abilities; Trick Room reverses
+        the order. A side whose nature, Speed or item is omitted is filled
+        from the meta's most common set (labelled in ``assumptions``), and
+        ``scenarios`` shows the result with and without Choice Scarf when
+        that species' meta holds one. Returns both spreads, base/final Speed,
+        multipliers, ``moves_first`` and a headline. In Champions sessions
+        ``*_speed_evs`` are Stat Points (0-32).
         """
-        try:
-            pokemon1_speed_evs = speed_handlers.speed_investment(pokemon1_speed_evs)
-            pokemon2_speed_evs = speed_handlers.speed_investment(pokemon2_speed_evs)
-        except ValueError as ve:
-            return error_response(ErrorCodes.INVALID_PARAMETER, f"speed_evs: {ve}")
-        try:
-            # Fetch base stats
-            base1 = await pokeapi.get_base_stats(pokemon1_name)
-            base2 = await pokeapi.get_base_stats(pokemon2_name)
-
-            # Parse natures
-            try:
-                nature1 = Nature(pokemon1_nature.lower())
-                nature2 = Nature(pokemon2_nature.lower())
-            except ValueError as e:
-                return error_response(ErrorCodes.INVALID_NATURE, f'Invalid nature: {e}')
-
-            # Detect Champions vs mainline. In a Champions session the Speed
-            # investment is Stat Points (0-32, 66 budget) and uses the SP path;
-            # otherwise it's EVs and the mainline path is byte-for-byte unchanged.
-            from vgc_mcp_core.rules.format_detect import detect_champions_format
-            is_champions = detect_champions_format(pokemon1_name, pokemon2_name)
-
-            if is_champions:
-                from vgc_mcp_core.calc.stats_champions import calculate_speed_sp
-                speed1 = calculate_speed_sp(base1.speed, 31, pokemon1_speed_evs, 50, nature1)
-                speed2 = calculate_speed_sp(base2.speed, 31, pokemon2_speed_evs, 50, nature2)
-                invest_key = "sps"
-                stat_units = "Stat Points (SPs)"
-            else:
-                speed1 = calculate_speed(base1.speed, 31, pokemon1_speed_evs, 50, nature1)
-                speed2 = calculate_speed(base2.speed, 31, pokemon2_speed_evs, 50, nature2)
-                invest_key = "evs"
-                stat_units = None
-
-            # Determine result
-            if speed1 > speed2:
-                result = f"{pokemon1_name} outspeeds {pokemon2_name}"
-                winner = pokemon1_name
-            elif speed2 > speed1:
-                result = f"{pokemon2_name} outspeeds {pokemon1_name}"
-                winner = pokemon2_name
-            else:
-                result = "Speed tie - 50/50 chance to move first"
-                winner = "tie"
-
-            diff = abs(speed1 - speed2)
-
-            # Build summary table
-            table_lines = [
-                "| Metric           | Value                                      |",
-                "|------------------|---------------------------------------------|",
-                f"| Pokemon 1        | {pokemon1_name} (Speed: {speed1})          |",
-                f"| Pokemon 2        | {pokemon2_name} (Speed: {speed2})          |",
-                f"| Result           | {result}                                   |",
-                f"| Difference       | {'+' if speed1 != speed2 else ''}{diff} speed |",
-            ]
-
-            # Build analysis prose
-            if winner == "tie":
-                analysis_str = f"Speed tie between {pokemon1_name} and {pokemon2_name} at {speed1}"
-            else:
-                faster = pokemon1_name if speed1 > speed2 else pokemon2_name
-                faster_speed = max(speed1, speed2)
-                slower_speed = min(speed1, speed2)
-                analysis_str = f"{faster} outspeeds ({faster_speed} vs {slower_speed})"
-
-            response = {
-                "pokemon1": {
-                    "name": pokemon1_name,
-                    "base_speed": base1.speed,
-                    "nature": pokemon1_nature,
-                    invest_key: pokemon1_speed_evs,
-                    "final_speed": speed1
-                },
-                "pokemon2": {
-                    "name": pokemon2_name,
-                    "base_speed": base2.speed,
-                    "nature": pokemon2_nature,
-                    invest_key: pokemon2_speed_evs,
-                    "final_speed": speed2
-                },
-                "difference": diff,
-                "result": result,
-                "winner": winner,
-                "summary_table": "\n".join(table_lines),
-                "analysis": analysis_str
-            }
-
-            if is_champions:
-                response["format_system"] = "champions"
-                response["stat_units"] = stat_units
-                response["note"] = (
-                    "Champions Reg MA Stat Points (0-32 per stat, 66 total); "
-                    "32 SP saturates to the same stat as 252 EVs"
-                )
-
-            name1 = format_showdown_species(pokemon1_name)
-            name2 = format_showdown_species(pokemon2_name)
-            if winner == "tie":
-                headline = f"Speed tie: {name1} and {name2} both have {speed1} Speed"
-            elif speed1 > speed2:
-                headline = f"{name1} ({speed1}) outspeeds {name2} ({speed2})"
-            else:
-                headline = f"{name2} ({speed2}) outspeeds {name1} ({speed1})"
-            return apply_contract(
-                response,
-                headline=headline,
-                spreads_used={
-                    "pokemon1": speed_handlers.speed_label(pokemon1_name, pokemon1_nature, pokemon1_speed_evs, is_champions),
-                    "pokemon2": speed_handlers.speed_label(pokemon2_name, pokemon2_nature, pokemon2_speed_evs, is_champions),
-                },
-            )
-
-        except Exception as e:
-            return error_response(ErrorCodes.INTERNAL_ERROR, str(e))
+        return await speed_handlers.compare_speed_handler(
+            pokeapi, smogon_client,
+            names=(pokemon1_name, pokemon2_name),
+            natures=(pokemon1_nature, pokemon2_nature),
+            investments=(pokemon1_speed_evs, pokemon2_speed_evs),
+            items=(pokemon1_item, pokemon2_item),
+            abilities=(pokemon1_ability, pokemon2_ability),
+            megas=(pokemon1_mega, pokemon2_mega),
+            paralysis=(pokemon1_paralyzed, pokemon2_paralyzed),
+            stages=(pokemon1_stage, pokemon2_stage),
+            tailwind_side=tailwind_side, trick_room=trick_room, weather=weather, terrain=terrain,
+        )
 
     @mcp.tool(
         title="Find Speed EVs to Outspeed",
