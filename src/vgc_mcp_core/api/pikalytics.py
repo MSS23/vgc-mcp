@@ -36,13 +36,33 @@ ATTRIBUTION = "According to Pikalytics"
 
 _STATS = {"hp": "hp", "atk": "attack", "def": "defense", "spa": "special_attack", "spd": "special_defense", "spe": "speed"}
 _ORDER = ["hp", "attack", "defense", "special_attack", "special_defense", "speed"]
+
+
+def _label(label: str, sep: str) -> str:
+    """``label`` then ``sep``, plain or in one matched markdown wrapper.
+
+    The live page bolds its labels ("**Top on ladder**:"); the colon may also
+    sit inside ("**Top on ladder:**"). Mixed wrappers ("*_x**") never match.
+    """
+    alts = [label + sep]
+    for w in (r"\*\*", "__", r"\*", "_"):
+        alts.append(f"{w}{label}{w}{sep}")
+        if sep.endswith(":"):
+            alts.append(f"{w}{label}:{w}")
+    return r"(?<![*_])(?:" + "|".join(alts) + ")"
+
+
 _TOP_LINE = re.compile(
-    r"Top on ladder:\s*(?P<nature>[A-Za-z]+) nature \((?P<nature_pct>[\d.]+)%\),\s*"
+    _label("Top on ladder", r"\s*:") + r"\s*(?P<nature>[A-Za-z]+) nature \((?P<nature_pct>[\d.]+)%\),\s*"
     r"(?P<spread>[^()]+?)\s+(?P<unit>SP|EV) spread \((?P<spread_pct>[\d.]+)%\)"
     r"(?:,\s*from (?P<origin>.+?) captured (?P<captured>\d{4}-\d{2}-\d{2}))?",
     re.IGNORECASE,
 )
-_UPDATED = re.compile(r"\|\s*Data Updated\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|", re.IGNORECASE)
+# Table row ("| **Data Updated** | 2026-12-11 |") or plain ("Data Updated: 2026-12-11").
+_UPDATED = re.compile(
+    r"(?:" + _label("Data Updated", r"\s*\|") + "|" + _label("Data Updated", r"\s*:") + r")\s*(\d{4}-\d{2}-\d{2})",
+    re.IGNORECASE,
+)
 _ALLOC = re.compile(r"(\d+)\s+(HP|Atk|Def|SpA|SpD|Spe)\b", re.IGNORECASE)
 
 
