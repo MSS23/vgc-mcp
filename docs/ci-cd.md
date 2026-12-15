@@ -8,66 +8,47 @@ it passes on the way, and what to do when one fails.
 ## The short version
 
 ```
-git push
-   │
-   ▼
-┌─────────────────────────────────────────────────────────┐
-│  CI  (.github/workflows/ci.yml)                         │
-│  7 jobs, all in parallel:                               │
-│    • test (3.11/3.12/3.13 on main, 3.13 on dev) + ruff  │
-│    • typecheck (mypy strict, ratcheting)                │
-│    • catalog-drift                                      │
-│    • docs-freshness (PRs only)                          │
-│    • validate-regulations                               │
-│    • damage-oracle                                      │
-│    • docker                                             │
-└─────────────────────────────────────────────────────────┘
-   │  all green, branch == main
-   ▼
-┌─────────────────────────────────────────────────────────┐
-│  RENDER  (render.yaml)                                  │
-│  autoDeployTrigger: checksPass                          │
-│  Render watches GitHub checks and deploys itself.       │
-│  ── Nothing in this repo pushes the deploy. ──          │
-└─────────────────────────────────────────────────────────┘
-   │
-   ▼
-┌─────────────────────────────────────────────────────────┐
-│  VERIFY  (.github/workflows/deploy-verify.yml)          │
-│  Polls the live server until the deployed git SHA       │
-│  matches the commit that just passed CI, then smoke-    │
-│  tests the real MCP endpoint.                           │
-└─────────────────────────────────────────────────────────┘
-
-  Separately:
-  deploy-verify.yml also runs weekly (Monday 03:17 UTC).
-  sync-regulations.yml runs only when started by hand.
+scripts/check.ps1 (your machine)   the gate; run before every merge to dev
+   |  green + diff reviewed by a different model
+   v
+one squashed commit on dev         a push starts no workflow and no build
+   |  owner's explicit yes
+   v
+manual Render deploy of main       render.yaml: autoDeployTrigger: off
+   |
+   v
+scripts/verify_production.py       checks the live revision and MCP endpoint
 ```
 
-The important structural point: **this is pull-based CD, not push-based.** No
-workflow here holds a Render API key or runs `render deploy`. Render's GitHub
-App watches the commit status on `main` and deploys when checks pass. That's
-why `ci.yml` only needs `permissions: contents: read` — there is no deploy
-credential in this repository to leak.
+Run the gate with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+It stops at the first failure and writes to `gate-artifacts/` (git-ignored).
+AGENTS.md "Local gate" has the merge rules. Every GitHub workflow is
+`workflow_dispatch`; `deploy-verify.yml` (Monday 03:17 UTC) and `wake.yml`
+(06:40 and 06:55 UTC) also keep their schedules.
+
+The gate does not cover Python 3.11/3.12 or the `damage-oracle` and `docker`
+jobs. Start the CI workflow by hand from the Actions tab when a change touches
+those.
+
+No workflow here holds a Render API key or runs a deploy, so `ci.yml` only needs
+`permissions: contents: read`.
 
 ---
 
-## CI — the five gates
+## CI — the manual workflow
 
-All five run in parallel on every push to `main` or `dev` and every PR targeting
-either. `deploy-verify` stays `main`-only.
-
-**Docs-only changes skip CI.** `ci.yml` has `paths-ignore` for `docs/**`,
-`**/*.md`, `.gitignore` and `LICENSE`, so a push or PR that touches only those
-starts no run. Anything else (`src/`, `tests/`, `scripts/`, `.github/`,
-`Dockerfile`, `pyproject.toml`, `render.yaml`) still runs the full workflow.
+`ci.yml` runs its jobs in parallel when started from the Actions tab.
 
 ### 1. `test` — the actual gate
 
-Runs the full suite on **Python 3.11, 3.12 and 3.13** for pushes to `main` and
-PRs into `main` (`fail-fast: false`, so one version failing still tells you
-about the others). Pushes to `dev` and PRs into `dev` run **3.13 only** to save
-Actions minutes; the full matrix still gates every promotion to `main`. 1494 tests, ~45s.
+Runs the full suite on **Python 3.11, 3.12 and 3.13** when started on `main`
+(`fail-fast: false`, so one version failing still tells you about the others),
+and on **3.13 only** for any other branch.
 
 Integration tests that hit live PokeAPI/Smogon are **excluded by default** via
 `addopts = "-m 'not integration'"` in `pyproject.toml`. This is deliberate: CI
@@ -108,21 +89,22 @@ This buys enforcement today without blocking on a 1300-line annotation sweep.
 
 ### `docs-freshness` — the rest of the docs can't rot either
 
-Runs `scripts/hooks/check_docs.py --base origin/<base>` on every PR. It fails
+The local gate runs `scripts/hooks/check_docs.py --base origin/dev`. (The CI job of
+this name only runs on pull requests, so a manual CI run skips it.) It fails
 when behaviour under `src/` changed without a `CHANGELOG.md` line (skip with
 `[no changelog]` in the PR title), when the tools catalog is stale, when a
 Markdown link points at a missing file, or when README / CLAUDE.md / AGENTS.md /
 WIKI.md state the wrong tool count. It also prints the docs that usually
 describe the files the PR touched. The same script runs before each local
 commit (`git config core.hooksPath .githooks`) and as Claude Code's Stop and
-pre-commit hooks (`.claude/settings.json`), so problems surface before CI.
+pre-commit hooks (`.claude/settings.json`), so problems surface early.
 
 ### 3. `catalog-drift` — docs can't rot
 
 `docs/tools-catalog.md` is **generated from the live server**, not hand-written.
 This job regenerates it and fails if the result differs from what's committed.
 
-If you add a tool and forget to regenerate, CI stops you:
+The local gate makes the same check. If it stops you:
 
 ```bash
 python scripts/build_catalog.py   # then commit docs/tools-catalog.md
@@ -167,45 +149,28 @@ branch: main
 buildCommand: python -m pip install -e ".[remote]"
 startCommand: vgc-mcp-http
 healthCheckPath: /health
-autoDeployTrigger: checksPass
+autoDeployTrigger: off
 ```
 
-`autoDeployTrigger: checksPass` is the entire CD trigger. Render will not deploy
-a commit whose GitHub checks failed. (Note: `autoDeployTrigger` replaced
-Render's deprecated `autoDeploy` field — don't reintroduce the old one.)
-
-### Why `main` CI runs are never cancelled
-
-`ci.yml` uses:
-
-```yaml
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-```
-
-Superseded **PR** pushes get cancelled to save runner minutes. **`main` never
-does** — a cancelled run is not a passed run, and cancelling it would strand
-Render waiting for a `checksPass` signal that never arrives.
+`autoDeployTrigger: off` means no Git push deploys. Deploys start by hand from the
+Render dashboard. (Note: `autoDeployTrigger` replaced Render's deprecated
+`autoDeploy` field — don't reintroduce the old one.)
 
 ### `deploy-verify.yml` — trust but verify
 
-Triggered by `workflow_run` when CI *completes*, gated on
-`conclusion == 'success'` and `head_branch == 'main'`. It checks out the exact
-validated SHA and runs:
+Started by hand after a deploy, it checks out the dispatched revision and runs:
 
 ```bash
 python scripts/verify_production.py --expected-sha "$EXPECTED_SHA" --timeout 900
 ```
 
-This polls the live service until the revision it reports matches the commit
-that just passed CI, then smoke-tests the real MCP endpoint. **A green CI run
-tells you nothing about what Render is currently serving** — this is the job
-that closes that gap.
+This polls the live service until the revision it reports matches that commit,
+then smoke-tests the real MCP endpoint. **A green gate tells you nothing about
+what Render is currently serving** — this is the job that closes that gap.
 
 It also runs weekly (Mondays 03:17 UTC) against whatever is live, so an upstream
 change (PokeAPI, Smogon) that breaks real tool calls shows up even when nobody
-pushes. Run it manually any time (it's `workflow_dispatch`-enabled), or locally:
+pushes. You can also run it locally:
 
 ```bash
 python scripts/verify_production.py
@@ -254,22 +219,14 @@ nothing told you when `httpx` or `pydantic` shipped a security patch.
 - **github-actions**, monthly — pinned action versions go stale silently and
   eventually break when GitHub retires a runner image.
 
-Every Dependabot PR runs the full five-gate CI above, so a bad bump is caught
-before it reaches `main`, and therefore before Render sees it.
+Dependabot PRs start no CI. Check out the branch and run the local gate before
+merging one.
 
 ---
 
-## Running the pipeline locally
-
-Everything CI does, minus the Docker job, in the order it'd fail:
+## Running the Docker check locally
 
 ```bash
-python -m pytest tests/ -q                      # under a minute
-python -m ruff check src/ tests/ scripts/
-python -m mypy src/vgc_mcp_core src/vgc_mcp     # count must not exceed baseline
-python scripts/build_catalog.py && git diff --exit-code docs/tools-catalog.md
-python scripts/validate_regulations.py
-python scripts/hooks/check_docs.py --base origin/main
 docker build -t vgc-mcp:ci .                    # requires Docker
 ```
 
@@ -285,7 +242,7 @@ docker build -t vgc-mcp:ci .                    # requires Docker
 | `container failed /health within 30s` | Image builds but won't serve | Read the dumped `docker logs`; check `[remote]` extra installs |
 | `validate_regulations` fails | `regulations.json` ↔ router alias drift | Re-sync the alias map |
 | `Docs are stale` / `CHANGELOG.md not updated` | Code changed without its docs | Do what the message lists, or `[no changelog]` in the PR title for a pure refactor |
-| CI green, `deploy-verify` fails | Render didn't deploy, or deployed a different SHA | Check the Render dashboard; confirm `autoDeployTrigger: checksPass` |
+| `deploy-verify` fails on the revision | Nobody started the Render deploy, or it deployed a different SHA | Check the Render dashboard |
 | Tests fail only on 3.11 | Version-specific syntax | Check f-string nesting — this has bitten before |
 | Connector handshake times out | Free dyno slept | Expected on free tier; retry, or add an external pinger (see Keep-alive above) |
 
@@ -293,8 +250,7 @@ docker build -t vgc-mcp:ci .                    # requires Docker
 
 ## Adding a new gate
 
-Add a job to `ci.yml` — the existing ones are independent and parallel, so
-another one costs wall-clock time only if it's slower than the slowest current job.
+Add an `Invoke-Step` to `scripts/check.ps1`. Keep the whole gate under five minutes.
 
 Two rules worth keeping:
 

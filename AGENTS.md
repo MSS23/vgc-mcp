@@ -14,7 +14,31 @@ Quick facts:
   thin wrappers. Build Pokemon with `build_pokemon`, detect the format with
   `detect_champions_format`, and return errors through
   `vgc_mcp_core/utils/errors.py`.
-- Docs stay current: `scripts/hooks/check_docs.py` runs before commits and in CI
+- Docs stay current: `scripts/hooks/check_docs.py` runs before commits and in the local gate
   (see "Keeping docs alive" in CLAUDE.md).
 - Agent tooling (caveman, ponytail, graphify) is described in
   [docs/agents/tooling.md](docs/agents/tooling.md).
+
+## Local gate
+
+GitHub Actions and Render never run on a push. Checks run on your machine:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+It stops at the first failure: ruff, mypy ratchet, regulations and docs checks,
+pytest, wheel build and install, then a smoke test of `vgc-mcp-http` from that
+wheel plus card screenshots in `gate-artifacts/screenshots/`. It needs `.venv`
+with `.[dev,remote]` and `jsonschema`. Screenshots are skipped, with a notice, if
+no Python on the machine has Playwright.
+
+1. Run the gate until it is green.
+2. Have a different model review the diff.
+3. Squash to one commit, then merge and push to `dev`.
+
+Production changes only on Manraj's explicit yes: start a manual deploy of `main`
+in the Render dashboard, then verify the live URL with
+`python scripts/verify_production.py --expected-sha <sha>`. This repo has no Vercel
+project. Repos that do use `vercel pull --yes --environment=production`,
+`vercel build --prod`, then `vercel deploy --prebuilt --prod`.

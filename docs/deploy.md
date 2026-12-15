@@ -321,7 +321,7 @@ Add DNS records as instructed, then:
 ### Prerequisites
 
 - Render account: https://render.com/
-- GitHub repository (for auto-deploy)
+- GitHub repository
 
 ### One-Click Deploy
 
@@ -366,15 +366,15 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12"
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: off
 ```
 
 Push to GitHub, then connect repository in Render dashboard.
 
-### Auto-Deploy from GitHub
+### Manual deploys
 
-`autoDeployTrigger: checksPass` makes Render deploy `main` only after GitHub
-CI passes. After a deploy, confirm the live revision and tool surface:
+`autoDeployTrigger: off` means a Git push never deploys. Start a deploy of `main`
+from the Render dashboard, only on the owner's explicit yes. Then confirm the live revision and tool surface:
 
 ```bash
 python scripts/verify_production.py --expected-sha "$(git rev-parse origin/main)"

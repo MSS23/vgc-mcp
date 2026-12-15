@@ -6,7 +6,7 @@ data change. Two scripts write that file:
 
 - `scripts/apply_regulation.py` adds a Champions regulation from its
   **official** roster. Use it when the announcement is out.
-- `scripts/sync_regulations.py` runs weekly in CI. It adds a *provisional*
+- `scripts/sync_regulations.py` runs from a manually started workflow. It adds a *provisional*
   entry when Smogon lists a format the file does not know yet. It never moves
   an official end date earlier: an open-ended previous reg ends exactly at the
   new start, and a previous reg with a later end keeps it (the provisional reg
@@ -73,13 +73,13 @@ The script prints these as a checklist after each run.
    python -m pytest tests/champions tests/server -q
    ```
 
-5. **Deploy.** Commit and open the PR. Render deploys `main` after CI passes.
+5. **Deploy.** Run the [local gate](../AGENTS.md#local-gate), then commit. Render deploys are manual.
    Then check production:
 
    ```bash
    python scripts/verify_production.py --expected-sha <sha>
    ```
 
-If the weekly sync already added a provisional entry for the same code, the
+If the sync already added a provisional entry for the same code, the
 script stops with "already exists with different content". Delete the
 provisional entry first, then run the script.

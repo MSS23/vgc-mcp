@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Objective:** Give competitive Pokémon players exact answers (damage, spreads, speed, team prep) inside the AI assistant they already use, for both mainline VGC and Pokémon Champions, readable on a phone. **Success:** Calcs match Pokémon Showdown's calculator roll for roll; the format is detected without the user asking; the model picks the right tool first time; the hosted server stays free.
 
-VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 212 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 40-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 212. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the CI catalog-drift gate checks `docs/tools-catalog.md`.
+VGC MCP Server - A Model Context Protocol server for Pokemon VGC (Video Game Championships) team building. Provides 212 tools for damage calculations, stat analysis, team management, and competitive play optimization. Clients see a 40-tool **core profile** by default (`/mcp`); `/mcp/full` or `VGC_MCP_PROFILE=full` serves all 212. The total is pinned once, as `FULL_TOOL_COUNT` in `src/vgc_mcp/profiles.py`; tests check the registry, README and this file against it, and the local gate checks `docs/tools-catalog.md`.
 
 Supports two parallel format systems:
 - **Mainline VGC** (Reg F/G/H/I) — classic EV system, 0-252 per stat / 508 total
@@ -20,7 +20,7 @@ automatically. All existing mainline tools and tests remain unchanged.
 
 Docs are part of the change, not a follow-up. `scripts/hooks/check_docs.py` runs
 as the Claude Code Stop hook, before every `git commit` (Claude hook and
-`.githooks/pre-commit`), and in CI on every PR. It blocks on: behaviour changed
+`.githooks/pre-commit`), and in the local gate. It blocks on: behaviour changed
 under `src/` without a `CHANGELOG.md` line, a stale `docs/tools-catalog.md`, a
 broken Markdown link, or a wrong tool count. It also lists the docs that usually
 describe the code you touched (`DOC_MAP` in the script); update them or say why
@@ -31,6 +31,9 @@ the global instructions; repo docs are the shared record for everyone else.
 ## Commands
 
 ```bash
+# Local gate: run before merging to dev (see AGENTS.md "Local gate")
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+
 # Install (editable mode)
 pip install -e .
 
@@ -55,14 +58,14 @@ python -m pytest tests/ --cov=vgc_mcp
 ruff check src/
 ruff format src/
 
-# Type checking (strict; CI enforces a ratcheting error-count baseline in ci.yml)
+# Type checking (strict; the gate enforces the ratcheting MYPY_BASELINE in ci.yml)
 mypy src/vgc_mcp_core src/vgc_mcp
 
-# Regenerate tool catalog (CI catalog-drift job fails if out of date)
+# Regenerate tool catalog (the local gate fails if out of date)
 python scripts/build_catalog.py
 
 # Check Smogon for a VGC/Champions format regulations.json doesn't know; add a
-# provisional entry (weekly GitHub Action opens a PR with the same script)
+# provisional entry (a manual GitHub Action opens a PR with the same script)
 python scripts/sync_regulations.py --dry-run
 
 # Add a Champions regulation from its official roster (superset of --parent;
@@ -307,7 +310,7 @@ and "Reg MX" / "MX" phrasings resolve by pattern, so a regulation added only to
 reg: `regulation_uses_champions` reads `format_system`, and tests about "the
 reg live today" compare against the `live_champions_code` fixture
 (`tests/conftest.py`), not a literal. `tests/champions/test_regulation_agnostic.py`
-injects a fake live Champions reg to keep it that way. `scripts/sync_regulations.py` (run weekly by
+injects a fake live Champions reg to keep it that way. `scripts/sync_regulations.py` (run by hand through
 `.github/workflows/sync-regulations.yml`, which opens a PR) appends such entries
 flagged `"provisional": true` with a usage-derived roster; verify against the
 official list before dropping the flag. Older regs stay reachable via explicit
@@ -375,8 +378,8 @@ def make_pokemon(name, types, base_hp=80, ...):
 ## Deployment
 
 Production runs on Render's free plan (`render.yaml`): `vgc-mcp-http` on the
-`main` branch, auto-deploying only after GitHub CI passes
-(`autoDeployTrigger: checksPass`). The free instance sleeps after 15 minutes
+`main` branch, deployed by hand only (`autoDeployTrigger: off`; GitHub
+workflows do not run on pushes either, see AGENTS.md "Local gate"). The free instance sleeps after 15 minutes
 idle (the keep-alive workflow was removed; an external `/health` pinger is the
 zero-cost fix, see docs/deploy.md). Sessions are in-memory, so
 `http_middleware.SessionTolerantMCP` serves requests with a missing or dead

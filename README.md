@@ -373,7 +373,7 @@ Python 3.11+, `mcp`, `httpx`, `pydantic`, `diskcache`, `openpyxl`, `fpdf2`.
 |---|---|
 | Using it | [User guide](docs/user-guide.md), [FAQ](docs/faq.md), [Prep workflows](docs/preparation-workflows.md) |
 | Self-hosting | [Deploy](docs/deploy.md), [CI/CD](docs/ci-cd.md) |
-| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md), [Development](docs/development.md), [Architecture](docs/technical-guide.md), [New regulation](docs/regulation-updates.md) |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md), [Development](docs/development.md), [Architecture](docs/technical-guide.md), [New regulation](docs/regulation-updates.md), [Local gate](AGENTS.md#local-gate) (run before merging) |
 | MCP client builders | [API reference](docs/api-reference.md), [Tool catalog](docs/tools-catalog.md) |
 
 ## License

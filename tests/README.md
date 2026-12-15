@@ -66,8 +66,8 @@ python -m pytest tests/ -m integration     # live-API tests (off by default)
 python -m pytest tests/ --cov=vgc_mcp --cov=vgc_mcp_core   # with coverage
 ```
 
-CI runs the suite on Python 3.11/3.12/3.13 (see `.github/workflows/ci.yml`,
-explained in `docs/ci-cd.md`). A local hook (`scripts/hooks/test_hot_paths.py`)
+The local gate (`scripts/check.ps1`) runs the suite on Python 3.13; start the CI
+workflow by hand on `main` for 3.11/3.12/3.13 (see `docs/ci-cd.md`). A local hook (`scripts/hooks/test_hot_paths.py`)
 also runs the mapped tests whenever a hot source file changes — if you move a
 test file, update that map.
 

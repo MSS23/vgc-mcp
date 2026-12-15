@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Checks run through a local gate (`scripts/check.ps1`: ruff, mypy ratchet,
+  regulations and docs, pytest, wheel build, HTTP/MCP smoke, card screenshots).
+  GitHub workflows no longer run on push or pull request, and Render no longer
+  deploys from Git (`autoDeployTrigger: off`).
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

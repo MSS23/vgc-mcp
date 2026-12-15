@@ -1,9 +1,8 @@
+# Manual only (15 Dec 2026): checks run locally via the local gate. See AGENTS.md ## Local gate.
+# Exception: the existing schedule stays (public repo, Actions minutes are free).
 name: Verify production deployment
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
   # Weekly (Monday) live smoke test: mocked tests can stay green while a real
   # upstream (PokeAPI, Smogon) contract breaks production.
   schedule:

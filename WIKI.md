@@ -38,6 +38,6 @@ auto-detection.
 ## Dev
 - Venvs: `.venv` (Python 3.13), `.venv311` (Python 3.11 compat check)
 - Tests: `python -m pytest tests/ -q` — offline suite, under a minute
-- Lint: `ruff check src/ tests/ scripts/` — hard gate in CI; mypy strict with a
+- Lint: `ruff check src/ tests/ scripts/` — hard gate in `scripts/check.ps1`; mypy strict with a
   ratcheting baseline in `.github/workflows/ci.yml`
 - Production smoke test: `python scripts/verify_production.py --expected-sha <sha>`

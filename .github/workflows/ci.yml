@@ -1,31 +1,14 @@
+# Manual only (15 Dec 2026): checks run locally via the local gate. See AGENTS.md ## Local gate.
 name: CI
 
-# Docs-only changes skip CI to save Actions minutes. Code, scripts, packaging,
-# Docker, render.yaml and .github/** changes still run it.
 on:
-  push:
-    branches: [main, dev]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".gitignore"
-      - "LICENSE"
-  pull_request:
-    branches: [main, dev]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".gitignore"
-      - "LICENSE"
+  workflow_dispatch:
 
-# Least privilege: no job here writes to the repo. Render deploys via its own
-# GitHub App (see render.yaml), not via a token from this workflow.
+# Least privilege: no job here writes to the repo or deploys.
 permissions:
   contents: read
 
-# Superseded PR pushes are pointless work — cancel them. main is NEVER
-# cancelled: Render's `autoDeployTrigger: checksPass` waits for a completed
-# successful CI run on the commit, and a cancelled run would strand the deploy.
+# A newer run on the same branch replaces the older one, except on main.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

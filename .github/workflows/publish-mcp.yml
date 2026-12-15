@@ -1,3 +1,4 @@
+# Manual only (15 Dec 2026): checks run locally via the local gate. See AGENTS.md ## Local gate.
 # Publish server.json to the official MCP Registry (registry.modelcontextprotocol.io).
 # Manual only (workflow_dispatch) to save Actions minutes. Uses GitHub OIDC: no secrets.
 # Remote-only server: no package to build or wait for.

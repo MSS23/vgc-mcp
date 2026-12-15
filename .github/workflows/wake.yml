@@ -1,3 +1,5 @@
+# Manual only (15 Dec 2026): checks run locally via the local gate. See AGENTS.md ## Local gate.
+# Exception: the existing schedule stays (public repo, Actions minutes are free).
 # Wake the Render free instance before the morning.
 #
 # The service sleeps after 15 min idle (from about 00:15 London). The

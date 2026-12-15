@@ -14,6 +14,6 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12"
-    # Deploy only after GitHub CI succeeds on main. `autoDeployTrigger`
-    # replaces Render's deprecated `autoDeploy` field.
-    autoDeployTrigger: checksPass
+    # Git pushes never deploy: deploys are manual (Render dashboard), only on
+    # the owner's explicit yes. See AGENTS.md "Local gate".
+    autoDeployTrigger: off

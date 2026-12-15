@@ -1,7 +1,7 @@
 """Keep the docs from going stale. One check, four callers.
 
     python scripts/hooks/check_docs.py --staged         # git pre-commit, Claude before `git commit`
-    python scripts/hooks/check_docs.py --base origin/main  # CI, on every PR
+    python scripts/hooks/check_docs.py --base origin/dev  # local gate (scripts/check.ps1)
     python scripts/hooks/check_docs.py --stop           # Claude Code Stop hook (reads hook JSON)
 
 Hard failures (block the commit / PR):
