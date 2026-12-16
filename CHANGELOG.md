@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   regulations and docs, pytest, wheel build, HTTP/MCP smoke, card screenshots).
   GitHub workflows no longer run on push or pull request, and Render no longer
   deploys from Git (`autoDeployTrigger: off`).
+- The local gate takes a machine-wide lock when one is installed
+  (`scripts/with-heavy-lock.mjs`) and keeps `gate-artifacts/verify/`. New agent
+  skill `.cursor/skills/verify-vgc-mcp/` drives the server offline and keeps proof.
 
 ## [1.1.0] - 2026-12-14
 

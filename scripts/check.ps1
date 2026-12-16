@@ -1,6 +1,13 @@
 # Local gate: everything must pass before a change is merged to dev.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 # See AGENTS.md "Local gate". Output goes to gate-artifacts/ (git-ignored).
+param([switch]$Locked)  # internal: set on the re-run below, so it can never loop
+# One heavy check at a time on this PC: re-run under the machine-wide lock.
+# Without fleet-ops the shim runs the gate directly; without node there is no lock.
+if (-not $Locked -and $env:FLEET_HEAVY_LOCK_HELD -ne '1' -and (Get-Command node -ErrorAction SilentlyContinue)) {
+    node "$PSScriptRoot/with-heavy-lock.mjs" powershell -NoProfile -ExecutionPolicy Bypass -File "$PSCommandPath" -Locked
+    exit $LASTEXITCODE
+}
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Push-Location $root
@@ -22,8 +29,9 @@ try {
     if (-not (Test-Path $py)) { throw 'No .venv. Run: python -m venv .venv; .venv\Scripts\python -m pip install -e ".[dev,remote]" jsonschema' }
 
     $artifacts = Join-Path $root 'gate-artifacts'
-    if (Test-Path $artifacts) { Remove-Item $artifacts -Recurse -Force }
-    New-Item -ItemType Directory $artifacts | Out-Null
+    # verify/ holds evidence kept by .cursor/skills/verify-vgc-mcp.
+    if (Test-Path $artifacts) { Get-ChildItem $artifacts -Force -Exclude 'verify' | Remove-Item -Recurse -Force }
+    New-Item -ItemType Directory -Force $artifacts | Out-Null
 
     Invoke-Step 'lint (ruff)' { & $py -m ruff check src/ tests/ scripts/ }
 

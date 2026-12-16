@@ -33,6 +33,12 @@ wheel plus card screenshots in `gate-artifacts/screenshots/`. It needs `.venv`
 with `.[dev,remote]` and `jsonschema`. Screenshots are skipped, with a notice, if
 no Python on the machine has Playwright.
 
+One heavy check runs at a time on Manraj's PC: the gate re-runs itself through
+`scripts/with-heavy-lock.mjs` and prints `[heavy-lock] waiting` while another repo's
+check is running. Elsewhere the gate just runs.
+
+To prove a feature the way a user sees it, use the [verify-vgc-mcp](.cursor/skills/verify-vgc-mcp/SKILL.md) skill.
+
 1. Run the gate until it is green.
 2. Have a different model review the diff.
 3. Squash to one commit, then merge and push to `dev`.
