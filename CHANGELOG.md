@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`scripts/with-heavy-lock.mjs`) and keeps `gate-artifacts/verify/`. New agent
   skill `.cursor/skills/verify-vgc-mcp/` drives the server offline and keeps proof.
 
+### Fixed
+- Reg MA and MB `legal_pokemon` corrected: `patrat` -> `watchog` (Serebii lists
+  only the final evolution). Species counts unchanged (186 / 208). Reg MC and
+  M-D still list both names; removing `patrat` there is an open follow-up.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
