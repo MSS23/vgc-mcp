@@ -245,10 +245,12 @@ The cards fit a phone: they stack on narrow screens, buttons are big enough
 to tap, and they follow your light or dark theme.
 
 How it's built: the data tools (`calculate_damage_output`,
-`validate_team_legality`, `compare_speed`, ...) only return data. The three
+`validate_team_legality`, `compare_speed`, ...) only return data. The four
 `render_*` tools reuse the same engines and only present the result. The only
 thing the cards load from the internet is Pokémon sprites from Pokémon
-Showdown; if one can't load, you see the Pokémon's initials instead.
+Showdown. When images are blocked, the card shows a local type icon
+or a star if the type is unknown. Spread Lab displays each opponent beside
+its goal. Select a cell to compare the result with the original build.
 
 ---
 

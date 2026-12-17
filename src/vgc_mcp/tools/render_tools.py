@@ -1356,6 +1356,8 @@ def register_render_tools(
             data = await spread_lab(pokeapi, smogon, pokemon_paste, benchmarks, compare_pastes or [],
                                     optimize, regulation, natures)
             text = [data["headline"], data["note"], "Damage odds assume the attack hits."]
+            for goal, row in zip(data["goals"], data["builds"][0]["benchmarks"]):
+                goal["sprite_urls"] = sprite_urls(row["opponent"])
             for build in data["builds"]:
                 text.extend([build["purpose"], build["showdown_paste"], json.dumps(build["stats"])])
                 for row in build["benchmarks"]:

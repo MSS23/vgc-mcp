@@ -14,6 +14,9 @@
 small {display:block;font-weight:500;color:var(--vgc-fg-2)}
 .scroll {overflow:auto;margin:10px 0}
 table {width:100%;border-spacing:3px;font-size:12px;text-align:left}
+th .sprite.sm {display:block;width:32px;height:32px;margin:3px 0}
+#focus b {text-transform:capitalize}
+#subject strong {overflow-wrap:anywhere}
 th {max-width:120px;overflow-wrap:anywhere;text-transform:capitalize}
 tr>*:first-child {position:sticky;left:0;background:var(--vgc-bg);min-width:86px}
 td .btn {width:100%;padding:5px;min-height:44px;font-size:13px;white-space:nowrap}
@@ -60,7 +63,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     const b=model.builds[selected], r=b.benchmarks[goal], base=model.builds[0];
     $("choices").querySelectorAll("button").forEach((button,i)=>button.setAttribute("aria-pressed",i===selected));
     $("matrix").querySelectorAll("td button").forEach(button=>button.setAttribute("aria-current",button.id==="cell-"+selected+"-"+goal));
-    $("subject").replaceChildren(A.sprite(b.name,b.sprite_urls || [],[],true),el("strong","",b.name.replace(/-/g," ")),
+    $("subject").replaceChildren(A.sprite(b.name,b.sprite_urls || [],b.types),el("strong","",b.name.replace(/-/g," ")),
       el("span","badge",b.benchmarks.filter(x=>x.passed).length+"/"+b.benchmarks.length+" passed"));
     A.clear($("stats"));
     ["hp","attack","defense","special_attack","special_defense","speed"].forEach((stat,i)=>{
@@ -69,7 +72,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       $("stats").append(box);
     });
     const description=r.kind==="outspeed"?r.speed+" vs "+r.opponent_speed+" Speed":
-      r.move+" · "+r.damage+" "+A.t("damage")+" · "+r.actual_probability+"% / "+r.required_probability+"% target";
+      r.move+" · "+r.damage+" "+A.t("damage")+" · "+odds(r)+" (target "+r.required_probability+"%)";
     $("focus").replaceChildren(el("b","",title(r)),el("div","",description),el("small","","Original "+odds(base.benchmarks[goal])+" → "+odds(r)));
     $("opponent").textContent=r.opponent_showdown_paste+"\n"+r.source.kind+"\n"+JSON.stringify(r.conditions||{},null,2);
     $("paste").textContent=b.showdown_paste;
@@ -96,6 +99,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       });
       data.builds[0].benchmarks.forEach((r,j)=>{
         const row=el("tr"), head=el("th","",title(r));
+        const target=data.goals[j];
+        head.prepend(A.sprite(r.opponent,target.sprite_urls,target.opponent_types,true));
         head.append(el("small","",[r.move,data.goals[j].priority].filter(Boolean).join(" · "))); row.append(head);
         data.builds.forEach((b,i)=>{
           const check=b.benchmarks[j], td=el("td"), button=el("button","btn "+(check.passed?"pass":"fail"),(check.passed?"✓ ":"× ")+odds(check));

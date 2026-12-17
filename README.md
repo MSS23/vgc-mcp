@@ -293,7 +293,7 @@ static HTML served as versioned `ui://vgc-mcp/<card>/<version>.html` resources
 `bridge.js`, `base.css` or `i18n_strings.json` changes, because hosts cache by URI). Their only network
 requests are Pokemon Showdown sprites (declared in each resource's CSP
 `resourceDomains`): the animated GIF, then the gen5 PNG, then the dex PNG,
-then a type-coloured monogram. With reduced motion the PNGs come first.
+then a type icon. With reduced motion the PNGs come first.
 Every card fills the chat width, stacks on phones (under 520px) and has
 44px tap targets, in light and dark themes.
 

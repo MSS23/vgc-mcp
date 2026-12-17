@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Spread Lab now shows opponent sprites alongside each goal. Cards use local icons when sprite requests fail or are blocked.
+
 ## 1.5.0
 
 - Save private, versioned team projects with reusable benchmarks, notes, export and deletion.

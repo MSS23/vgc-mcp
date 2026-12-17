@@ -33,12 +33,13 @@ async def spread_lab(
                     target = replace(target, move=move)
                 checks.append(target)
         builds.append({"purpose": f"Build {i + 1}" if i else "Original",
-                       "name": build.name, **verify_benchmarks(build, checks)})
+                       "name": build.name, "types": build.types, **verify_benchmarks(build, checks)})
     note = ""
     if optimize:
         result = await asyncio.to_thread(recommend_verified_candidates, original, targets, natures)
-        builds.extend({"name": original.name, **candidate} for candidate in result.get("candidates", []))
+        builds.extend({"name": original.name, "types": original.types, **candidate} for candidate in result.get("candidates", []))
         note = result.get("reason") or result.get("search_scope", "")
     return {"headline": f"{len(builds)} builds against {len(targets)} benchmarks",
             "builds": builds, "note": note, "format": original.format_system,
-            "goals": [spec.model_dump(mode="json", exclude_none=True) for spec in benchmarks]}
+            "goals": [{**target.request.model_dump(mode="json", exclude_none=True),
+                       "opponent_types": target.opponent.types} for target in targets]}

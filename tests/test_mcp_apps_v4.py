@@ -554,11 +554,9 @@ def test_no_new_model_visible_tools():
 
 
 def test_card_uris_are_versioned():
-    # v5 bumped the cards (language switch fix, dropdown pickers); hosts cache by URI
-    assert UI_ASSET_VERSION == "v7"
-    assert resource_uri("damage-calc") == "ui://vgc-mcp/damage-calc/v7.html"
-    assert resource_uri("team-card") == "ui://vgc-mcp/team-card/v7.html"
-    assert resource_uri("speed-tiers") == "ui://vgc-mcp/speed-tiers/v7.html"
+    # The asset hash test pins the version. Every card must use it.
+    for card in ("damage-calc", "team-card", "speed-tiers", "spread-lab"):
+        assert resource_uri(card) == f"ui://vgc-mcp/{card}/{UI_ASSET_VERSION}.html"
 
 
 # ------------------------------------------------------------- addendum A: accessibility

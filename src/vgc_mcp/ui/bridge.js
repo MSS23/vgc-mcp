@@ -437,16 +437,46 @@
       return n;
     },
     clear: function (node) { while (node.firstChild) node.removeChild(node.firstChild); },
-    /* Type-coloured initials badge; used when there is no sprite or it fails. */
+    /* Original elemental symbols for unavailable sprite images. */
     monogram: function (name, types, cls) {
-      var words = String(name || "?").split(/[\s-]+/).filter(Boolean);
-      var text = words.length > 1 ? words[0].charAt(0) + words[1].charAt(0) : (words[0] || "?").slice(0, 2);
-      var t = String((types && types[0]) || "").toLowerCase().replace(/[^a-z]/g, "");
+      var paths = {
+        fire: "M12 2 C14 8 20 10 19 16 C18 23 6 23 5 16 C4 12 8 9 9 6 C9 12 13 12 12 2 Z",
+        water: "M12 2 C9 8 5 12 5 16 A7 7 0 0 0 19 16 C19 12 15 8 12 2 Z",
+        grass: "M3 20 C3 7 12 4 21 3 C20 15 14 22 3 20 Z M4 19 L17 8",
+        electric: "M13 2 L4 14 H11 L9 22 L21 9 H13 Z",
+        ice: "M12 2 V22 M3 7 L21 17 M3 17 L21 7 M9 4 L12 7 L15 4 M9 20 L12 17 L15 20",
+        fighting: "M5 12 V8 Q6 5 9 8 V5 Q11 3 13 5 V6 Q16 3 17 7 L19 8 V16 L15 21 H8 L4 16 Z M9 9 V13 M13 7 V12 M17 8 V12",
+        poison: "M12 3 C7 3 4 8 4 13 Q4 17 8 18 V21 H16 V18 Q20 17 20 13 C20 8 17 3 12 3 Z M8 12 L10 14 M16 12 L14 14 M11 18 H13",
+        ground: "M2 19 L8 8 L12 14 L16 5 L22 19 Z M6 19 L10 15",
+        flying: "M3 15 Q12 14 21 3 Q20 15 9 20 L3 20 M7 15 L14 13 M11 11 L17 9",
+        psychic: "M2 12 Q12 1 22 12 Q12 23 2 12 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12",
+        bug: "M9 7 L6 3 M15 7 L18 3 M8 10 Q12 5 16 10 L17 17 Q12 24 7 17 Z M12 9 V20 M4 10 L8 12 M20 10 L16 12 M4 17 L8 16 M20 17 L16 16",
+        rock: "M3 14 L8 5 L17 4 L22 13 L17 20 L7 20 Z M8 5 L12 13 L22 13 M12 13 L7 20",
+        ghost: "M4 21 V11 A8 8 0 0 1 20 11 V21 L16 18 L12 21 L8 18 Z M8 11 V14 M16 11 V14",
+        dragon: "M3 19 L7 9 L13 3 L14 8 L21 11 L17 15 L12 14 L9 21 Z M15 10 H16",
+        dark: "M18 3 A9 9 0 1 0 21 17 A8 8 0 0 1 18 3 Z",
+        steel: "M12 2 L21 7 V17 L12 22 L3 17 V7 Z M12 8 L16 10 V14 L12 16 L8 14 V10 Z",
+        fairy: "M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z",
+        normal: "M12 3 A9 9 0 1 1 12 21 A9 9 0 1 1 12 3 Z M8 12 H16"
+      };
+      var t = String((types && types[0]) || "").toLowerCase();
       var n = document.createElement("span");
-      n.className = (cls || "sprite") + " mono" + (t ? " type-" + t : "");
+      n.className = (cls || "sprite") + " mono" + (Object.prototype.hasOwnProperty.call(paths, t) ? " type-" + t : "");
       n.setAttribute("role", "img");
-      n.setAttribute("aria-label", String(name || "Pokemon"));
-      n.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+      n.setAttribute("aria-label", String(name || "Pokemon") + " icon");
+      var ns = "http://www.w3.org/2000/svg";
+      var svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      var path = document.createElementNS(ns, "path");
+      path.setAttribute("d", Object.prototype.hasOwnProperty.call(paths, t) ? paths[t] : "M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z");
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "currentColor");
+      path.setAttribute("stroke-width", "1.8");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-linejoin", "round");
+      svg.appendChild(path);
+      n.appendChild(svg);
       return n;
     },
     /* <img> walking a chain of Showdown sprite URLs (ani GIF, gen5 PNG, dex PNG):

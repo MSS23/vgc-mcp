@@ -64,7 +64,7 @@ button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px;
 .sprite { width: 56px; height: 56px; flex: none; object-fit: contain; image-rendering: pixelated; }
 .sprite.sm { width: 40px; height: 40px; }
 .mono { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; font-size: 18px; letter-spacing: .02em; color: #111111; background: #9fa19f; }
-.sprite.sm.mono { font-size: 14px; }
+.sprite.mono svg { width: 62%; height: 62%; }
 .type { display: inline-block; min-width: 54px; text-align: center; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #111111; background: #9fa19f; }
 .type-normal { background: #9fa19f; } .type-fire { background: #d42222; color: #ffffff; } .type-water { background: #2980ef; }
 .type-electric { background: #d9b300; } .type-grass { background: #3fa129; } .type-ice { background: #3dcef3; }

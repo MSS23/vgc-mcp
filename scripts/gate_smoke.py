@@ -212,7 +212,7 @@ def screens() -> None:
                 page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
                 errors: list[str] = []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
-                page.route("**/*", lambda route: route.abort())  # sprites fall back to monograms
+                page.route("**/*", lambda route: route.abort())  # sprites fall back to icons
                 page.set_content(HOST_HTML)
                 page.evaluate("([html, payload]) => load(html, payload)", [data["html"], data["payload"]])
                 frame = page.frame_locator("#card")

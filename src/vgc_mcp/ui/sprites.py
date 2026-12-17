@@ -2,14 +2,14 @@
 
 Pure functions, no network. The cards load these images from
 ``SPRITE_ORIGIN`` (declared in each card's CSP ``resourceDomains``) and fall
-back to a type-coloured monogram when an image is missing.
+back to a type icon when an image is missing.
 
 Each Pokemon gets a fallback chain: the animated ``ani`` GIF, then the
 ``gen5`` PNG, then the ``dex`` PNG. All three sets share one id convention
 (checked live, Dec 2026). ``ani`` and ``dex`` lack the newer Champions Megas
 (Garchomp-Mega-Z, Baxcalibur-Mega, Golisopod-Mega, ...) and some formes, while
 ``gen5`` has them, so the card walks the chain on image errors and ends on a
-monogram. With reduced motion the card tries the PNGs before the GIF.
+type icon. With reduced motion the card tries the PNGs before the GIF.
 """
 
 from __future__ import annotations

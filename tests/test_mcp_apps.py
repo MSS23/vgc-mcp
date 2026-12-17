@@ -460,6 +460,10 @@ async def test_spread_lab_compares_one_opponent_across_builds(tools):
     )
     assert not result.isError, result.content
     builds = result.structuredContent["builds"]
+    assert all(b["types"] == ["Fire", "Dark"] for b in builds)
+    for goal in result.structuredContent["goals"]:
+        assert goal["opponent_types"] == ["Grass", "Poison"]
+        assert goal["sprite_urls"][0].endswith("/ani/amoonguss.gif")
     assert len(builds) >= 3
     assert builds[1]["stats"]["speed"] > builds[0]["stats"]["speed"]
     assert all(b["verified"] for b in builds[2:])
