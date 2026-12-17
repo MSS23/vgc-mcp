@@ -712,15 +712,17 @@ Champions optimizers apply nature modifiers to SP stats, with integer
 rounding, 32 SP per stat and 66 SP total. Explicit natures are kept. The meta
 optimizer compares useful natures when omitted and returns `nature_comparison`,
 `nature_selection_reasoning`, `benchmark_coverage_count` and
-`minimum_investment`. Coverage at that minimum wins before point cost.
+`minimum_investment`. Final coverage wins, followed by coverage at the minimum and then lower point cost.
 Speed is reserved before bulk; the final spread is recalculated and its
 coverage is reported separately as `covered_count`.
 
 The meta search drops expensive survival targets when needed: it is a
 heuristic recommendation, not an exhaustive optimum over all target subsets.
-Its selected move is the strongest common move against the baseline build;
-it does not promise survival against every move. Opponent SPs are assumed.
-A 93.75% target means at least 15 of 16 damage rolls, not guaranteed survival.
+Automatic comparisons share one snapshot and select each opponent's
+strongest common move against a neutral baseline. Explicit natures use
+their own baseline. Coverage applies only to the selected move with
+assumed opponent SPs. A 93.75% target means at least 15 of 16 rolls.
+Single-hit Champions benchmarks report survival_pct and guaranteed_survival.
 Use explicit dual/multi survival tools with `target_survival=100` for guaranteed
 survival against specified attacks.
 

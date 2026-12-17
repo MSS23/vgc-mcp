@@ -1,5 +1,7 @@
 # Changelog
 
+- Champions optimizers compare natures against the same moves, prioritize final coverage and distinguish survival odds from guaranteed survival.
+
 - Review: bind each HTTP lifespan to its own session managers when multiple apps are constructed.
 
 - Review: validate rescue method logging, escape untrusted log fields, and assemble chunked request bodies in linear time.

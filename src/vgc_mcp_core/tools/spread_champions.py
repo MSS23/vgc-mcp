@@ -723,7 +723,7 @@ async def _design_spread_with_benchmarks_champions(
                     "attacker": survive_pokemon,
                     "move": survive_move,
                     "survives": False,
-                    "note": "No SP allocation within 66 survives this hit.",
+                    "note": "No allocation meets the 93.75% survival target within the remaining SP budget.",
                 }
             else:
                 hp_sp = alloc["hp_sp"]
@@ -767,7 +767,9 @@ async def _design_spread_with_benchmarks_champions(
             "survives": final_damage.survival_percent >= 93.75,
             "survival_pct": final_damage.survival_percent,
             "max_percent": final_damage.max_percent,
-            "hp_remaining": f"{100 - final_damage.max_percent:.1f}%",
+            "target_survival_pct": 93.75,
+            "guaranteed_survival": final_damage.survival_percent == 100,
+            "hp_remaining": f"{max(0.0, 100 - final_damage.max_percent):.1f}%",
             "attacker_showdown_paste": pokemon_build_to_showdown(spec["attacker"]),
             "verified": final_damage.survival_percent >= 93.75,
         })
@@ -965,7 +967,7 @@ async def _optimize_multi_survival_champions(
     if payload["verified"]:
         payload["minimum_investment"] = {**minimum, "total": sum(minimum.values())}
     survived = sum(row["survives"] for row in breakdown)
-    parts = [f"survives {survived}/{len(breakdown)} hits"]
+    parts = [f"survives {survived}/{len(breakdown)} hits at the {target_survival:g}% survival target"]
     if speed_info is not None:
         parts.append(sc.speed_part(outspeed_pokemon or "", bool(speed_info.get("outspeeds"))))
     return sc.contract(payload, optimized_pokemon, parts, sc.attackers(threat_builds),

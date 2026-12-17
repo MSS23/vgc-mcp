@@ -50,14 +50,18 @@ async def test_meta_reserves_speed_before_searching_bulk(champions, monkeypatch)
     assert min(result["recommended_sps"].values()) >= 0
 
 
-async def test_meta_compares_natures_and_keeps_explicit_choice(champions):
+async def test_meta_compares_natures_and_keeps_explicit_choice(champions, monkeypatch):
     _limitless()
     tool = _tools(_smogon(set()), _pokeapi())["optimise_spread_vs_meta"]
+    threat = AsyncMock(wraps=meta._threat)
+    monkeypatch.setattr(meta, "_threat", threat)
     result = await tool(pokemon="sneasler", item="Choice Scarf", top_n=3)
     comparison = result["nature_comparison"]
+    assert threat.await_count == len(result["opponents"]) == 3
+    assert result["covered_count"] == max(r["final_covered_count"] for r in comparison)
     assert len(comparison) == 4
     assert (result["benchmark_coverage_count"], -result["minimum_investment"]["total"]) == max(
-        (r["covered_count"], -r["minimum_points"]) for r in comparison)
+        (r["covered_count"], -r["minimum_points"]) for r in comparison if r["final_covered_count"] == result["covered_count"])
     explicit = await tool(pokemon="sneasler", nature="careful", top_n=1)
     assert explicit["nature"] == "Careful"
     assert "nature_comparison" not in explicit
