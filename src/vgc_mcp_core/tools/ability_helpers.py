@@ -25,7 +25,7 @@ from typing import Any, Optional
 
 from ..calc.abilities import INTIMIDATE_BLOCKERS
 from ..calc.mega_evolution import get_mega_ability
-from ..utils.normalize import normalize_smogon_name
+from ..utils.normalize import normalize_item, normalize_smogon_name
 from .smogon_helpers import get_common_spread
 
 logger = logging.getLogger(__name__)
@@ -96,12 +96,13 @@ def intimidate_effect(
     Rules: -1 Atk; Defiant net +1; Competitive -1 Atk and +2 SpA; Guard Dog +1;
     Contrary +1; Clear Amulet (item) and Clear Body, White Smoke, Full Metal
     Body, Hyper Cutter, Inner Focus, Oblivious, Own Tempo, Scrappy block it;
+    White Herb restores the Atk drop (key blocked) but keeps Competitive's +2 SpA;
     Mirror Armor reflects it to the Intimidate user (no change here).
     """
     if _normalize(defender_ability) != "intimidate":
         return None
     atk = _normalize(attacker_ability)
-    item = _normalize(attacker_item)
+    item = normalize_item(attacker_item or "")
     pretty = (attacker_ability or "").replace("-", " ").title()
     if atk == "guard-dog":
         return {"atk": 1, "spa": 0, "key": "guard_dog", "label": "Guard Dog (+1 Atk)"}
@@ -115,6 +116,11 @@ def intimidate_effect(
         return {"atk": 1, "spa": 0, "key": "defiant", "label": "Defiant (+1 Atk)"}
     if atk == "contrary":
         return {"atk": 1, "spa": 0, "key": "contrary", "label": "Contrary (+1 Atk)"}
+    if item == "white-herb":
+        # The card reads the name before " (blocked)", so this label works in every language.
+        if atk == "competitive":
+            return {"atk": 0, "spa": 2, "key": "blocked", "label": "Competitive +2 SpA, White Herb (blocked)"}
+        return {"atk": 0, "spa": 0, "key": "blocked", "label": "White Herb (blocked)"}
     if atk == "competitive":
         return {"atk": -1, "spa": 2, "key": "competitive", "label": "Competitive (-1 Atk, +2 SpA)"}
     return {"atk": -1, "spa": 0, "key": "default", "label": "Intimidate (-1 Atk)"}
@@ -124,6 +130,7 @@ def compute_intimidate_attack_stage(
     *,
     defender_ability: Optional[str],
     attacker_ability: Optional[str],
+    attacker_item: Optional[str],
     is_physical: bool,
     apply: bool = True,
 ) -> tuple[int, Optional[str]]:
@@ -139,9 +146,11 @@ def compute_intimidate_attack_stage(
       - Attacker has Clear Body / Hyper Cutter / Inner Focus / Oblivious /
         Own Tempo / Scrappy / Full Metal Body / White Smoke / Mirror Armor:
         blocked, 0.
+      - Attacker holds Clear Amulet: blocked, 0.
       - Attacker has Guard Dog: +1 Atk instead.
       - Attacker has Defiant: -1 + 2 = net +1.
       - Attacker has Contrary: Intimidate's -1 reversed to +1.
+      - Attacker holds White Herb: the drop is restored, 0.
       - Attacker has Competitive: -1 (Competitive boosts SpA, doesn't help
         physical).
       - Otherwise: -1.
@@ -154,6 +163,7 @@ def compute_intimidate_attack_stage(
         return 0, None
 
     atk = _normalize(attacker_ability)
+    item = normalize_item(attacker_item or "")
     if atk == "guard-dog":
         return 1, "Attacker's Guard Dog: Intimidate raises Atk by 1"
     if atk in INTIMIDATE_BLOCKERS:
@@ -161,10 +171,14 @@ def compute_intimidate_attack_stage(
             f"Defender's Intimidate is blocked by attacker's "
             f"{attacker_ability.replace('-', ' ').title()}"
         )
+    if item == "clear-amulet":
+        return 0, "Defender's Intimidate is blocked by attacker's Clear Amulet"
     if atk == "defiant":
         return 1, "Attacker's Defiant: net +1 Atk after Intimidate"
     if atk == "contrary":
         return 1, "Attacker's Contrary: Intimidate reversed to +1 Atk"
+    if item == "white-herb":
+        return 0, "Attacker's White Herb restores the Atk drop from Intimidate"
     if atk == "competitive":
         return -1, (
             "Defender's Intimidate (-1 Atk). Attacker's Competitive boosts "

@@ -392,6 +392,7 @@ async def design_spread_with_benchmarks(
                 intim_stage, _ = compute_intimidate_attack_stage(
                     defender_ability=ability,
                     attacker_ability=survive_pokemon_ability,
+                    attacker_item=survive_pokemon_item,
                     is_physical=is_physical,
                 )
 

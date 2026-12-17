@@ -256,7 +256,7 @@ desktop, ChatGPT):
   an offline table (`scripts/build_species_abilities.py`), so they never wait
   on PokeAPI or Smogon. The defender's
   Intimidate is applied to the attacker by default (`apply_intimidate`; Defiant,
-  Competitive, Guard Dog, Clear Amulet and blockers handled) with a badge and
+  Competitive, Guard Dog, Clear Amulet, White Herb and blockers handled) with a badge and
   toggle; any explicit `attacker_stage` (0 included) overrides it.
 - `render_team_card`: six slots (item, ability, Tera or Mega Stone, nature,
   EV or SP spread, moves) with the regulation and a legality badge.

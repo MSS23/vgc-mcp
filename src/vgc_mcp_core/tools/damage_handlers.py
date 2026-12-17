@@ -1838,6 +1838,7 @@ async def find_survival_evs(
         attack_stage, intimidate_note = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability_name,
+            attacker_item=attacker_item,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
         )
@@ -2203,6 +2204,7 @@ async def survive_multiple_hits(
         intimidate_stage, intimidate_note = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability,
+            attacker_item=attacker_item,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
         )
@@ -2453,6 +2455,7 @@ async def find_bulk_to_survive_hits(
         intimidate_stage, intimidate_note = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability,
+            attacker_item=attacker_item,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
         )
@@ -2891,11 +2894,13 @@ async def survive_double_up(
         intim1_stage, _ = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker1_ability,
+            attacker_item=attacker1_item,
             is_physical=is_physical1,
         )
         intim2_stage, _ = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker2_ability,
+            attacker_item=attacker2_item,
             is_physical=is_physical2,
         )
         effective_atk1_stage = attacker1_attack_stage + (intim1_stage if is_physical1 else 0)

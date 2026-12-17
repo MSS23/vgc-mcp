@@ -607,6 +607,9 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
                     ability=threat_ability,
                 )
 
+                # Most-used item; only its effect on Intimidate is modelled here.
+                threat_item = next(iter(threat_usage.get("items") or {}), None)
+
                 # Get threat's top attacking moves
                 threat_moves_raw = list(threat_usage.get("moves", {}).items())[:4]
 
@@ -632,6 +635,7 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
                         intim, _ = compute_intimidate_attack_stage(
                             defender_ability=your_pokemon.ability,
                             attacker_ability=threat_ability,
+                            attacker_item=threat_item,
                             is_physical=is_phys,
                         )
                         per_move_modifiers = DamageModifiers.from_scenario(

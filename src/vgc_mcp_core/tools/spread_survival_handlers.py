@@ -286,11 +286,13 @@ async def optimize_dual_survival_spread(
         intim1_stage, _ = compute_intimidate_attack_stage(
             defender_ability=ability,
             attacker_ability=survive_hit1_ability,
+            attacker_item=survive_hit1_item,
             is_physical=is_physical1,
         )
         intim2_stage, _ = compute_intimidate_attack_stage(
             defender_ability=ability,
             attacker_ability=survive_hit2_ability,
+            attacker_item=survive_hit2_item,
             is_physical=is_physical2,
         )
 

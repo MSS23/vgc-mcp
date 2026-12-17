@@ -783,6 +783,10 @@ async def card(tool, *a, **extra):
     ("kingambit", "defiant", "earthquake", None, {"attacker_attack_stage": 1}, "defiant"),
     ("milotic", "competitive", "moonblast", None, {"attacker_special_attack_stage": 2}, "competitive"),
     ("garchomp", "rough-skin", "earthquake", "clear-amulet", {}, "blocked"),
+    ("garchomp", "rough-skin", "earthquake", "white-herb", {}, "blocked"),
+    ("milotic", "competitive", "earthquake", "white-herb", {}, "blocked"),
+    ("milotic", "competitive", "moonblast", "white-herb", {"attacker_special_attack_stage": 2}, "blocked"),
+    ("kingambit", "defiant", "earthquake", "white-herb", {"attacker_attack_stage": 1}, "defiant"),
     ("garchomp", "inner-focus", "earthquake", None, {}, "blocked"),
     ("okidogi", "guard-dog", "earthquake", None, {"attacker_attack_stage": 1}, "guard_dog"),
 ])

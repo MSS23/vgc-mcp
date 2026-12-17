@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reg MA and MB `legal_pokemon` corrected: `patrat` -> `watchog` (Serebii lists
   only the final evolution). Species counts unchanged (186 / 208). Reg MC and
   M-D still list both names; removing `patrat` there is an open follow-up.
+- White Herb on the attacker now cancels Intimidate's -1 Attack in
+  `render_damage_calc`, `calculate_damage_output`, `prepare_team`, and the
+  survival, spread, breakpoint, multi-calc, build-change and tournament tools.
+  The last group (survival to tournament) now respects Clear Amulet too.
+  Competitive keeps its +2 Sp. Atk.
 
 ## [1.1.0] - 2026-12-14
 

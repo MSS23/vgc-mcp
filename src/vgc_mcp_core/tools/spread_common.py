@@ -290,6 +290,7 @@ class DamageCache:
             intim_stage, _ = compute_intimidate_attack_stage(
                 defender_ability=self.defender_ability,
                 attacker_ability=threat.modifiers.attacker_ability,
+                attacker_item=threat.modifiers.attacker_item,
                 is_physical=threat.is_physical,
             )
 

@@ -107,6 +107,7 @@ def test_intimidate_default_drops_attack():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == -1
@@ -117,6 +118,7 @@ def test_intimidate_no_op_for_special_moves():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
+        attacker_item=None,
         is_physical=False,
     )
     assert stage == 0
@@ -127,6 +129,7 @@ def test_intimidate_blocked_by_clear_body():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="clear-body",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == 0
@@ -137,6 +140,7 @@ def test_intimidate_blocked_by_inner_focus():
     stage, _ = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="inner-focus",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == 0
@@ -146,6 +150,7 @@ def test_intimidate_punished_by_defiant():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="defiant",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == 1  # -1 + 2
@@ -156,6 +161,7 @@ def test_intimidate_punished_by_contrary():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="contrary",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == 1
@@ -167,6 +173,7 @@ def test_intimidate_competitive_no_atk_boost_for_physical():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="competitive",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == -1
@@ -177,6 +184,7 @@ def test_intimidate_apply_false_disables():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
+        attacker_item=None,
         is_physical=True,
         apply=False,
     )
@@ -188,6 +196,7 @@ def test_intimidate_no_op_when_defender_lacks_intimidate():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="multiscale",
         attacker_ability="protean",
+        attacker_item=None,
         is_physical=True,
     )
     assert stage == 0
@@ -196,9 +205,22 @@ def test_intimidate_no_op_when_defender_lacks_intimidate():
 
 def test_intimidate_raises_guard_dog():
     stage, note = compute_intimidate_attack_stage(
-        defender_ability="intimidate", attacker_ability="guard-dog", is_physical=True,
+        defender_ability="intimidate", attacker_ability="guard-dog", attacker_item=None, is_physical=True,
     )
     assert stage == 1 and "Guard Dog" in note
+
+
+@pytest.mark.parametrize("ability,item,stage", [
+    ("rough-skin", "white-herb", 0), ("rough-skin", "Clear Amulet", 0), ("rough-skin", "life-orb", -1),
+    ("competitive", "white-herb", 0), ("defiant", "white-herb", 1), ("defiant", "clear-amulet", 0),
+    ("guard-dog", "clear-amulet", 1),
+])
+def test_intimidate_stage_respects_attacker_item(ability, item, stage):
+    from vgc_mcp_core.tools.ability_helpers import intimidate_effect
+
+    assert compute_intimidate_attack_stage(
+        defender_ability="intimidate", attacker_ability=ability, attacker_item=item, is_physical=True)[0] == stage
+    assert intimidate_effect(defender_ability="intimidate", attacker_ability=ability, attacker_item=item)["atk"] == stage
 
 
 def test_intimidate_effect_rules():
@@ -210,6 +232,11 @@ def test_intimidate_effect_rules():
     assert eff("defiant")["atk"] == 1 and eff("guard-dog")["atk"] == 1
     assert eff("rough-skin", "clear-amulet")["key"] == "blocked" and eff("mirror-armor")["atk"] == 0
     assert intimidate_effect(defender_ability="blaze", attacker_ability="defiant") is None
+    # White Herb restores the drop but leaves raises alone, whatever the item spelling.
+    for herb in ("white-herb", "White Herb", "whiteherb"):
+        assert (eff("unburden", herb)["atk"], eff("unburden", herb)["key"]) == (0, "blocked")
+    assert (eff("competitive", "white-herb")["atk"], eff("competitive", "white-herb")["spa"]) == (0, 2)
+    assert eff("defiant", "white-herb")["atk"] == 1 and eff("contrary", "white-herb")["atk"] == 1
 
 
 # ---------------------------------------------------------------------------

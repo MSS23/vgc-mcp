@@ -221,6 +221,19 @@ class TestCalcDamageVsSmogonSetsChampions:
             assert _max_dmg(row["after_intimidate"]) < _max_dmg(row)
             assert row["after_intimidate"]["outcome"]
 
+    @pytest.mark.parametrize("item", ["White Herb", "Clear Amulet"])
+    async def test_attacker_item_cancels_intimidate(
+        self, champions_session, tools, mock_pokeapi, mock_smogon, item
+    ):
+        self._setup(mock_pokeapi, mock_smogon, self._wave_crash())
+        usage = mock_smogon.get_pokemon_usage.return_value
+        mock_smogon.get_pokemon_usage.return_value = {**usage, "items": {item: 60.0}}
+        res = await tools["calc_damage_vs_smogon_sets"].fn(
+            my_pokemon="delphox", my_nature="timid", my_hp_evs=4, my_ability="intimidate",
+            opponent_pokemon="basculegion", move="wave-crash", direction="from")
+        assert res["intimidate"]["applied"] is False and res["intimidate"]["stage"] == 0
+        assert all("after_intimidate" not in row for row in res["damage_vs_sets"])
+
     async def test_intimidate_auto_from_pokemons_real_ability_not_pokeapi_first(
         self, champions_session, tools, mock_pokeapi, mock_smogon
     ):
