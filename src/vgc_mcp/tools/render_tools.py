@@ -66,7 +66,7 @@ from vgc_mcp_core.formats.showdown import (
     parsed_to_pokemon_build,
     pokemon_build_to_showdown,
 )
-from vgc_mcp_core.models.move import GEN9_SPECIAL_MOVES, SPREAD_TARGETS
+from vgc_mcp_core.models.move import GEN9_SPECIAL_MOVES
 from vgc_mcp_core.models.pokemon import Nature, PokemonBuild, get_nature_modifier
 from vgc_mcp_core.models.preparation import BenchmarkSpec
 from vgc_mcp_core.models.team import Team, TeamSlot
@@ -271,7 +271,7 @@ def engine_kwargs(args: dict[str, Any], champions: bool) -> dict[str, Any]:
         "defender_tera_type": args.get("defender_tera_type"),
         "weather": args.get("weather"),
         "terrain": args.get("terrain"),
-        "is_spread": bool(args.get("is_spread")),
+        "is_spread": args.get("is_spread"),
         "use_smogon_spreads": args.get("use_smogon_spreads", True),
         "num_defender_spreads": 1,
     }
@@ -1154,13 +1154,13 @@ async def run_meta_check(
         best: Optional[tuple[dict[str, Any], str]] = None
         for mv in list(u.get("moves") or {})[:META_MOVES]:
             try:
-                mv_obj = await pokeapi.get_move(mv, user_name=name)
                 kwargs = engine_kwargs({
                     **{k: inputs.get(k) for k in defender_keys},
                     "attacker_name": name, "move_name": mv, "attacker_nature": spread.get("nature"),
                     "attacker_spread": f"{set_str} {unit}", "attacker_item": atk_item or "None",
                     "attacker_ability": atk_ability, "use_smogon_spreads": False,
-                    "is_spread": getattr(mv_obj, "target", "") in SPREAD_TARGETS,
+                    # Two foes are present. The engine resolves move eligibility and terrain.
+                    "is_spread": True,
                 }, champions)
                 counter["calls"] += 1
                 r = await damage_handlers.calculate_damage_output(
@@ -1480,7 +1480,7 @@ def register_render_tools(
         defender_tera_type: Annotated[Optional[str], Field(description="Defender Tera type if Terastallized")] = None,
         weather: Annotated[Optional[str], Field(description="'sun', 'rain', 'sand' or 'snow'")] = None,
         terrain: Annotated[Optional[str], Field(description="'electric', 'grassy', 'psychic' or 'misty'")] = None,
-        is_spread: Annotated[bool, Field(description="Spread move hitting two targets (0.75x)")] = False,
+        is_spread: Annotated[Optional[bool], Field(description="True for a spread move hitting both targets, False for one target left. Omit for single-target damage except grounded Expanding Force on Psychic Terrain, which defaults to both foes.")] = None,
         critical_hit: Annotated[bool, Field(description="Card opens with Crit on")] = False,
         helping_hand: Annotated[bool, Field(description="Card opens with Helping Hand on")] = False,
         screen: Annotated[bool, Field(description="Card opens with Reflect (physical) or Light Screen (special) on")] = False,
@@ -1609,6 +1609,8 @@ def register_render_tools(
                 min_pct, max_pct = pct_of(lo, hp), pct_of(hi, hp)
                 left_min, left_max = hp_left(max_pct), hp_left(min_pct)
                 ko_local = ko_text(lang_code, ohko, two, lo, hi, hp) if local else r["ko_chance"]
+                if r.get("blocked_reason"):
+                    ko_local = t(lang_code, "psychic_block")
                 parts = [t(lang_code, k) for k, on in (("crit", crit), ("helping_hand", hh), (screen_key, scr)) if on]
                 variants.append({
                     "key": key,
@@ -1626,8 +1628,10 @@ def register_render_tools(
                     "ohko_chance": ohko,
                     "two_hko_chance": two,
                     "ko_label": r["ko_chance"],
+                    "blocked_reason": r.get("blocked_reason"),
                     "ko_local": ko_local,
-                    "headline": variant_headline(r["ko_chance"], move_display, def_display, min_pct, max_pct),
+                    "headline": r.get("blocked_reason") or variant_headline(
+                        r["ko_chance"], move_display, def_display, min_pct, max_pct),
                     "headline_local": t(lang_code, "headline", ko=ko_local, move=move_local, defender=def_local,
                                         min=fmt_pct(min_pct), max=fmt_pct(max_pct)) if local else None,
                     "hp_left_min_percent": left_min,
@@ -1640,6 +1644,7 @@ def register_render_tools(
 
             active_key = _variant_key(critical_hit, helping_hand, screen)
             active = responses[active_key]
+            spread = bool(active.get("is_spread", is_spread))
             atk_types = await pokeapi.get_pokemon_types(attacker_name)
             def_types = await pokeapi.get_pokemon_types(defender_name)
             spreads_used = active.get("spreads_used") or {}
@@ -1649,8 +1654,9 @@ def register_render_tools(
             eff = effectiveness(active.get("type_effectiveness", 1.0))
             if not takeaway:
                 for v in variants:  # server takeaway follows the toggles
-                    v["takeaway"] = (default_takeaway(move_display, def_display, is_spread, eff, v) if not local
-                                     else v["headline_local"])
+                    v["takeaway"] = v["blocked_reason"] or (
+                        default_takeaway(move_display, def_display, spread, eff, v) if not local else v["headline_local"]
+                    )
 
             def mon_view(side: str, name: str, types: list[str], nature: str, spread: str) -> dict[str, Any]:
                 item, ability = _pretty(active.get(f"{side}_item")), _pretty(active.get(f"{side}_ability"))
@@ -1686,7 +1692,7 @@ def register_render_tools(
                     "type_local": loc("type", str(active.get("move_type") or "").title()),
                     "category": str(active.get("move_category") or "").title(),
                     "base_power": active.get("base_power"),
-                    "is_spread": is_spread,
+                    "is_spread": spread,
                     "defending_stat": "Def" if hit["def"] else "SpD",
                 },
                 "effectiveness": eff,

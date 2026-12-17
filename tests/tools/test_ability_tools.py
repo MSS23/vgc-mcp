@@ -100,6 +100,18 @@ class TestCheckRedirectAbilities:
         fn = tools["check_redirect_abilities"].fn
         result = await fn()
         assert result["has_redirect"] is True
+        assert "single-target" in result["redirects"][0]["effect"]
+        assert "Switching in alone" in result["redirects"][0]["effect"]
+
+    async def test_personal_immunity_does_not_protect_partner(self, tools, mock_team_manager):
+        team = MagicMock()
+        team.slots = [
+            _make_slot("dummy", ability) for ability in
+            ("Volt Absorb", "Water Absorb", "Motor Drive", "Dry Skin", "Sap Sipper", "Flash Fire")
+        ]
+        mock_team_manager.get_current_team.return_value = team
+        result = await tools["check_redirect_abilities"].fn()
+        assert not result["has_redirect"] and not result["types_protected"]
 
 
 class TestCheckPartnerAbilities:

@@ -1,6 +1,6 @@
 """MCP tools for VGC glossary and term explanations."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -8,10 +8,11 @@ from pydantic import Field
 
 from vgc_mcp_core.config import logger
 from vgc_mcp_core.data.glossary_data import VGC_GLOSSARY
+from vgc_mcp_core.tools.interaction_handlers import check_interaction
 from vgc_mcp_core.utils.errors import ErrorCodes, api_error, error_response
 
 
-def register_glossary_tools(mcp: FastMCP):
+def register_glossary_tools(mcp: FastMCP) -> None:
     """Register VGC glossary tools."""
 
     @mcp.tool(
@@ -24,16 +25,24 @@ def register_glossary_tools(mcp: FastMCP):
         ),
     )
     async def explain_vgc_term(
-        term: Annotated[str, Field(description="The term to explain (e.g. 'EVs', 'STAB', 'OHKO', 'Tailwind')", min_length=1)]
-    ) -> dict:
+        term: Annotated[str, Field(description="VGC term, move, ability or terrain to explain", min_length=1)],
+        grounded: Annotated[bool | None, Field(description="Is the Pokemon affected by terrain grounded?")] = None,
+        max_hp: Annotated[int | None, Field(ge=1, description="Maximum HP for Grassy Terrain recovery")] = None,
+        prankster: Annotated[bool | None, Field(description="Does Prankster boost Encore or Parting Shot?")] = None,
+        opposing_dark: Annotated[bool | None, Field(description="Is the direct target an opposing Dark type?")] = None,
+    ) -> dict[str, Any]:
         """Explain a VGC/Pokemon competitive term in simple language.
 
-        Returns a detailed glossary explanation with why it matters, common
+        Check Prankster Encore or Parting Shot, Lightning Rod, Misty Terrain
+        status, Psychic Terrain priority or Grassy Terrain recovery.
+        Returns a glossary explanation with why it matters, common
         patterns, an example, and related terms. Fuzzy-matches the term and
         suggests alternatives when it isn't found.
         """
         try:
-            term_lower = term.lower().strip()
+            term_lower = " ".join(term.lower().replace("-", " ").split())
+            if not term_lower:
+                return error_response(ErrorCodes.INVALID_PARAMETER, "Enter a VGC term.")
 
             # Try exact match first
             if term_lower in VGC_GLOSSARY:
@@ -68,6 +77,11 @@ def register_glossary_tools(mcp: FastMCP):
                 ""
             ]
 
+            interaction = check_interaction(term_data["term"], grounded=grounded, max_hp=max_hp,
+                                            prankster=prankster, opposing_dark=opposing_dark)
+            if interaction:
+                markdown_lines.extend(["### Your situation", interaction["summary"], ""])
+
             # Add common patterns
             if term_data.get("common_patterns"):
                 markdown_lines.extend([
@@ -95,7 +109,7 @@ def register_glossary_tools(mcp: FastMCP):
                 related = ", ".join([f"`{t}`" for t in term_data["related_terms"]])
                 markdown_lines.append(related)
 
-            response = {
+            response: dict[str, Any] = {
                 "term": term_data["term"],
                 "simple_explanation": term_data["simple_explanation"],
                 "why_it_matters": term_data["why_it_matters"],
@@ -105,6 +119,8 @@ def register_glossary_tools(mcp: FastMCP):
                 "markdown_summary": "\n".join(markdown_lines)
             }
 
+            if interaction:
+                response["interaction"] = interaction
             return response
 
         except Exception as e:

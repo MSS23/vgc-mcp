@@ -475,7 +475,12 @@ def _recommendation_seed(b, my_on, opp_on, my_tera_used: bool) -> dict:
     # Threat HP hints
     for o in opp_on:
         if 0 < o.hp_percent <= 30:
-            hints.append(f"Finish opp/{o.name} — {o.hp_percent:.0f}% HP, in range of priority.")
+            tip = (
+                "Psychic Terrain blocks opposing priority against grounded targets. Check a normal-priority move."
+                if (b.field.terrain or "").lower() == "psychic"
+                else "Check whether a priority move can finish it."
+            )
+            hints.append(f"opp/{o.name} has {o.hp_percent:.0f}% HP. {tip}")
         elif 30 < o.hp_percent <= 55:
             hints.append(f"Pressure opp/{o.name} — {o.hp_percent:.0f}% HP, double-into might KO.")
     # Tera-window hints

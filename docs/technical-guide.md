@@ -32,6 +32,13 @@ opposing sets by default. The author card has both versions in tool metadata.
 
 ## What is MCP (Model Context Protocol)?
 
+The calculation engine determines ground contact for each side in
+`calc/terrain.py`. Explicit overrides take precedence over inferred typing,
+Tera, items and Levitate. Psychic Terrain checks the defender for priority
+protection and the user for Expanding Force. End-of-turn recovery is
+separate from the damage rolls. Run `python scripts/check_terrain.py` to
+verify the hosted calculator against fixed matchups.
+
 ### The Simple Explanation
 
 Think of MCP as a **phone book of tools** that AI assistants like Claude can call.

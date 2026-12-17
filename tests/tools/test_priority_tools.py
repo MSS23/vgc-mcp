@@ -27,6 +27,17 @@ def tools(mock_team_manager):
 class TestAnalyzeTurnOrder:
     """Tests for analyze_turn_order."""
 
+    async def test_grounding_and_prankster_affect_order(self, tools):
+        fn = tools["analyze_turn_order"].fn
+        args = dict(pokemon1_name="rillaboom", pokemon1_move="Grassy Glide", pokemon1_speed=105,
+                    pokemon2_name="sneasler", pokemon2_move="Close Combat", pokemon2_speed=150)
+        assert (await fn(**args, terrain="grassy"))["first_mover"] == "rillaboom"
+        assert (await fn(**args, terrain="grassy", pokemon1_grounded=False))["first_mover"] == "sneasler"
+        args.update(pokemon1_name="grimmsnarl", pokemon1_move="Parting Shot", pokemon1_ability="Prankster")
+        assert (await fn(**args))["pokemon1"]["priority"] == 1
+        args.update(pokemon1_move="Reflect", pokemon1_move_is_status=True)
+        assert (await fn(**args))["pokemon1"]["priority"] == 1
+
     async def test_higher_priority_moves_first(self, tools):
         """Test that higher priority move goes first."""
         fn = tools["analyze_turn_order"].fn
@@ -72,6 +83,13 @@ class TestAnalyzeTurnOrder:
 
 class TestGetMovePriorityInfo:
     """Tests for get_move_priority_info."""
+
+    async def test_grassy_glide_conditions(self, tools):
+        fn = tools["get_move_priority_info"].fn
+        assert (await fn("Grassy Glide"))["priority"] == 0
+        assert (await fn("Grassy Glide", terrain="grassy"))["priority"] == 1
+        airborne = await fn("Grassy Glide", terrain="grassy", grounded=False)
+        assert airborne["priority"] == 0 and airborne["priority_bracket"] == "Normal (0)"
 
     async def test_fake_out_priority(self, tools):
         """Test Fake Out has +3 priority."""

@@ -13,6 +13,7 @@ from vgc_mcp_core.calc.damage import (
     format_percent,
 )
 from vgc_mcp_core.calc.modifiers import DamageModifiers
+from vgc_mcp_core.calc.terrain import spread_attack
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
 from vgc_mcp_core.models.pokemon import (
     EVSpread,
@@ -307,7 +308,7 @@ async def calculate_damage_output(
     defender_sps: Optional[str] = None,
     use_smogon_spreads: bool = True,
     num_defender_spreads: int = 3,
-    is_spread: bool = False,
+    is_spread: Optional[bool] = None,
     weather: Optional[str] = None,
     terrain: Optional[str] = None,
     attacker_item: Optional[str] = None,
@@ -829,9 +830,18 @@ async def calculate_damage_output(
                     attacker_special_attack_stage = max(-6, min(6, intimidate["spa"]))
                 intimidate = {**intimidate, "overridden": [k for k, v in explicit.items() if v]}
 
+        # Give Gale Wings (and HP-scaled moves) the same starting HP in each comparison.
+        max_hp = current_hp = None
+        if 0 < attacker_starting_hp_percent < 100:
+            from vgc_mcp_core.calc.stats import calculate_all_stats
+            max_hp = calculate_all_stats(attacker)["hp"]
+            current_hp = max(1, int(max_hp * attacker_starting_hp_percent / 100))
+
         # Set up modifiers
         modifiers = DamageModifiers.from_scenario(
             multiple_targets=is_spread,
+            attacker_current_hp=current_hp,
+            attacker_max_hp=max_hp,
             weather=weather,
             terrain=terrain,
             attacker_item=attacker_item,
@@ -910,6 +920,8 @@ async def calculate_damage_output(
                 # Update modifiers with this spread's item and ability
                 spread_modifiers = DamageModifiers.from_scenario(
                     multiple_targets=is_spread,
+                    attacker_current_hp=current_hp,
+                    attacker_max_hp=max_hp,
                     weather=weather,
                     terrain=terrain,
                     attacker_item=attacker_item,
@@ -1052,6 +1064,8 @@ async def calculate_damage_output(
             "move": move_name,
             "move_type": move.type,
             "move_category": move.category.value,
+            "is_spread": spread_attack(attacker, move, modifiers),
+            "blocked_reason": result.details.get("blocked_reason"),
             "base_power": move.power,
             "damage": {
                 "min": result.min_damage,
@@ -2838,7 +2852,7 @@ async def survive_double_up(
                 beads_of_ruin=beads_of_ruin, tablets_of_ruin=tablets_of_ruin, vessel_of_ruin=vessel_of_ruin,
                 attack_stage=max(-6, min(6, atk)), special_attack_stage=max(-6, min(6, spa)),
                 defense_stage=defender_defense_stage, special_defense_stage=defender_special_defense_stage,
-                multiple_targets=multiple_targets and move.is_spread,
+                multiple_targets=multiple_targets,
             )
             return attacker, move, modifiers
 
@@ -2919,8 +2933,10 @@ async def survive_double_up(
             notes.append("Light Screen active")
         if aurora_veil:
             notes.append("Aurora Veil active")
-        if move1.is_spread or move2.is_spread:
-            notes.append("Spread reduction active" if multiple_targets else "Single target remaining")
+        if spread_attack(*first) or spread_attack(*second):
+            notes.append("Spread reduction active")
+        elif not multiple_targets:
+            notes.append("Single target remaining")
         if friend_guard:
             notes.append("Friend Guard active (0.75x damage)")
         if sword_of_ruin:

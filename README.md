@@ -24,6 +24,11 @@ rejects them with an error.
 
 ## Try Spread Lab in Claude
 
+Open the public example below to see a saved calculation. The HTML under
+`src/vgc_mcp/ui` is a card template that expects results from an MCP host.
+For interactions, try “Can Prankster Parting Shot target Incineroar?” or
+“How does Expanding Force change with one target left in Psychic Terrain?”
+
 [Open the Incineroar example](https://vgc-mcp.onrender.com/example) on a phone
 or desktop without an account. The example uses the November 2026 Reg M-C
 ladder sample. [Exact input for the connector](docs/spread-lab-example.json).

@@ -40,7 +40,9 @@ from ..utils.damage_verdicts import (
 from ..utils.normalize import normalize_ability, normalize_item, normalize_move
 from .modifiers import DamageModifiers as DamageModifiers  # re-exported for callers
 from .modifiers import get_type_effectiveness
+from .priority import get_move_priority
 from .stats import calculate_all_stats
+from .terrain import grounded, spread_attack
 
 # =============================================================================
 # Pokemon-accurate rounding and modifier application
@@ -595,7 +597,7 @@ def calculate_damage(
     ability = normalize_ability(attacker.ability or "" if mods.attacker_ability is None else mods.attacker_ability)
     multi = get_multi_hit_info(move.name)
     parental = ability == "parental-bond" and not move.is_multi_hit and not multi and not (
-        move.is_spread and mods.is_doubles and mods.multiple_targets
+        spread_attack(attacker, move, mods)
     )
     if move.is_damaging and (multi or move.is_multi_hit or parental):
         outcome = calculate_move_outcomes(
@@ -813,6 +815,25 @@ def _calculate_damage_rolls(
 
     # Get normalized move name for immunity checks
     move_name_normalized = normalize_move(move.name)
+    attacker_grounded = grounded(attacker, modifiers) if modifiers.terrain else True
+    defender_grounded = grounded(defender, modifiers, defending=True) if modifiers.terrain else True
+    # Grassy Glide has priority zero outside its terrain, even with stale move data.
+    priority = move.priority
+    if modifiers.terrain == "psychic" or move_name_normalized == "grassy-glide":
+        full_hp = modifiers.attacker_current_hp is None or modifiers.attacker_current_hp == modifiers.attacker_max_hp
+        inferred = get_move_priority(
+            move_name_normalized, normalize_ability(modifiers.attacker_ability or ""), modifiers.terrain,
+            move_type=effective_move_type, hp_percent=100 if full_hp else 0, grounded=attacker_grounded,
+        )
+        priority = inferred if move_name_normalized == "grassy-glide" else max(priority, inferred)
+    if modifiers.terrain == "psychic" and defender_grounded and priority > 0:
+        reason = "Psychic Terrain blocks opposing priority moves against grounded targets."
+        return DamageResult(
+            min_damage=0, max_damage=0, min_percent=0, max_percent=0, rolls=[0] * 16,
+            defender_hp=calculate_all_stats(defender)["hp"], ko_chance="Blocked (Psychic Terrain)",
+            is_guaranteed_ohko=False, is_possible_ohko=False,
+            details={"reason": reason, "blocked_reason": reason, "modifiers_applied": [reason]},
+        )
 
     # Handle form-dependent move types (Ivy Cudgel changes type based on Ogerpon form)
     if attacker and move_name_normalized == "ivy-cudgel":
@@ -882,7 +903,7 @@ def _calculate_damage_rolls(
                     min_percent=0,
                     max_percent=0,
                     rolls=[0] * 16,
-                    defender_hp=1,
+                    defender_hp=calculate_all_stats(defender)["hp"],
                     ko_chance=f"Immune ({def_ability.replace('-', ' ').title()})",
                     is_guaranteed_ohko=False,
                     is_possible_ohko=False,
@@ -1262,7 +1283,7 @@ def _calculate_damage_rolls(
         tera_type = modifiers.tera_type.capitalize()
         if effective_move_type == tera_type:
             is_multi_hit = multi_hit_info is not None
-            is_priority = move.priority > 0
+            is_priority = priority > 0
             if power < 60 and not is_multi_hit and not is_priority:
                 power = 60
 
@@ -1288,28 +1309,28 @@ def _calculate_damage_rolls(
         if att_item_bp == "punching-glove" and move_name_normalized in PUNCH_MOVES:
             bp_mods.append(MOD_PUNCHING_GLOVE)
 
-    # Terrain-conditional base power edits (raw BP, before the bp-mod chain):
-    # Expanding Force 80 -> 120 in Psychic Terrain (grounded attacker);
-    # Rising Voltage 70 -> 140 vs a grounded target in Electric Terrain.
-    if (move_name_normalized == "expanding-force"
-            and modifiers.terrain == "psychic" and modifiers.attacker_grounded):
+    # Expanding Force stacks its own modifier with ordinary Psychic Terrain.
+    expanding = move_name_normalized == "expanding-force" and modifiers.terrain == "psychic" and attacker_grounded
+    if expanding:
+        bp_mods.append(6144)
+    elif move_name_normalized == "psyblade" and modifiers.terrain == "electric":
         power = math.floor(power * 1.5)
     elif (move_name_normalized == "rising-voltage"
-            and modifiers.terrain == "electric" and modifiers.defender_grounded):
+            and modifiers.terrain == "electric" and defender_grounded):
         power = power * 2
 
-    # Terrain boost / Misty nerf / Psyblade override are ALL base-power mods in
+    # Terrain boosts and reductions are base-power mods in
     # Showdown (gen789.ts) — they must multiply `power` before the base-damage
     # formula, not the post-formula base_damage.
     terrain_mod_4096 = _get_terrain_mod_4096(
         modifiers.terrain,
         effective_move_type,
-        modifiers.attacker_grounded,
-        modifiers.defender_grounded,
+        attacker_grounded,
+        defender_grounded,
     )
-    # Psyblade: 1.5x in Psychic Terrain (overrides the standard ~1.3x boost)
-    if move_name_normalized == "psyblade" and modifiers.terrain == "psychic":
-        terrain_mod_4096 = 6144  # 1.5x
+    if (modifiers.terrain == "grassy" and defender_grounded
+            and move_name_normalized in {"earthquake", "bulldoze", "magnitude"}):
+        terrain_mod_4096 = 2048
     if terrain_mod_4096 != MOD_NEUTRAL:
         bp_mods.append(terrain_mod_4096)
 
@@ -1337,9 +1358,16 @@ def _calculate_damage_rolls(
 
     # Track applied modifiers for details
     applied_mods = []
+    if expanding:
+        applied_mods.append("Expanding Force (1.5x base power)")
+    if terrain_mod_4096 != MOD_NEUTRAL and modifiers.terrain:
+        factor = "0.5" if terrain_mod_4096 == 2048 else "1.3"
+        applied_mods.append(f"{modifiers.terrain.title()} Terrain ({factor}x base power)")
+    if move_name_normalized == "grassy-glide" and priority > 0:
+        applied_mods.append("Grassy Glide (+1 priority)")
 
     # 1. Spread move modifier (3072/4096 = 0.75x in doubles when hitting multiple)
-    if move.is_spread and modifiers.is_doubles and modifiers.multiple_targets:
+    if spread_attack(attacker, move, modifiers):
         base_damage = apply_mod(base_damage, MOD_SPREAD)
         applied_mods.append("Spread (0.75x)")
 

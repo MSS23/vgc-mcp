@@ -338,9 +338,9 @@ def register_ability_tools(mcp: FastMCP, team_manager):
     async def check_redirect_abilities() -> dict:
         """Check the current team for redirection abilities.
 
-        Redirect abilities protect partners by drawing in specific move types
-        (Lightning Rod draws Electric, Storm Drain draws Water, Flash Fire
-        draws Fire). Returns the redirects found and the types protected.
+        Lightning Rod draws single-target Electric moves and Storm Drain
+        draws single-target Water moves. Personal immunities and spread
+        moves do not give this partner protection.
         """
         team = team_manager.get_current_team()
 
@@ -353,14 +353,14 @@ def register_ability_tools(mcp: FastMCP, team_manager):
         abilities = [slot.pokemon.ability for slot in team.slots if slot.pokemon.ability]
         redirects = find_redirect_abilities(abilities)
 
-        types_protected = list(set(r["redirects_type"] for r in redirects))
+        types_protected = sorted({r["redirects_type"] for r in redirects})
 
         return {
             "redirects": redirects,
             "types_protected": types_protected,
             "has_redirect": len(redirects) > 0,
             "message": (
-                f"Team has redirect protection for: {', '.join(types_protected)}"
+                f"Active holders can redirect single-target moves of these types: {', '.join(types_protected)}"
                 if redirects
                 else "No redirect abilities on team"
             )

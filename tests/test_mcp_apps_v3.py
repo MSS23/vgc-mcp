@@ -25,7 +25,7 @@ RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-c
 # Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js,
 # base.css or i18n_strings.json (inlined into every card) changes, then record
 # the new version and hash here.
-RECORDED_UI = ("v11", "e2d7484dba5cb980a3c5a29f724876e836666cfaa85255538f8d118c1e0c17ec")
+RECORDED_UI = ("v12", "f3430c5ce304abe33764a7b36dfa868524c5389f4e4cb607b219371ccdf21ecd")
 
 
 def ui_assets_hash() -> str:

@@ -26,6 +26,31 @@ def explain_term(mcp_with_glossary):
 class TestExplainVGCTerm:
     """Tests for the explain_vgc_term tool."""
 
+    @pytest.mark.parametrize("term", ["Encore", "Parting-Shot"])
+    async def test_prankster_requires_both_conditions(self, explain_term, term):
+        for boosted, dark in ((True, True), (True, False), (False, True)):
+            result = await explain_term(term=term, prankster=boosted, opposing_dark=dark)
+            check = result["interaction"]
+            assert check["blocked_by_prankster_immunity"] is (boosted and dark)
+            assert check["summary"] in result["markdown_summary"]
+        assert "interaction" not in await explain_term(term=term, opposing_dark=True)
+
+    @pytest.mark.parametrize("grounded", [True, False])
+    async def test_terrain_checks_require_grounding(self, explain_term, grounded):
+        misty = await explain_term(term="misty-terrain", grounded=grounded)
+        assert misty["interaction"]["status_prevented"] is grounded
+        psychic = await explain_term(term="Psychic Terrain", grounded=grounded)
+        assert psychic["interaction"]["opposing_priority_blocked"] is grounded
+        grassy = await explain_term(term="Grassy Terrain", grounded=grounded, max_hp=188)
+        assert grassy["interaction"]["recovery_limit"] == (11 if grounded else 0)
+        assert "interaction" not in await explain_term(term="Grassy Terrain", max_hp=188)
+
+    async def test_lightning_rod_and_move_rules(self, explain_term):
+        rod = await explain_term(term="Lightning Rod")
+        assert "Switching in alone" in rod["markdown_summary"] and "Discharge" in rod["markdown_summary"]
+        assert "grounded" in (await explain_term(term="Expanding Force"))["simple_explanation"]
+        assert "grounded" in (await explain_term(term="Grassy Glide"))["simple_explanation"]
+
     async def test_exact_match_evs(self, explain_term):
         """Test exact match for 'evs' term."""
         result = await explain_term(term="evs")

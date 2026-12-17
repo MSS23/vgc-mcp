@@ -1,6 +1,18 @@
 """VGC glossary data for beginner education."""
 
-VGC_GLOSSARY = {
+from typing import NotRequired, TypedDict
+
+
+class GlossaryEntry(TypedDict):
+    term: str
+    simple_explanation: str
+    why_it_matters: str
+    common_patterns: NotRequired[list[dict[str, str]]]
+    example: str
+    related_terms: list[str]
+
+
+VGC_GLOSSARY: dict[str, GlossaryEntry] = {
     "evs": {
         "term": "EVs (Effort Values)",
         "simple_explanation": "EVs are bonus stat points you can give to your Pokemon. You have 508 total points to distribute, with a maximum of 252 per stat.",
@@ -198,8 +210,8 @@ VGC_GLOSSARY = {
     },
     "fake out": {
         "term": "Fake Out",
-        "simple_explanation": "Fake Out is a priority move that flinches the opponent, making them unable to move that turn.",
-        "why_it_matters": "Fake Out gives you a free turn by preventing the opponent from acting.",
+        "simple_explanation": "Fake Out has +3 priority and can flinch its target on the user's first turn out.",
+        "why_it_matters": "Psychic Terrain protects grounded opponents from Fake Out. An airborne opponent can still be hit.",
         "common_patterns": [
             {"pattern": "Fake Out + Sweeper", "name": "Standard", "use_case": "Fake Out enables sweeper"},
             {"pattern": "Fake Out lead", "name": "Common", "use_case": "Incineroar, Rillaboom"}
@@ -209,14 +221,78 @@ VGC_GLOSSARY = {
     },
     "priority": {
         "term": "Priority",
-        "simple_explanation": "Priority moves always go first, regardless of Speed. Fake Out, Extreme Speed, and Sucker Punch are priority moves.",
-        "why_it_matters": "Priority moves let slower Pokemon attack first, bypassing Speed differences.",
+        "simple_explanation": "Moves in a higher priority bracket act first. Speed normally decides the order within a bracket.",
+        "why_it_matters": "A move can go first and still fail. Check the terrain, target and abilities.",
         "common_patterns": [
-            {"pattern": "+1 Priority", "name": "Standard", "use_case": "Fake Out, Extreme Speed"},
-            {"pattern": "+2 Priority", "name": "Rare", "use_case": "Extreme Speed (some abilities)"}
+            {"pattern": "+1 Priority", "name": "Sucker Punch", "use_case": "Intercept an attack"},
+            {"pattern": "+2 Priority", "name": "Extreme Speed", "use_case": "Act before a +1 move"},
+            {"pattern": "+3 Priority", "name": "Fake Out", "use_case": "Flinch on entry"}
         ],
-        "example": "Fake Out always goes first, even if the opponent is faster.",
-        "related_terms": ["Fake Out", "Speed Control", "Protect"]
+        "example": "Protect (+4) acts before Fake Out (+3).",
+        "related_terms": ["Fake Out", "Psychic Terrain", "Prankster"]
+    },
+    "prankster": {
+        "term": "Prankster",
+        "simple_explanation": "Prankster gives status moves +1 priority. Opposing Dark types are immune to direct Prankster-boosted moves.",
+        "why_it_matters": "Check the target's current typing. Dark allies are exempt, and moves such as Tailwind still affect your side.",
+        "example": "Prankster Encore and Parting Shot both fail against an opposing Dark-type Incineroar.",
+        "related_terms": ["Encore", "Parting Shot", "Psychic Terrain"]
+    },
+    "encore": {
+        "term": "Encore",
+        "simple_explanation": "Encore forces the target to repeat its last eligible move.",
+        "why_it_matters": "Prankster Encore fails against an opposing Dark type. Ordinary Encore can work if the target has a valid last move.",
+        "example": "A Dark-type Incineroar can ignore an opposing Whimsicott's Prankster Encore.",
+        "related_terms": ["Prankster", "Psychic Terrain"]
+    },
+    "parting shot": {
+        "term": "Parting Shot",
+        "simple_explanation": "Parting Shot lowers Attack and Special Attack, then normally switches the user out.",
+        "why_it_matters": "Prankster Parting Shot fails against opposing Dark types. Without Prankster, Dark typing alone does not block it.",
+        "example": "Against a Dark-type Incineroar, Prankster Grimmsnarl gets no stat drops and stays in.",
+        "related_terms": ["Prankster", "Pivot"]
+    },
+    "lightning rod": {
+        "term": "Lightning Rod",
+        "simple_explanation": "Lightning Rod draws eligible single-target Electric moves from either side. The holder is immune and gains one Special Attack stage when it absorbs a move.",
+        "why_it_matters": "Switching in alone gives no boost. The ability must be active when the move resolves. Spread moves like Discharge can still hit the partner.",
+        "example": "Raichu can switch in before Thunderbolt and draw it away from its partner. Static Raichu cannot do this.",
+        "related_terms": ["Doubles", "Pivot"]
+    },
+    "misty terrain": {
+        "term": "Misty Terrain",
+        "simple_explanation": "Grounded Pokemon cannot gain a major status condition or confusion. They also take half damage from Dragon moves.",
+        "why_it_matters": "Existing status remains. Misty Terrain prevents sleep from Spore but allows effects such as Encore and stat drops.",
+        "example": "A grounded target avoids a new burn from a damaging move but still takes the hit.",
+        "related_terms": ["Psychic Terrain", "Encore"]
+    },
+    "grassy terrain": {
+        "term": "Grassy Terrain",
+        "simple_explanation": "Grounded Pokemon on either side recover 1/16 of maximum HP at the end of each turn, rounded down with a minimum of 1 HP.",
+        "why_it_matters": "Recovery happens after both attacks. It cannot save a Pokemon that faints during the turn. Grounded users get a 30% Grass power boost.",
+        "example": "A grounded Incineroar with 188 maximum HP recovers up to 11 HP after the turn.",
+        "related_terms": ["Grassy Glide", "Priority"]
+    },
+    "grassy glide": {
+        "term": "Grassy Glide",
+        "simple_explanation": "Grassy Glide gains +1 priority when the user is grounded in Grassy Terrain.",
+        "why_it_matters": "An airborne user or a change of terrain removes this bonus.",
+        "example": "A grounded Rillaboom can use Grassy Glide before a faster foe's normal-priority move in Grassy Terrain.",
+        "related_terms": ["Grassy Terrain", "Priority"]
+    },
+    "psychic terrain": {
+        "term": "Psychic Terrain",
+        "simple_explanation": "Psychic Terrain shields grounded targets from opposing positive-priority moves aimed at them.",
+        "why_it_matters": "Airborne targets can still be hit. Protect and Helping Hand still work. Grounded users get a 30% Psychic power boost.",
+        "example": "A grounded foe avoids both Fake Out and Prankster Encore.",
+        "related_terms": ["Priority", "Expanding Force"]
+    },
+    "expanding force": {
+        "term": "Expanding Force",
+        "simple_explanation": "With a grounded user in Psychic Terrain, Expanding Force gets a 1.5× power boost and targets all opponents.",
+        "why_it_matters": "The user must be grounded. The targets can be airborne. Hitting two targets incurs the usual spread damage reduction.",
+        "example": "Without Psychic Terrain, Expanding Force targets one Pokemon.",
+        "related_terms": ["Psychic Terrain", "Spread"]
     },
     "tera type": {
         "term": "Tera Type (Terastallization)",

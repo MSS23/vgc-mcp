@@ -141,15 +141,15 @@ class DamageModifiers:
 
     # Battle format
     is_doubles: bool = True
-    multiple_targets: bool = False  # True if spread move hitting multiple targets
+    multiple_targets: Optional[bool] = None  # False forces one target, None infers Expanding Force
 
     # Weather
     weather: Optional[str] = None  # "sun", "rain", "sand", "snow", "harsh_sun", "heavy_rain"
 
     # Terrain
     terrain: Optional[str] = None  # "electric", "grassy", "psychic", "misty"
-    attacker_grounded: bool = True
-    defender_grounded: bool = True
+    attacker_grounded: Optional[bool] = None  # None infers types, Tera, ability and item
+    defender_grounded: Optional[bool] = None
 
     # Critical hit
     is_critical: bool = False

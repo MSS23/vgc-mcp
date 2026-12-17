@@ -1328,14 +1328,16 @@ class TestPsyblade:
         mods_no_terrain = DamageModifiers()
         result_no_terrain = calculate_damage(iron_valiant, defender, psyblade, mods_no_terrain)
 
-        # With Psychic Terrain (should get 1.5x boost)
-        mods_terrain = DamageModifiers(terrain="psychic")
+        # Psyblade's custom boost is on Electric Terrain.
+        mods_terrain = DamageModifiers(terrain="electric")
         result_terrain = calculate_damage(iron_valiant, defender, psyblade, mods_terrain)
 
         # Should do 1.5x damage
         assert result_terrain.max_damage > result_no_terrain.max_damage
         ratio = result_terrain.max_damage / result_no_terrain.max_damage
         assert 1.45 <= ratio <= 1.55
+        psychic = calculate_damage(iron_valiant, defender, psyblade, DamageModifiers(terrain="psychic"))
+        assert 1.25 <= psychic.max_damage / result_no_terrain.max_damage <= 1.35
 
 
 class TestAutoFillFromBuild:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+- Corrected terrain grounding, priority blocks and doubles damage for Expanding Force. The damage editor can select a single remaining target.
+- Added conditional Prankster and terrain checks to the glossary. Distinguished redirection from individual immunity.
+- Opening a Spread Lab template without a host now offers a working public example.
+
 ## 1.8.1
 
 - Shared results now show Pokémon Showdown GIFs, including on older links. Switch to still images or follow the device's reduced motion setting.

@@ -122,12 +122,6 @@ TERRAIN_BENEFICIARIES: dict[str, list[str]] = {
 REDIRECT_ABILITIES: dict[str, str] = {
     "lightning-rod": "Electric",
     "storm-drain": "Water",
-    "flash-fire": "Fire",
-    "motor-drive": "Electric",
-    "sap-sipper": "Grass",
-    "dry-skin": "Water",
-    "water-absorb": "Water",
-    "volt-absorb": "Electric",
 }
 
 # ============================================================================
@@ -384,7 +378,11 @@ def find_redirect_abilities(team_abilities: list[str]) -> list[dict[str, Any]]:
             results.append({
                 "ability": ability,
                 "redirects_type": REDIRECT_ABILITIES[norm],
-                "effect": f"Draws in {REDIRECT_ABILITIES[norm]} moves and gains benefit"
+                "effect": (
+                    f"While active, draws eligible single-target {REDIRECT_ABILITIES[norm]} moves "
+                    "from either side. Absorbing one gives +1 SpA. Switching in alone gives no boost. "
+                    "Spread moves can still hit the partner."
+                )
             })
 
     return results
@@ -660,7 +658,7 @@ def suggest_ability_additions(
     if not any(a in REDIRECT_ABILITIES for a in normalized):
         suggestions.append({
             "ability": "lightning-rod",
-            "reason": "Redirects Electric moves, protects partner",
+            "reason": "Draws single-target Electric moves away from the partner",
             "pokemon_examples": ["raichu", "togedemaru", "seaking"]
         })
 

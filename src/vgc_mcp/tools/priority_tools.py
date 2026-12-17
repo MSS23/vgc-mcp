@@ -14,6 +14,7 @@ from vgc_mcp_core.calc.priority import (
     categorize_priority_move,
     determine_turn_order,
     find_team_priority_moves,
+    get_move_priority,
     get_priority_bracket_summary,
     get_priority_moves_by_bracket,
 )
@@ -42,12 +43,17 @@ def register_priority_tools(mcp: FastMCP, team_manager):
         pokemon2_ability: Annotated[Optional[str], Field(description="Second Pokemon's ability")] = None,
         trick_room: Annotated[bool, Field(description="Whether Trick Room is active")] = False,
         terrain: Annotated[Optional[str], Field(description="Active terrain: 'grassy', 'electric', 'psychic', or 'misty'")] = None,
+        pokemon1_grounded: bool = True,
+        pokemon2_grounded: bool = True,
+        pokemon1_move_is_status: bool = False,
+        pokemon2_move_is_status: bool = False,
     ) -> dict:
         """Determine which Pokemon moves first considering priority.
 
         Accounts for move priority brackets (+5 to -7), speed stats, Trick Room
         (reverses speed order), Prankster (+1 to status moves), and terrain
-        effects (Grassy Glide). Returns the first mover with reasoning.
+        effects (Grassy Glide). Set move_is_status flags for Prankster.
+        This determines order only. Use explain_vgc_term for immunity checks.
         """
         result = determine_turn_order(
             pokemon1_name=pokemon1_name,
@@ -59,7 +65,11 @@ def register_priority_tools(mcp: FastMCP, team_manager):
             pokemon1_ability=pokemon1_ability,
             pokemon2_ability=pokemon2_ability,
             terrain=terrain,
-            trick_room=trick_room
+            trick_room=trick_room,
+            pokemon1_grounded=pokemon1_grounded,
+            pokemon2_grounded=pokemon2_grounded,
+            pokemon1_move_is_status=pokemon1_move_is_status,
+            pokemon2_move_is_status=pokemon2_move_is_status,
         )
 
         return {
@@ -93,21 +103,26 @@ def register_priority_tools(mcp: FastMCP, team_manager):
     )
     async def get_move_priority_info(
         move_name: Annotated[str, Field(description="Name of the move", min_length=1)],
+        terrain: Annotated[str | None, Field(description="Active terrain, e.g. grassy")] = None,
+        grounded: Annotated[bool, Field(description="Whether the user is grounded")] = True,
     ) -> dict:
         """Get priority information for a specific move.
 
-        Returns the move's priority value, bracket, and category.
+        Returns priority before ability effects. Specify grassy terrain and
+        whether the user is grounded for Grassy Glide.
         """
         info = categorize_priority_move(move_name)
+        priority = get_move_priority(move_name, terrain=terrain, grounded=grounded)
 
         return {
             "move": info.move,
-            "priority": info.priority,
+            "priority": priority,
             "category": info.category,
-            "description": info.description,
+            "description": (info.description if priority == info.priority else
+                            "Grassy Glide needs a grounded user in Grassy Terrain for +1 priority."),
             "priority_bracket": (
-                f"+{info.priority}" if info.priority > 0
-                else str(info.priority) if info.priority < 0
+                f"+{priority}" if priority > 0
+                else str(priority) if priority < 0
                 else "Normal (0)"
             )
         }

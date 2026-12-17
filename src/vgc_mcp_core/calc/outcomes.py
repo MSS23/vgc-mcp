@@ -16,6 +16,7 @@ from ..utils.damage_verdicts import KOProbability, _format_ko_verdict
 from ..utils.normalize import normalize_ability, normalize_item, normalize_move
 from .modifiers import DamageModifiers
 from .stats import calculate_all_stats
+from .terrain import spread_attack
 
 if TYPE_CHECKING:
     from .damage import DamageResult
@@ -86,7 +87,7 @@ def calculate_move_outcomes(
     hp = calculate_all_stats(defender)["hp"]
     name = normalize_move(move.name)
     parental = ability == "parental-bond" and not get_multi_hit_info(move.name) and not move.is_multi_hit and not (
-        move.is_spread and mods.is_doubles and mods.multiple_targets
+        spread_attack(attacker, move, mods)
     ) and move.is_damaging
     hit_weights = {2: Fraction(1)} if parental else hit_count_weights(move, mods, ability, item, random_hits)
     accuracy = Fraction(move.accuracy if move.accuracy is not None else 100, 100) if include_accuracy else Fraction(1)
@@ -149,7 +150,7 @@ def calculate_move_outcomes(
                     final[(remaining, consumed, landed)] += weight * (1 - hit_accuracy)
                     result = hit_result(index, remaining == hp and mods.defender_at_full_hp, consumed, landed)
                     berry_activates = (
-                        defender_item in RESISTANCE_BERRIES and not consumed
+                        result.max_damage > 0 and defender_item in RESISTANCE_BERRIES and not consumed
                         and RESISTANCE_BERRIES[defender_item] == result.details.get("effective_move_type", move.type.capitalize())
                         and (result.details.get("type_effectiveness", 0) >= 2 or defender_item == "chilan-berry")
                         and ability not in ("unnerve", "as-one-glastrier", "as-one-spectrier")
@@ -234,6 +235,7 @@ def result_from_outcomes(summary: OutcomeSummary) -> "DamageResult":
     return DamageResult(
         low, high, int(low / summary.hp * 1000) / 10, int(high / summary.hp * 1000) / 10,
         [low + (high - low) * i // 15 for i in range(16)], summary.hp,
-        verdict if high else "Immune (0 damage)", probability == 1, probability > 0,
+        verdict if high else (summary.first_hit.ko_chance if details.get("blocked_reason") else "Immune (0 damage)"),
+        probability == 1, probability > 0,
         details, ko if high else None,
     )

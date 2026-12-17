@@ -87,7 +87,7 @@ CONDITIONAL_PRIORITY: dict[str, dict[str, Any]] = {
         "base_priority": 0,
         "boosted_priority": 1,
         "condition": "grassy_terrain",
-        "description": "+1 priority only in Grassy Terrain"
+        "description": "+1 priority for a grounded user in Grassy Terrain"
     },
     "gale-wings-moves": {
         "type": "Flying",
@@ -179,7 +179,8 @@ def get_move_priority(
     terrain: Optional[str] = None,
     is_status: bool = False,
     move_type: Optional[str] = None,
-    hp_percent: float = 100.0
+    hp_percent: float = 100.0,
+    grounded: bool = True,
 ) -> int:
     """
     Get the priority of a move considering ability and terrain effects.
@@ -191,6 +192,7 @@ def get_move_priority(
         is_status: Whether the move is a status move
         move_type: Type of the move (for Gale Wings)
         hp_percent: Current HP percentage (for Gale Wings)
+        grounded: Whether terrain affects this user
 
     Returns:
         Priority value of the move
@@ -199,13 +201,11 @@ def get_move_priority(
     base_priority = PRIORITY_MOVES.get(normalized, 0)
 
     # Grassy Glide in Grassy Terrain
-    if normalized == "grassy-glide" and terrain and terrain.lower() == "grassy":
-        return 1
-    elif normalized == "grassy-glide":
-        return 0  # No priority without terrain
+    if normalized == "grassy-glide":
+        return int(grounded and (terrain or "").lower() == "grassy")
 
     # Prankster boost for status moves
-    if ability and ability.lower() == "prankster" and is_status:
+    if ability and ability.lower() == "prankster" and (is_status or normalized in {"encore", "parting-shot"}):
         return base_priority + 1
 
     # Gale Wings boost for Flying moves at full HP
@@ -236,7 +236,9 @@ def determine_turn_order(
     pokemon1_move_is_status: bool = False,
     pokemon2_move_is_status: bool = False,
     terrain: Optional[str] = None,
-    trick_room: bool = False
+    trick_room: bool = False,
+    pokemon1_grounded: bool = True,
+    pokemon2_grounded: bool = True,
 ) -> TurnOrderResult:
     """
     Determine which Pokemon moves first.
@@ -254,16 +256,18 @@ def determine_turn_order(
         pokemon2_move_is_status: Whether Pokemon 2's move is status
         terrain: Active terrain
         trick_room: Whether Trick Room is active
+        pokemon1_grounded: Whether terrain affects the first user
+        pokemon2_grounded: Whether terrain affects the second user
 
     Returns:
         TurnOrderResult with analysis
     """
     # Get priorities
     p1_priority = get_move_priority(
-        pokemon1_move, pokemon1_ability, terrain, pokemon1_move_is_status
+        pokemon1_move, pokemon1_ability, terrain, pokemon1_move_is_status, grounded=pokemon1_grounded
     )
     p2_priority = get_move_priority(
-        pokemon2_move, pokemon2_ability, terrain, pokemon2_move_is_status
+        pokemon2_move, pokemon2_ability, terrain, pokemon2_move_is_status, grounded=pokemon2_grounded
     )
 
     # Determine first mover

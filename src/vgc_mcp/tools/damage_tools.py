@@ -58,7 +58,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         defender_sps: Annotated[Optional[str], Field(description="Champions (Reg MA) only. Defender Stat Points as 'HP/Atk/Def/SpA/SpD/Spe' (0-32 per stat, 66 total). Ignored in mainline sessions.")] = None,
         use_smogon_spreads: Annotated[bool, Field(description="If True (default), auto-fetch common spreads from Smogon usage data")] = True,
         num_defender_spreads: Annotated[int, Field(ge=1, description="Number of top defender spreads to calculate against (default 3). Set to 1 for single spread.")] = 3,
-        is_spread: Annotated[bool, Field(description="True if move is hitting multiple targets (0.75x damage)")] = False,
+        is_spread: Annotated[Optional[bool], Field(description="True for a spread move hitting both targets, False for one target left. Omit for single-target damage except grounded Expanding Force on Psychic Terrain, which defaults to both foes.")] = None,
         weather: Annotated[Optional[str], Field(description="'sun', 'rain', 'sand', or 'snow' (affects Fire/Water moves)")] = None,
         terrain: Annotated[Optional[str], Field(description="'electric', 'grassy', 'psychic', or 'misty' (affects damage)")] = None,
         attacker_item: Annotated[Optional[str], Field(description="Item like 'life-orb', 'choice-band'. Auto-fetched if use_smogon_spreads=True.")] = None,
@@ -87,7 +87,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         aurora_veil: Annotated[bool, Field(description="True if Aurora Veil is active (halves both physical and special damage)")] = False,
         friend_guard: Annotated[bool, Field(description="True if ally has Friend Guard ability (reduces damage to 0.75x)")] = False,
         defender_starting_hp_percent: Annotated[float, Field(description="Defender's HP at the moment of the hit (0.1-100). Use this to model prior chip damage — e.g. 90.0 if defender has taken one Life Orb chip (10%), 75.0 if it lost a Sitrus to a previous hit. Affects KO computation only; damage rolls themselves are unchanged.")] = 100.0,
-        attacker_starting_hp_percent: Annotated[float, Field(description="Attacker's HP %, used only for Multiscale / Shadow Shield activation checks (these abilities halve damage at full HP). Default 100.0 (full HP).")] = 100.0,
+        attacker_starting_hp_percent: Annotated[float, Field(description="Attacker's HP percentage for Gale Wings priority and HP-scaled moves. Default 100 (full HP).")] = 100.0,
         fainted_allies: Annotated[Optional[int], Field(ge=0, le=5, description="Last Respects only: the attacker's fainted party members (BP = 50 + 50 per ally, max 300). Omit to also get the 0-3 fainted ranges.")] = None,
     ) -> CalcResultDict:
         """Damage range, % HP and KO verdict for one move: the main damage tool.

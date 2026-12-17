@@ -437,6 +437,9 @@ Production code never detects pytest.
 ## Smogon Data Source
 
 Spread Lab uses one selected regulation snapshot for percentile goals.
+Resolve ground contact separately for user and target with `calc/terrain.py`.
+Keep a lone target distinct from automatic spread damage for Expanding Force.
+Keep status checks and end-of-turn healing separate from hit calculations.
 Keep paired survival goals together throughout search and final verification.
 Entry effects use the selected defender, including comparisons. Recheck
 the [example](docs/spread-lab-example.json) after changing this workflow.

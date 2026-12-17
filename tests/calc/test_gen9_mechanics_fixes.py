@@ -129,7 +129,7 @@ class TestTerrainBPMoves:
         ef = _move("expanding-force", "Psychic", MoveCategory.SPECIAL, 80)
         clear = calculate_damage(attacker, defender, ef, DamageModifiers())
         terrain = calculate_damage(attacker, defender, ef,
-                                   DamageModifiers(terrain="psychic"))
+                                   DamageModifiers(terrain="psychic", multiple_targets=False))
         # 1.5x BP plus the generic ~1.3x terrain boost
         assert terrain.max_damage / clear.max_damage > 1.8
 

@@ -127,7 +127,7 @@ def pair_rolls(defender: PokemonBuild, first: Attack, second: Attack, prior_dama
         return result
 
     a = hit(first, full, first_item)
-    consumed = (first_item in RESISTANCE_BERRIES
+    consumed = (a.max_damage > 0 and first_item in RESISTANCE_BERRIES
                 and RESISTANCE_BERRIES[first_item] == a.details.get("effective_move_type", first[1].type.capitalize())
                 and (a.details.get("type_effectiveness", 0) >= 2 or first_item == "chilan-berry"))
     b = hit(second, full and not a.max_damage, "" if consumed else first_item)

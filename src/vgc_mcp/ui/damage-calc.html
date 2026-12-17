@@ -132,7 +132,7 @@
         <p class="small muted" id="ed-unit"></p>
         <div class="ed-grid">
           <div class="ed-f"><label for="ed-move" data-i18n="move">Move</label><div id="ed-move-slot"></div></div>
-          <label class="ed-f"><span data-i18n="target">Target</span><select id="ed-target"><option value="single" data-i18n="single_target">Single target</option><option value="spread" data-i18n="spread_target">Spread (2 targets, 0.75x)</option></select></label>
+          <label class="ed-f"><span data-i18n="target">Target</span><select id="ed-target"><option value="auto" data-i18n="auto_target">Automatic</option><option value="single" data-i18n="single_target">Single target</option><option value="spread" data-i18n="spread_target">Spread (2 targets, 0.75x)</option></select></label>
           <label class="ed-f"><span data-i18n="weather">Weather</span><select id="ed-weather"><option value="" data-i18n="none">None</option><option value="sun" data-i18n="sun">Sun</option><option value="rain" data-i18n="rain">Rain</option><option value="sand" data-i18n="sand">Sand</option><option value="snow" data-i18n="snow">Snow</option></select></label>
           <label class="ed-f"><span data-i18n="terrain">Terrain</span><select id="ed-terrain"><option value="" data-i18n="none">None</option><option value="electric" data-i18n="electric">Electric</option><option value="grassy" data-i18n="grassy">Grassy</option><option value="psychic" data-i18n="psychic">Psychic</option><option value="misty" data-i18n="misty">Misty</option></select></label>
         </div>
@@ -179,6 +179,7 @@
   function sameLang() { return (S.data.lang || "en") === A.lang; }
   /* Mirrors i18n.ko_text. English keeps the engine's own label. */
   function koText(v) {
+    if (v.blocked_reason) return t("psychic_block");
     if (A.lang === "en") return v.ko_label;
     if (sameLang() && v.ko_local) return v.ko_local;
     var hp = S.data.defender.hp;
@@ -334,6 +335,7 @@
       var first = d.variants.filter(function (x) { return x.key === d.active_variant; })[0];
       note = t("opening_prefix", { label: first ? (A.lang === "en" ? first.label : first.label_local || first.label) : t("no_toggles") }) + note;
     }
+    if (v.blocked_reason) note = A.lang === "en" ? v.blocked_reason : t("psychic_block");
     tk.textContent = note;
     tk.classList.toggle("hidden", !note);
     renderSolvers();
@@ -641,7 +643,7 @@
     var mg = d.pickers && d.pickers.move ? groupsFor(d.pickers.move) : flatGroup(d.move_options);
     S.cb.move = A.combobox({ id: "ed-move", label: t("move"), groups: mg, value: inp.move_name || d.move.display_en || d.move.display });
     slot.appendChild(S.cb.move.node);
-    $("ed-target").value = inp.is_spread ? "spread" : "single";
+    $("ed-target").value = inp.is_spread == null ? "auto" : (inp.is_spread ? "spread" : "single");
     $("ed-weather").value = inp.weather || "";
     $("ed-terrain").value = inp.terrain || "";
     var sides = $("ed-sides");
@@ -684,7 +686,7 @@
       attacker_name: d.inputs.attacker_name,
       defender_name: d.inputs.defender_name,
       move_name: (S.cb.move && S.cb.move.value()) || d.inputs.move_name,
-      is_spread: $("ed-target").value === "spread",
+      is_spread: $("ed-target").value === "auto" ? null : $("ed-target").value === "spread",
       critical_hit: S.crit,
       helping_hand: S.hh,
       screen: S.screen,
@@ -770,7 +772,7 @@
       if (a[p + "_stage"]) s += " at " + (a[p + "_stage"] > 0 ? "+" : "") + a[p + "_stage"];
       return s;
     }
-    var f = [a.is_spread ? "spread move" : "single target"];
+    var f = [a.is_spread == null ? "automatic targeting" : (a.is_spread ? "spread move" : "single target")];
     if (a.weather) f.push(a.weather);
     if (a.terrain) f.push(a.terrain + " terrain");
     return side("attacker", S.data.attacker.display_en || S.data.attacker.display) + " " + a.move_name + " vs " +

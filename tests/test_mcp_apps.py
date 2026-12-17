@@ -97,7 +97,10 @@ def test_card_html_is_self_contained(card):
     html = load_card_html(card)
     assert html.startswith("<!DOCTYPE html>")
     assert "</html>" in html
-    assert not re.search(r"""(src|href)\s*=\s*["']?https?://""", html, re.I)
+    # A user-initiated link out of a disconnected template loads no remote assets.
+    navigation = '<a class="btn" href="https://vgc-mcp.onrender.com/example" target="_blank" rel="noopener noreferrer">'
+    assert html.count(navigation) == int(card == "spread-lab")
+    assert not re.search(r"""(src|href)\s*=\s*["']?https?://""", html.replace(navigation, ""), re.I)
     assert "@import" not in html and "fetch(" not in html
     for marker in ("ui/initialize", "ui/update-model-context", "ui/notifications/size-changed",
                    "ui/notifications/initialized", "ui/notifications/tool-result",

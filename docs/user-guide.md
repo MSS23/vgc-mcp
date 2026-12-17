@@ -268,6 +268,12 @@ The viewer loads sprites from Pokémon Showdown. Choose **Use still images**
 to stop animation. For clients without cards, ask for a link in chat and
 name the build and checks to share.
 
+If you opened a raw card file, use **View Incineroar example** to see
+a worked result. To run another calculation, open Spread Lab in your assistant.
+In the damage card choose **Single target** for a lone foe under Psychic
+Terrain. Automatic targeting applies the two-target reduction for Expanding
+Force when the attacker is grounded and Psychic Terrain is active.
+
 ---
 
 ## Pasting Teams

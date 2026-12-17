@@ -56,7 +56,10 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
 <div class="card">
   <div class="topbar"><b>Spread Lab</b><span id="sync-badge" class="sync-badge"></span><span id="language"></span></div>
   <div id="live" class="sr-only" role="status" aria-live="polite"></div>
-  <div id="waiting">Loading benchmarks…</div>
+  <div id="waiting">
+    <p id="wait-message" role="status">This card needs a calculation from your assistant. Ask it to open Spread Lab, or try the public example.</p>
+    <a class="btn" href="https://vgc-mcp.onrender.com/example" target="_blank" rel="noopener noreferrer">View Incineroar example</a>
+  </div>
   <main hidden>
     <div class="line" id="choices"></div>
     <div class="line" id="subject"></div>
@@ -104,7 +107,23 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
 <script>
 /*VGC_BRIDGE_JS*/
 (function(){
+  // A raw template opened from disk has no bridge or tool result.
+  if(!window.VGCApp)return;
   const A=window.VGCApp, el=A.el, $=id=>document.getElementById(id);
+  const waiting=$("waiting"), message=$("wait-message"), help=message.textContent;
+  let timeout;
+  if(window.parent!==window){
+    message.textContent="Waiting for the calculation…";
+    waiting.querySelector("a").classList.add("hidden");
+    timeout=setTimeout(()=>recover(help),12000);
+  }
+  function recover(reason){
+    clearTimeout(timeout);
+    message.textContent=reason;
+    waiting.querySelector("a").classList.remove("hidden");
+    waiting.hidden=false;
+    document.querySelector("main").hidden=true;
+  }
   let model, selected=0, goal=0, shares=[], shareRevision=0;
   const label=b=>b.purpose.replace(/_/g," ");
   const signed=n=>n>0?"+"+n:String(n);
@@ -298,7 +317,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
   });
   A.start({
     onResult:function(data,meta){
-      if(!data || !data.builds)return;
+      if(!data?.builds?.length)return recover(help);
+      clearTimeout(timeout);
       model=data;shares=meta&&meta["vgc/shares"]||[];selected=goal=0;
       A.clear($("share-options"));$("hide-opponents").checked=true;
       A.setLang(data.lang || "en");
@@ -326,8 +346,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       });
       show();
     },
-    onError:()=>{ $("waiting").textContent=A.t("calc_failed"); },
-    onCancelled:()=>{ $("waiting").textContent=A.t("cancelled"); }
+    onError:()=>recover(A.t("calc_failed")),
+    onCancelled:()=>recover(A.t("cancelled"))
   });
 })();
 </script>

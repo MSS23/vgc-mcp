@@ -62,6 +62,12 @@ Calc tools in the core profile also return `headline`, `spreads_used`,
 
 ## Damage Calculation Tools
 
+For `calculate_damage_output` and `render_damage_calc`, leave `is_spread`
+unset to apply doubles spread damage automatically to a grounded user's
+Expanding Force under Psychic Terrain. Set it to false for one target left.
+For ordinary spread moves, pass true when both targets are present.
+An opposing priority attack blocked by Psychic Terrain deals zero damage.
+
 ### calculate_damage_output
 
 Calculate full damage output between two Pokemon with all modifiers.
@@ -598,6 +604,12 @@ Spray is rejected (not in Pokemon Champions).
 ## Learning & Reference Tools
 
 ### explain_vgc_term
+
+For Encore or Parting Shot, supply `prankster` and `opposing_dark`.
+For Misty and Psychic Terrain supply the target's `grounded` flag.
+For Grassy Terrain also pass `max_hp` for the recovery limit at turn end.
+These checks evaluate only the specified interaction. A Lightning Rod
+explanation describes targeting, without inferring a partner from a team.
 
 Get definition and explanation of VGC terms.
 
