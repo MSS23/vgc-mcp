@@ -2,6 +2,11 @@
 
 Guide for contributors and maintainers working on the VGC MCP Server codebase.
 
+For Spread Lab changes, run the paired benchmark, follow-up, double-up and
+share tests. The wheel smoke test requests both the viewer and the example.
+The public example contains only the published Reg M-C demo sets. Never
+substitute a player's private team in that fixture.
+
 ## Table of Contents
 
 - [Development Setup](#development-setup)

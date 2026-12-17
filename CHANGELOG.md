@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.8.0
+
+- Spread Lab pairs two attacks on one HP bar and can optimize for a weighted Speed percentile alongside separate matchups. Selections retain the full list of goals for follow-ups.
+- Share one build as a browser snapshot or Discord text. The viewer uses a URL fragment with no server-side storage. Try the public Incineroar example at `/example`.
+- Fix Champions SP handling in `survive_double_up`. Both workflows use the same ordered roll checks, including Intimidate, White Herb and Competitive.
 
 - Champions bulk recommendations compare HP, Defense and Special Defense after nature rounding. Spread Lab shows estimated physical and special bulk changes and checks each matchup separately.
 - Speed odds now count every weighted Chaos spread and separate ties from wins.

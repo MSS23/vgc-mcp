@@ -886,7 +886,8 @@ def _calculate_damage_rolls(
                     ko_chance=f"Immune ({def_ability.replace('-', ' ').title()})",
                     is_guaranteed_ohko=False,
                     is_possible_ohko=False,
-                    details={"reason": f"Immune due to {def_ability.replace('-', ' ').title()}"}
+                    details={"reason": f"Immune due to {def_ability.replace('-', ' ').title()}",
+                             "immunity_ability": def_ability, "effective_move_type": effective_move_type}
                 )
 
         # Wind Rider immunity to wind moves

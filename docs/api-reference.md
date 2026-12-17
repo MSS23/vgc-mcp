@@ -740,13 +740,34 @@ Use `render_spread_lab` for an interactive comparison. Supply a complete
 `pokemon_paste`, one to six `benchmarks`, up to five additional `compare_pastes`,
 and optionally `natures` and `regulation`. Set `optimize` to false to compare
 only supplied builds. When enabled, optimization applies to the first build.
-Each benchmark checks one matchup. A KO move missing from a set is hypothetical.
+Each unpaired benchmark checks one matchup. A KO move missing from a set is hypothetical.
 
-In Champions, More bulk preserves the selected goals and ranks full-budget
+For a same-turn target use exactly two `survive` benchmarks with the same
+`pair_id`, probability, priority, weather, terrain and `prior_damage` (HP).
+Input order is attack order. Paired hits assume entry Intimidate if present.
+Supply final attack stages or set `apply_intimidate=false` to override it.
+Only single-hit attacks are supported in pairs. Odds assume both attacks
+land without random secondary effects or end-of-turn healing. Unsupported
+state changes such as a first-hit Knock Off return an error.
+Set `probability=100` on both for a guarantee. Paired searches rank the
+minimum HP left across accepted survival tests, breaking ties by mixed bulk.
+
+An `outspeed` benchmark with `opponent_name` and `required_percentile` from
+above 0 through 100 uses the regulation's full weighted ladder sample.
+Ties are reported separately. Only explicit Speed multipliers apply.
+See the [reproducible example](spread-lab-example.json).
+
+For a requested link in chat pass `share_build` (one-based, original first).
+The response includes the chosen URL and Discord text. Cards receive
+per-build options in result metadata. Oversize links fall back to text.
+Anyone with the link can inspect or edit the encoded result. The server
+receives only a GET for the static viewer at `/share`. No login is required.
+
+In Champions without a pair, More bulk preserves the selected goals and ranks full-budget
 upgrades by the harmonic mean of HP × Def and HP × SpD, after nature rounding.
 The search verifies up to 64 ranked upgrades before falling back to a verified
 allocation. The card compares each bulk estimate against the original build.
-Two passing survival rows do not establish survival of a double target.
+Two independent survival rows do not establish survival of a double target.
 
 `optimize_bulk` compares legal defensive SP splits for a given budget.
 `analyze_bulk_diminishing_returns` estimates the benefit of the next point.

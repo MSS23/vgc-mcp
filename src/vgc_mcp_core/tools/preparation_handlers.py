@@ -43,6 +43,7 @@ from ..utils.normalize import (
 )
 from . import spread_contract as sc
 from .ability_helpers import intimidate_effect
+from .build_helpers import build_pokemon
 from .meta_handlers import (
     MetaSource,
     fill_spreads_from_chaos,
@@ -145,18 +146,73 @@ async def common_build(
     return build, source
 
 
+def entry_effects(benchmark: ResolvedBenchmark, defender: PokemonBuild) -> ResolvedBenchmark:
+    """Resolve entry once per defender, starting from the original conditions on every comparison."""
+    spec = benchmark.request
+    if spec.kind != "survive" or (not spec.pair_id and not spec.apply_intimidate):
+        return benchmark
+    source = dict(benchmark.source)
+    source.pop("intimidate", None)
+    modifiers = validated_conditions(spec.conditions)
+    if spec.apply_intimidate is not False and not {"attack_stage", "special_attack_stage"}.intersection(spec.conditions):
+        attacker = benchmark.opponent
+        effect = intimidate_effect(defender_ability=defender.ability, attacker_ability=attacker.ability,
+                                   attacker_name=attacker.name, attacker_item=attacker.item)
+        if effect:
+            modifiers = replace(modifiers, attack_stage=effect["atk"], special_attack_stage=effect["spa"])
+            if effect["label"] == "White Herb (blocked)":
+                effect = {**effect, "label": "White Herb restored Attack after Intimidate"}
+            source["intimidate"] = effect
+    return replace(benchmark, modifiers=modifiers, source=source)
+
+
+def _validate_pairs(specs: list[BenchmarkSpec]) -> None:
+    for pair_id in {s.pair_id for s in specs if s.pair_id}:
+        pair = [s for s in specs if s.pair_id == pair_id]
+        if len(pair) != 2:
+            raise ValueError(f"Provide exactly two survival checks for pair {pair_id}")
+        first, second = pair
+        if (first.priority != second.priority or first.required_probability != second.required_probability
+                or first.prior_damage != second.prior_damage):
+            raise ValueError("Both hits need the same priority, probability and prior_damage")
+        if any(first.conditions.get(k) != second.conditions.get(k) for k in ("weather", "terrain")):
+            raise ValueError("Both hits need the same weather and terrain")
+
+
 async def resolve_benchmarks(
     specs: list[BenchmarkSpec], pokemon: PokemonBuild, pokeapi: PokeAPIClient,
     smogon: SmogonStatsClient, regulation: str | None,
 ) -> list[ResolvedBenchmark]:
     if not 1 <= len(specs) <= 6:
         raise ValueError("Provide 1-6 benchmarks")
+    _validate_pairs(specs)
     resolved = []
     dataset: dict[str, Any] | None = None
+    snapshot = None
+    if any(s.required_percentile is not None for s in specs):
+        if pokemon.level != 50:
+            raise ValueError("Weighted Speed goals require a level 50 build")
+        code, _ = resolve_regulation(regulation)
+        formats = get_regulation_config().get_smogon_formats(code)
+        snapshot = await preparation_dataset(smogon, formats)
+        dataset = snapshot["_meta"]
+        if dataset["format"] not in formats:
+            raise ValueError("Speed data does not match the selected regulation")
     for spec in specs:
-        if spec.opponent_paste:
+        tiers: tuple[tuple[int, float], ...] = ()
+        if spec.required_percentile is not None:
+            assert snapshot is not None and spec.opponent_name
+            name = normalize_pokemon_name(spec.opponent_name)
+            stats, types = await asyncio.gather(pokeapi.get_base_stats(name), pokeapi.get_pokemon_types(name))
+            dist = smogon.speed_distribution_from_stats(snapshot, name, stats.speed)
+            if not dist:
+                raise ValueError(f"No weighted Speed data for {name} in the selected regulation")
+            tiers = tuple((t["speed"], t["usage"]) for t in dist["distribution"])
+            opponent = build_pokemon(name, stats, types, champions=pokemon.format_system == "champions")
+            source: dict[str, Any] = {**snapshot["_meta"], "kind": "speed_distribution"}
+        elif spec.opponent_paste:
             opponent = await single_build(spec.opponent_paste, pokeapi, regulation)
-            source: dict[str, Any] = {"kind": "explicit_paste", "source_verified": False}
+            source = {"kind": "explicit_paste", "source_verified": False}
         else:
             opponent, source = await common_build(spec.opponent_name or "", pokeapi, smogon, regulation, dataset)
             dataset = source
@@ -167,7 +223,8 @@ async def resolve_benchmarks(
         modifiers = validated_conditions(spec.conditions)
         if pokemon.format_system == "champions" and (modifiers.tera_active or modifiers.defender_tera_active):
             raise ValueError("Champions does not support Terastallization")
-        resolved.append(ResolvedBenchmark(spec, opponent, move, modifiers, source))
+        target = ResolvedBenchmark(spec, opponent, move, modifiers, source, tiers)
+        resolved.append(entry_effects(target, pokemon))
     return resolved
 
 
@@ -178,11 +235,12 @@ async def benchmark_handler(
 ) -> dict[str, Any]:
     pokemon = await single_build(paste, pokeapi, regulation)
     resolved = await resolve_benchmarks(benchmarks, pokemon, pokeapi, smogon, regulation)
-    opponents = {(f"opponent_{i}" if len(resolved) > 1 else "opponent"): sc.spread_label(r.opponent)
+    opponents = {(f"opponent_{i}" if len(resolved) > 1 else "opponent"):
+                 (f"{r.opponent.name} weighted Speed distribution" if r.speed_distribution else sc.spread_label(r.opponent))
                  for i, r in enumerate(resolved, 1)}
     spreads = {"pokemon": sc.spread_label(pokemon), **opponents}
     source = sc.data_source_from_meta(sc.first_meta(
-        r.source for r in resolved if r.source.get("kind") == "usage_components"))
+        r.source for r in resolved if r.source.get("kind") in ("usage_components", "speed_distribution")))
     if recommend:
         result = await asyncio.to_thread(recommend_verified_candidates, pokemon, resolved, natures)
         candidates = result.get("candidates") or []

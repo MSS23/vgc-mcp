@@ -143,7 +143,7 @@ def server_smoke() -> None:
             check(status == 200 and health["status"] == "healthy", f"unhealthy: {status} {body}")
             (ARTIFACTS / "health.json").write_text(json.dumps(health, indent=2), encoding="utf-8")
             print(f"GET /health {status}: {body}")
-            for path in ("/", "/stats"):
+            for path in ("/", "/stats", "/share", "/example"):
                 status, _, _ = vp._request(base + path, timeout=10)
                 check(status == 200, f"GET {path} returned {status}")
                 print(f"GET {path} {status}")

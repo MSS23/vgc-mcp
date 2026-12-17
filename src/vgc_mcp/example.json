@@ -1,0 +1,32 @@
+{
+  "format": "Champions · Reg M-C · November 2026",
+  "paste": "Incineroar @ Chople Berry\nAbility: Intimidate\nSPs: 18 HP / 23 Def / 1 SpD / 24 Spe\nJolly Nature\n- Fake Out\n- Flare Blitz\n- Parting Shot\n- Darkest Lariat",
+  "stats": [
+    188,
+    135,
+    133,
+    90,
+    111,
+    114
+  ],
+  "checks": [
+    {
+      "title": "Survive Sneasler + Rillaboom together",
+      "result": "100% · target 100% · 256/256 pairs lived · 7 HP at worst",
+      "passed": true,
+      "details": "Sneasler @ White Herb\nAbility: Unburden\nSPs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Close Combat\n- Dire Claw\n- Fake Out\n- Protect\nClose Combat · 102-121 damage\nterrain grassy, attack stage 0\nWhite Herb restored Attack after Intimidate\n\nRillaboom @ Miracle Seed\nAbility: Grassy Surge\nSPs: 32 HP / 32 Atk / 2 Spe\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- High Horsepower\nWood Hammer · 51-60 damage\nterrain grassy, attack stage -1\nIntimidate (-1 Atk)"
+    },
+    {
+      "title": "Outspeed Rillaboom",
+      "result": "114 Speed · beats 67.62% · 4.42% tied · target 65%",
+      "passed": true,
+      "details": "gen9championsvgc2026regmc · 2026-11 · 1630\nWeighted Speed tiers, ties excluded from wins."
+    },
+    {
+      "title": "Survive Salamence · Draco Meteor",
+      "result": "100% · target 100% · 7 HP at worst",
+      "passed": true,
+      "details": "Salamence @ Life Orb\nAbility: Intimidate\nSPs: 2 HP / 1 Def / 32 SpA / 1 SpD / 30 Spe\nModest Nature\n- Draco Meteor\nDraco Meteor · 153-181 (81.3%-96.2%) damage\nattack stage 0"
+    }
+  ]
+}

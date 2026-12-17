@@ -397,6 +397,8 @@ def create_http_app():
     from starlette.responses import JSONResponse, Response
     from starlette.routing import Mount, Route
 
+    from vgc_mcp.share import example_page, share_page
+
     from . import telemetry
     from .http_middleware import LegacyDiscoverMiddleware, SessionTolerantMCP
 
@@ -482,6 +484,8 @@ def create_http_app():
                 "mcp_full": "/mcp/full",
                 "sse": "/sse",
                 "health": "/health",
+                "share": "/share",
+                "example": "/example",
                 "stats": "/stats",
                 "messages": "/messages/"
             },
@@ -565,6 +569,8 @@ def create_http_app():
         routes=[
             Route("/", endpoint=root, methods=["GET"]),
             Route("/health", endpoint=health_check, methods=["GET"]),
+            Route("/share", endpoint=share_page, methods=["GET"]),
+            Route("/example", endpoint=example_page, methods=["GET"]),
             Route("/stats", endpoint=stats, methods=["GET"]),
             # GET /sse = legacy HTTP+SSE handshake. POST /sse = a
             # streamable-HTTP client pointed at the legacy URL — forward it

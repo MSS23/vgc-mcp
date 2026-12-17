@@ -22,6 +22,10 @@ The verified search preserves per-HP defensive minimums and ranks remaining
 SP allocations using rounded stats in `calc/mixed_bulk.py`. It verifies moves
 again on the final build. Speed odds use the full weighted Chaos distribution
 and count ties separately. Display rounding happens after aggregation.
+For paired checks `calc/paired.py` tracks ordered hits and supported berry
+and full-HP effects. The lab reuses the selected regulation snapshot for
+Speed goals. `share.py` projects a single build into a size-limited URL
+fragment. The viewer decodes locally and makes no third-party requests.
 
 ## What is MCP (Model Context Protocol)?
 

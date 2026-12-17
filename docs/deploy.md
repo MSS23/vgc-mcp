@@ -2,6 +2,10 @@
 
 Comprehensive guide for deploying the VGC MCP Server on various platforms.
 
+The existing HTTP process serves `/share` and the published `/example`
+snapshot. Neither route needs a database, background job or additional
+service. Check both routes after deployment alongside `/health` and `/mcp`.
+
 ## Table of Contents
 
 - [Deployment Options Overview](#deployment-options-overview)

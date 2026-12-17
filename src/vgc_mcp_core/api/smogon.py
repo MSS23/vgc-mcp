@@ -820,13 +820,17 @@ class SmogonStatsClient:
                 }
             }
         """
+        stats = await self.get_usage_stats(format_name, rating)
+        return self.speed_distribution_from_stats(stats, pokemon_name, base_speed, format_name)
+
+    def speed_distribution_from_stats(
+        self, stats: dict[str, Any], pokemon_name: str, base_speed: int, format_name: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Reuse one regulation snapshot and all raw weights, including rare spreads."""
         from ..calc.stats import calculate_speed
         from ..calc.stats_champions import calculate_speed_sp
         from ..models.pokemon import Nature
 
-        # get_pokemon_usage is a display summary (top ten, >=1%, rounded).
-        # Thousands of individually rare spreads can share one Speed stat.
-        stats = await self.get_usage_stats(format_name, rating)
         data = stats.get("data", {})
         key = _species_key(pokemon_name)
         mon_name = next((name for name in data if name.lower().replace(" ", "").replace("-", "") == key), None)

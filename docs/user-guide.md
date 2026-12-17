@@ -253,7 +253,15 @@ or a star if the type is unknown. Spread Lab displays each opponent beside
 its goal. Select a cell to compare the result with the original build.
 The physical and special bulk percentages compare HP times the relevant
 defense with your original stats. Check the damage rows for actual moves.
-Each row starts fresh, so use a combined calculation for two attacks in a turn.
+Ask for a double target to apply two attacks in order to one HP bar.
+The result shows the entry effects and how many pairs of rolls survive.
+Ask for a Speed percentile to use weighted ladder spreads and exclude ties.
+Tap a build to carry the goals into a follow-up on compatible hosts.
+
+Copy the selected set, the result for Discord or a browser link. Anyone
+with the link can read or edit the snapshot, including the opposing sets.
+No login is required. An old link stays frozen when usage data changes.
+For clients without interactive cards, ask for a link in chat.
 
 ---
 

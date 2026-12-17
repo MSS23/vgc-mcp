@@ -1,0 +1,38 @@
+{
+  "regulation": "Reg MC",
+  "pokemon_paste": "Incineroar @ Chople Berry\nAbility: Intimidate\nSPs: 18 HP / 23 Def / 1 SpD / 24 Spe\nJolly Nature\n- Fake Out\n- Flare Blitz\n- Parting Shot\n- Darkest Lariat",
+  "benchmarks": [
+    {
+      "kind": "survive",
+      "opponent_paste": "Sneasler @ White Herb\nAbility: Unburden\nSPs: 2 HP / 32 Atk / 32 Spe\nAdamant Nature\n- Close Combat\n- Dire Claw\n- Fake Out\n- Protect",
+      "move": "close-combat",
+      "probability": 100,
+      "conditions": {
+        "terrain": "grassy"
+      },
+      "pair_id": "lead"
+    },
+    {
+      "kind": "outspeed",
+      "opponent_name": "rillaboom",
+      "required_percentile": 65
+    },
+    {
+      "kind": "survive",
+      "opponent_paste": "Rillaboom @ Miracle Seed\nAbility: Grassy Surge\nSPs: 32 HP / 32 Atk / 2 Spe\nAdamant Nature\n- Fake Out\n- Grassy Glide\n- Wood Hammer\n- High Horsepower",
+      "move": "wood-hammer",
+      "probability": 100,
+      "conditions": {
+        "terrain": "grassy"
+      },
+      "pair_id": "lead"
+    },
+    {
+      "kind": "survive",
+      "opponent_paste": "Salamence @ Life Orb\nAbility: Intimidate\nSPs: 2 HP / 1 Def / 32 SpA / 1 SpD / 30 Spe\nModest Nature\n- Draco Meteor",
+      "move": "draco-meteor",
+      "probability": 100
+    }
+  ],
+  "optimize": true
+}

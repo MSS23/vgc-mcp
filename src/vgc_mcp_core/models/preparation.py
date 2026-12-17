@@ -39,6 +39,16 @@ class BenchmarkSpec(BaseModel):
     opponent_paste: str | None = Field(default=None, description="Use this exact complete opponent spread")
     move: str | None = Field(default=None, description="Attacker's move; required for survive/ko")
     probability: float | None = Field(default=None, gt=0, le=100, description="Default: 93.75 survival, 100 KO")
+    pair_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,32}$",
+                                description="Use the same ID on two survive rows to take both hits in order in ONE turn.")
+    prior_damage: int = Field(default=0, ge=0, le=999, description="HP already lost before a pair, identical on both rows.")
+    apply_intimidate: bool | None = Field(
+        default=None, description="Survive only. Paired hits assume entry Intimidate unless false or final attack stages supplied.",
+    )
+    required_percentile: float | None = Field(
+        default=None, gt=0, le=100,
+        description="For outspeed with opponent_name, beat at least this percent of weighted Speed spreads. Ties excluded.",
+    )
     conditions: dict[str, Any] = Field(default_factory=dict, description="DamageModifiers fields such as weather, attack_stage, or defender_tera_type")
     speed_multiplier: float = Field(default=1, gt=0, le=8, description="Explicit combined multiplier on raw Speed, including items/speed control; not auto-inferred")
     opponent_speed_multiplier: float = Field(default=1, gt=0, le=8, description="Explicit combined multiplier on opponent raw Speed")
@@ -49,6 +59,17 @@ class BenchmarkSpec(BaseModel):
             raise ValueError("Provide exactly one opponent_name or opponent_paste")
         if self.kind != "outspeed" and not self.move:
             raise ValueError("Damage benchmarks require a move")
+        if self.pair_id and self.kind != "survive":
+            raise ValueError("Only survival benchmarks may be paired")
+        if self.apply_intimidate is not None and self.kind != "survive":
+            raise ValueError("apply_intimidate requires a survival benchmark")
+        if self.apply_intimidate and {"attack_stage", "special_attack_stage"}.intersection(self.conditions):
+            raise ValueError("Specify either apply_intimidate or final attack stages, not both")
+        if self.prior_damage and not self.pair_id:
+            raise ValueError("prior_damage requires two survival benchmarks with a shared pair_id")
+        if self.required_percentile is not None:
+            if self.kind != "outspeed" or not self.opponent_name or self.probability is not None or self.move:
+                raise ValueError("A Speed percentile requires an outspeed goal and opponent_name only")
         validated_conditions(self.conditions)
         if self.kind == "outspeed" and self.conditions:
             raise ValueError("Speed benchmarks use speed_multiplier fields, not damage conditions")
@@ -75,3 +96,4 @@ class ResolvedBenchmark:
     move: Move | None
     modifiers: DamageModifiers
     source: dict[str, Any]
+    speed_distribution: tuple[tuple[int, float], ...] = ()

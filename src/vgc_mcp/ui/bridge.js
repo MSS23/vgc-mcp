@@ -104,7 +104,7 @@
     if (method === "ui/notifications/tool-result" && handlers.onResult) {
       var data = extract(params);
       if (params && params.isError) handlers.onError && handlers.onError(params);
-      else if (data) handlers.onResult(data);
+      else if (data) handlers.onResult(data, params._meta || {});
     }
     if (method === "ui/notifications/tool-cancelled" && handlers.onCancelled) handlers.onCancelled(params);
   }

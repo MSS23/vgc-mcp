@@ -436,6 +436,13 @@ Production code never detects pytest.
 
 ## Smogon Data Source
 
+Spread Lab uses one selected regulation snapshot for percentile goals.
+Keep paired survival goals together throughout search and final verification.
+Entry effects use the selected defender, including comparisons. Recheck
+the [example](docs/spread-lab-example.json) after changing this workflow.
+User snapshots travel in the URL fragment. Never log the fragment or persist
+private teams when serving the public viewer.
+
 For Speed odds, aggregate every positive Chaos spread weight by final Speed.
 Keep ties separate and use the unrounded weights until display. Never use the
 short top-spreads list as a distribution. Champions bulk comparisons use

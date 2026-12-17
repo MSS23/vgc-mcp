@@ -23,6 +23,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
+from vgc_mcp.share import share_fields
 from vgc_mcp.ui import register_ui_resources, tool_meta
 from vgc_mcp.ui.i18n import (
     LANGS,
@@ -1336,7 +1337,9 @@ def register_render_tools(
     @mcp.tool(title="Spread Lab", description=(
         "Interactive optimizer, build comparison and matchup matrix for exact Showdown sets. "
         "Optimize the first paste and compare up to five more against identical survival, KO or Speed "
-        "benchmarks. Set optimize=false for comparison only. KO moves are hypothetical on builds "
+        "benchmarks. Pair two survive rows with a shared pair_id for same-turn damage. "
+        "For a weighted Speed target set required_percentile on an outspeed row with opponent_name. "
+        "Set optimize=false for comparison only. KO moves are hypothetical on builds "
         "without that move. Odds assume the move lands. " + _RENDER_NOTE
     ), meta=tool_meta("spread-lab"), annotations=_RENDER_ANNOTATIONS)
     async def render_spread_lab(
@@ -1345,6 +1348,7 @@ def register_render_tools(
         compare_pastes: Annotated[list[str] | None, Field(max_length=5)] = None,
         optimize: bool = True, regulation: str | None = None,
         natures: Annotated[list[Nature] | None, Field(min_length=1, max_length=25)] = None,
+        share_build: Annotated[int | None, Field(ge=1, description="Only on request, include a browser link and Discord text for this one-based build in the chat. Anyone with the link can read the sets.")] = None,
     ) -> CallToolResult:
         """Interactive optimizer, before/after comparison and matchup matrix for exact Showdown sets.
 
@@ -1355,7 +1359,10 @@ def register_render_tools(
         try:
             data = await spread_lab(pokeapi, smogon, pokemon_paste, benchmarks, compare_pastes or [],
                                     optimize, regulation, natures)
+            if share_build is not None and not 1 <= share_build <= len(data["builds"]):
+                raise ValueError(f"Choose a share_build between 1 and {len(data['builds'])}")
             text = [data["headline"], data["note"], "Damage odds assume the attack hits."]
+            shares = []
             for goal, row in zip(data["goals"], data["builds"][0]["benchmarks"]):
                 goal["sprite_urls"] = sprite_urls(row["opponent"])
             for build in data["builds"]:
@@ -1363,7 +1370,15 @@ def register_render_tools(
                 for row in build["benchmarks"]:
                     text.append(json.dumps(row, ensure_ascii=False, default=str))
                 build["sprite_urls"] = sprite_urls(build["name"])
-            return _result("\n\n".join(text), data)
+                shares.append(share_fields(build, regulation=data["follow_up"]["regulation"]))
+            if share_build is not None:
+                selected = shares[share_build - 1]
+                data["share"] = selected
+                text.extend(["Anyone with this link can read the selected set and opponents.",
+                             selected["share_url"] or "Result too large for a link. Copy the set instead.",
+                             selected["share_text"]])
+            return CallToolResult(content=[TextContent(type="text", text="\n\n".join(text))],
+                                  structuredContent=data, _meta={"vgc/shares": shares})
         except (TypeError, ValueError) as exc:
             return _error(error_response(ErrorCodes.INVALID_PARAMETER, str(exc)))
         except Exception as exc:

@@ -2725,392 +2725,187 @@ async def survive_double_up(
     attacker2_attack_stage: int = 0,
     defender_defense_stage: int = 0,
     defender_special_defense_stage: int = 0,
+    defender_sps: Optional[str] = None,
+    attacker1_sps: Optional[str] = None,
+    attacker2_sps: Optional[str] = None,
+    prior_damage: int = 0,
+    multiple_targets: bool = True,
 ) -> dict[str, Any]:
-    """Handler for the `survive_double_up` tool. Check if a Pokemon survives combined damage from two attackers in one turn (double-up)."""
+    """Check two ordered attacks against a single format-correct build."""
+    from vgc_mcp_core.calc.items import get_signature_item
+    from vgc_mcp_core.calc.paired import paired_survival
+    from vgc_mcp_core.models.move import Move, MoveCategory
+    from vgc_mcp_core.tools.ability_helpers import intimidate_effect, resolve_ability
+
+    names = (defender_name, attacker1_name, attacker2_name)
+    has_sp = any(v is not None for v in (defender_sps, attacker1_sps, attacker2_sps))
+    champions = detect_champions_format(*names, sp_spread=has_sp)
+    if has_sp and not champions:
+        return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points require a Champions session. Use EVs for mainline.")
+    if champions and defender_tera_type:
+        return error_response(ErrorCodes.INVALID_PARAMETER, "Champions does not support Terastallization.")
+    for nature in (defender_nature, attacker1_nature, attacker2_nature):
+        if nature and nature.lower() not in {n.value for n in Nature}:
+            return invalid_nature_error(nature, suggest_nature(nature) or [n.value for n in Nature])
+
+    sources: dict[str, str] = {}
+    meta: dict[str, Any] = {}
+    units = "sps" if champions else "evs"
+
+    async def resolve(
+        role: str, name: str, nature: Optional[str], item: Optional[str], ability: Optional[str],
+        sps: Optional[str], evs: dict[str, Optional[int]],
+    ) -> PokemonBuild:
+        defending = role == "defender"
+        explicit = {stat: n for stat, n in evs.items() if n is not None}
+        if sps is not None and explicit:
+            raise ValueError(f"Use either {role}_sps or individual EV arguments for {name}.")
+        complete = sps is not None or len(explicit) == len(evs)
+        common: dict[str, Any] = {}
+        if use_smogon_spreads and (not complete or not nature):
+            common = await _shared_get_common_spread(smogon, name) or {}
+            if common:
+                meta.update(common.get("meta") or {})
+                if item is None and common.get("item"):
+                    item = _normalize_smogon_name(common["item"])
+                if ability is None and common.get("ability"):
+                    ability = _normalize_smogon_name(common["ability"])
+
+        allocation: EVSpread | StatPointSpread
+        if sps is not None:
+            allocation = parse_sp_string(sps)
+            sources[role] = "custom"
+        else:
+            # A complete custom allocation replaces the ladder spread. Preserve the entire
+            # ladder set otherwise, including Defense for Body Press and Speed for Gyro Ball.
+            native = sps_from_smogon_spread(common) if not complete else None
+            if native is not None and not champions:
+                raise ValueError(f"{name} has Champions usage data in a mainline session. Supply EVs explicitly.")
+            if native is not None:
+                points = native.model_dump()
+            else:
+                base = common.get("evs") if not complete else None
+                points = dict(base or ({} if defending else {"attack": 252}))
+                if champions:
+                    points = evs_to_sps_spread(EVSpread(**points)).model_dump()
+            for stat, n in explicit.items():
+                points[stat] = ev_to_sp(n, round_mode="ceil" if defending else "floor") if champions else n
+            allocation = StatPointSpread(**points) if champions else EVSpread(**points)
+            sources[role] = "custom" if complete else "smogon" if common else "default"
+            if explicit and not complete:
+                sources[role] += " + custom"
+        if not allocation.is_valid():
+            raise ValueError(f"Invalid total for {name}. Supply a complete spread within the {66 if champions else 508} point budget.")
+        if not defending and item is None:
+            item = get_signature_item(name)
+        if ability is None:
+            ability, _ = await resolve_ability(name, pokeapi=pokeapi, smogon_client=smogon, use_smogon=use_smogon_spreads)
+        alignment = nature or common.get("nature") or ("serious" if defending else "adamant")
+        return build_pokemon(
+            name, await pokeapi.get_base_stats(name), await pokeapi.get_pokemon_types(name),
+            spread=allocation, champions=champions, nature=Nature(alignment.lower()),
+            item=item, ability=ability, tera_type=defender_tera_type if defending else None,
+        )
+
     try:
-        # Fetch Pokemon data for all three Pokemon
-        def_base = await pokeapi.get_base_stats(defender_name)
-        def_types = await pokeapi.get_pokemon_types(defender_name)
-        atk1_base = await pokeapi.get_base_stats(attacker1_name)
-        atk1_types = await pokeapi.get_pokemon_types(attacker1_name)
-        atk2_base = await pokeapi.get_base_stats(attacker2_name)
-        atk2_types = await pokeapi.get_pokemon_types(attacker2_name)
+        defender = await resolve(
+            "defender", defender_name, defender_nature, defender_item, defender_ability, defender_sps,
+            {"hp": defender_hp_evs, "defense": defender_def_evs, "special_defense": defender_spd_evs},
+        )
+        attacker1 = await resolve(
+            "attacker1", attacker1_name, attacker1_nature, attacker1_item, attacker1_ability, attacker1_sps,
+            {"attack": attacker1_atk_evs, "special_attack": attacker1_spa_evs},
+        )
+        attacker2 = await resolve(
+            "attacker2", attacker2_name, attacker2_nature, attacker2_item, attacker2_ability, attacker2_sps,
+            {"attack": attacker2_atk_evs, "special_attack": attacker2_spa_evs},
+        )
         move1 = await pokeapi.get_move(move1_name, user_name=attacker1_name)
         move2 = await pokeapi.get_move(move2_name, user_name=attacker2_name)
 
-        # Auto-fetch Smogon spreads if enabled
-        if use_smogon_spreads:
-            # Defender spread
-            if defender_nature is None or defender_hp_evs is None or defender_def_evs is None or defender_spd_evs is None:
-                def_spread = await _shared_get_common_spread(smogon, defender_name)
-                if def_spread:
-                    if defender_nature is None:
-                        defender_nature = def_spread["nature"]
-                    evs = def_spread.get("evs", {})
-                    if defender_hp_evs is None:
-                        defender_hp_evs = evs.get("hp", 0)
-                    if defender_def_evs is None:
-                        defender_def_evs = evs.get("defense", 0)
-                    if defender_spd_evs is None:
-                        defender_spd_evs = evs.get("special_defense", 0)
-                    if defender_item is None and def_spread.get("item"):
-                        defender_item = _normalize_smogon_name(def_spread["item"])
-                    if defender_ability is None and def_spread.get("ability"):
-                        defender_ability = _normalize_smogon_name(def_spread["ability"])
-
-            # Attacker 1 spread
-            if attacker1_nature is None or attacker1_atk_evs is None or attacker1_spa_evs is None:
-                atk1_spread = await _shared_get_common_spread(smogon, attacker1_name)
-                if atk1_spread:
-                    if attacker1_nature is None:
-                        attacker1_nature = atk1_spread["nature"]
-                    evs = atk1_spread.get("evs", {})
-                    if attacker1_atk_evs is None:
-                        attacker1_atk_evs = evs.get("attack", 0)
-                    if attacker1_spa_evs is None:
-                        attacker1_spa_evs = evs.get("special_attack", 0)
-                    if attacker1_item is None and atk1_spread.get("item"):
-                        attacker1_item = _normalize_smogon_name(atk1_spread["item"])
-                    if attacker1_ability is None and atk1_spread.get("ability"):
-                        attacker1_ability = _normalize_smogon_name(atk1_spread["ability"])
-
-            # Attacker 2 spread
-            if attacker2_nature is None or attacker2_atk_evs is None or attacker2_spa_evs is None:
-                atk2_spread = await _shared_get_common_spread(smogon, attacker2_name)
-                if atk2_spread:
-                    if attacker2_nature is None:
-                        attacker2_nature = atk2_spread["nature"]
-                    evs = atk2_spread.get("evs", {})
-                    if attacker2_atk_evs is None:
-                        attacker2_atk_evs = evs.get("attack", 0)
-                    if attacker2_spa_evs is None:
-                        attacker2_spa_evs = evs.get("special_attack", 0)
-                    if attacker2_item is None and atk2_spread.get("item"):
-                        attacker2_item = _normalize_smogon_name(atk2_spread["item"])
-                    if attacker2_ability is None and atk2_spread.get("ability"):
-                        attacker2_ability = _normalize_smogon_name(atk2_spread["ability"])
-
-        # Set defaults
-        defender_nature = defender_nature or "serious"
-        defender_hp_evs = defender_hp_evs if defender_hp_evs is not None else 0
-        defender_def_evs = defender_def_evs if defender_def_evs is not None else 0
-        defender_spd_evs = defender_spd_evs if defender_spd_evs is not None else 0
-        attacker1_nature = attacker1_nature or "adamant"
-        attacker1_atk_evs = attacker1_atk_evs if attacker1_atk_evs is not None else 252
-        attacker1_spa_evs = attacker1_spa_evs if attacker1_spa_evs is not None else 0
-        attacker2_nature = attacker2_nature or "adamant"
-        attacker2_atk_evs = attacker2_atk_evs if attacker2_atk_evs is not None else 252
-        attacker2_spa_evs = attacker2_spa_evs if attacker2_spa_evs is not None else 0
-
-        # Auto-assign signature items
-        from vgc_mcp_core.calc.items import get_signature_item
-        if attacker1_item is None:
-            sig_item = get_signature_item(attacker1_name)
-            if sig_item:
-                attacker1_item = sig_item
-        if attacker2_item is None:
-            sig_item = get_signature_item(attacker2_name)
-            if sig_item:
-                attacker2_item = sig_item
-
-        # Backfill any abilities Smogon didn't supply (mega > Smogon > pokeapi).
-        from vgc_mcp_core.tools.ability_helpers import (
-            compute_intimidate_attack_stage,
-            resolve_ability,
-        )
-        if attacker1_ability is None:
-            attacker1_ability, _ = await resolve_ability(
-                attacker1_name, pokeapi=pokeapi, smogon_client=smogon,
-                use_smogon=use_smogon_spreads,
+        def attack(attacker: PokemonBuild, move: Move, stage: int) -> tuple[PokemonBuild, Move, DamageModifiers]:
+            physical = move.category == MoveCategory.PHYSICAL
+            effect = intimidate_effect(
+                defender_ability=defender.ability, attacker_ability=attacker.ability,
+                attacker_item=attacker.item, attacker_name=attacker.name,
             )
-        if attacker2_ability is None:
-            attacker2_ability, _ = await resolve_ability(
-                attacker2_name, pokeapi=pokeapi, smogon_client=smogon,
-                use_smogon=use_smogon_spreads,
+            atk = (stage if physical else 0) + (effect["atk"] if effect else 0)
+            spa = (0 if physical else stage) + (effect["spa"] if effect else 0)
+            modifiers = DamageModifiers.from_scenario(
+                attacker, defender, weather=weather, terrain=terrain, defender_item=defender.item,
+                defender_tera_type=defender_tera_type, reflect_up=reflect, light_screen_up=light_screen,
+                aurora_veil_up=aurora_veil, friend_guard=friend_guard, sword_of_ruin=sword_of_ruin,
+                beads_of_ruin=beads_of_ruin, tablets_of_ruin=tablets_of_ruin, vessel_of_ruin=vessel_of_ruin,
+                attack_stage=max(-6, min(6, atk)), special_attack_stage=max(-6, min(6, spa)),
+                defense_stage=defender_defense_stage, special_defense_stage=defender_special_defense_stage,
+                multiple_targets=multiple_targets and move.is_spread,
             )
-        if defender_ability is None:
-            defender_ability, _ = await resolve_ability(
-                defender_name, pokeapi=pokeapi, smogon_client=smogon,
-                use_smogon=use_smogon_spreads,
-            )
+            return attacker, move, modifiers
 
-        # Parse natures
-        try:
-            def_nature = Nature(defender_nature.lower())
-        except ValueError:
-            suggestions = suggest_nature(defender_nature)
-            return invalid_nature_error(defender_nature, suggestions if suggestions else [n.value for n in Nature])
+        first = attack(attacker1, move1, attacker1_attack_stage)
+        second = attack(attacker2, move2, attacker2_attack_stage)
+        pair = paired_survival(defender, first, second, prior_damage=prior_damage)
+        hp = pair["defender_hp"]
+        if prior_damage >= hp:
+            raise ValueError(f"Prior damage must leave at least 1 HP on {defender_name} ({hp} HP).")
+        lived, total = pair["roll_pairs_survived"], pair["roll_pairs_total"]
+        chance = round(100 * lived / total, 2)
+        verdict = "SURVIVES" if lived == total else "MIGHT SURVIVE" if lived else "FAINTS"
 
-        try:
-            atk1_nature = Nature(attacker1_nature.lower())
-        except ValueError:
-            suggestions = suggest_nature(attacker1_nature)
-            return invalid_nature_error(attacker1_nature, suggestions if suggestions else [n.value for n in Nature])
+        def interval(low: int, high: int) -> dict[str, Any]:
+            return {
+                "min": low, "max": high, "range": f"{low}-{high}",
+                "percent": f"{low * 1000 // hp / 10}-{high * 1000 // hp / 10}%",
+            }
 
-        try:
-            atk2_nature = Nature(attacker2_nature.lower())
-        except ValueError:
-            suggestions = suggest_nature(attacker2_nature)
-            return invalid_nature_error(attacker2_nature, suggestions if suggestions else [n.value for n in Nature])
-
-        # Create Pokemon builds — abilities stamped so engine auto-applies
-        # offensive/defensive ability interactions even without modifier override.
-        defender = build_pokemon(
-            name=defender_name,
-            base_stats=def_base,
-            types=def_types,
-            nature=def_nature,
-            spread=EVSpread(
-                hp=defender_hp_evs,
-                defense=defender_def_evs,
-                special_defense=defender_spd_evs
-            ),
-            item=defender_item,
-            ability=defender_ability,
-            tera_type=defender_tera_type,
-        )
-
-        attacker1 = build_pokemon(
-            name=attacker1_name,
-            base_stats=atk1_base,
-            types=atk1_types,
-            nature=atk1_nature,
-            spread=EVSpread(
-                attack=attacker1_atk_evs,
-                special_attack=attacker1_spa_evs
-            ),
-            item=attacker1_item,
-            ability=attacker1_ability,
-        )
-
-        attacker2 = build_pokemon(
-            name=attacker2_name,
-            base_stats=atk2_base,
-            types=atk2_types,
-            nature=atk2_nature,
-            spread=EVSpread(
-                attack=attacker2_atk_evs,
-                special_attack=attacker2_spa_evs
-            ),
-            item=attacker2_item,
-            ability=attacker2_ability,
-        )
-
-        # Determine if each move is physical or special
-        is_physical1 = move1.category.value == "physical"
-        is_physical2 = move2.category.value == "physical"
-
-        # Defender Intimidate event: lowers each opposing attacker's Atk by -1
-        # for physical moves, accounting for blockers/punishers on each attacker.
-        intim1_stage, _ = compute_intimidate_attack_stage(
-            defender_ability=defender_ability,
-            attacker_ability=attacker1_ability,
-            attacker_item=attacker1_item,
-            attacker_name=attacker1_name,
-            is_physical=is_physical1,
-        )
-        intim2_stage, _ = compute_intimidate_attack_stage(
-            defender_ability=defender_ability,
-            attacker_ability=attacker2_ability,
-            attacker_item=attacker2_item,
-            attacker_name=attacker2_name,
-            is_physical=is_physical2,
-        )
-        effective_atk1_stage = attacker1_attack_stage + (intim1_stage if is_physical1 else 0)
-        effective_atk2_stage = attacker2_attack_stage + (intim2_stage if is_physical2 else 0)
-
-        # Set up modifiers for both attacks
-        modifiers1 = DamageModifiers.from_scenario(
-            weather=weather,
-            terrain=terrain,
-            attacker_item=attacker1_item,
-            defender_item=defender_item,
-            attacker_ability=attacker1_ability,
-            defender_ability=defender_ability,
-            defender_tera_type=defender_tera_type,
-            reflect_up=reflect,
-            light_screen_up=light_screen,
-            aurora_veil_up=aurora_veil,
-            friend_guard=friend_guard,
-            sword_of_ruin=sword_of_ruin,
-            beads_of_ruin=beads_of_ruin,
-            tablets_of_ruin=tablets_of_ruin,
-            vessel_of_ruin=vessel_of_ruin,
-            attack_stage=effective_atk1_stage if is_physical1 else 0,
-            special_attack_stage=attacker1_attack_stage if not is_physical1 else 0,
-            defense_stage=defender_defense_stage if is_physical1 else 0,
-            special_defense_stage=defender_special_defense_stage if not is_physical1 else 0,
-        )
-
-        modifiers2 = DamageModifiers.from_scenario(
-            weather=weather,
-            terrain=terrain,
-            attacker_item=attacker2_item,
-            defender_item=defender_item,
-            attacker_ability=attacker2_ability,
-            defender_ability=defender_ability,
-            defender_tera_type=defender_tera_type,
-            reflect_up=reflect,
-            light_screen_up=light_screen,
-            aurora_veil_up=aurora_veil,
-            friend_guard=friend_guard,
-            sword_of_ruin=sword_of_ruin,
-            beads_of_ruin=beads_of_ruin,
-            tablets_of_ruin=tablets_of_ruin,
-            vessel_of_ruin=vessel_of_ruin,
-            attack_stage=effective_atk2_stage if is_physical2 else 0,
-            special_attack_stage=attacker2_attack_stage if not is_physical2 else 0,
-            defense_stage=defender_defense_stage if is_physical2 else 0,
-            special_defense_stage=defender_special_defense_stage if not is_physical2 else 0,
-        )
-
-        # Calculate damage from each attack
-        result1 = calculate_damage(attacker1, defender, move1, modifiers1)
-        result2 = calculate_damage(attacker2, defender, move2, modifiers2)
-
-        defender_hp = result1.defender_hp
-
-        # Calculate combined damage
-        combined_min = result1.min_damage + result2.min_damage
-        combined_max = result1.max_damage + result2.max_damage
-
-        combined_min_pct = round((combined_min / defender_hp) * 100, 1)
-        combined_max_pct = round((combined_max / defender_hp) * 100, 1)
-
-        # Calculate survival
-        survives_min_roll = combined_max < defender_hp
-        survives_max_roll = combined_min < defender_hp
-
-        # Calculate exact survival probability by combining roll distributions
-        survival_scenarios = 0
-        total_scenarios = 16 * 16  # 256 combinations
-
-        for roll1 in result1.rolls:
-            for roll2 in result2.rolls:
-                if roll1 + roll2 < defender_hp:
-                    survival_scenarios += 1
-
-        survival_chance = round((survival_scenarios / total_scenarios) * 100, 1)
-
-        # Determine verdict
-        if survives_min_roll:
-            verdict = "SURVIVES"
-        elif survives_max_roll:
-            verdict = "MIGHT SURVIVE"
-        else:
-            verdict = "FAINTS"
-
-        # HP remaining calculations
-        hp_remaining_min = max(0, defender_hp - combined_max)
-        hp_remaining_max = max(0, defender_hp - combined_min)
-        hp_remain_min_pct = round((hp_remaining_min / defender_hp) * 100, 1)
-        hp_remain_max_pct = round((hp_remaining_max / defender_hp) * 100, 1)
-
-        # Format individual attack results
-        move1_min_pct = round((result1.min_damage / defender_hp) * 100, 1)
-        move1_max_pct = round((result1.max_damage / defender_hp) * 100, 1)
-        move2_min_pct = round((result2.min_damage / defender_hp) * 100, 1)
-        move2_max_pct = round((result2.max_damage / defender_hp) * 100, 1)
-
-        # Build summary table
-        table_lines = [
-            "| Attack           | Damage                                     |",
-            "|------------------|---------------------------------------------|",
-            f"| {attacker1_name}'s {move1_name} | {result1.min_damage}-{result1.max_damage} ({move1_min_pct}-{move1_max_pct}%) |",
-            f"| {attacker2_name}'s {move2_name} | {result2.min_damage}-{result2.max_damage} ({move2_min_pct}-{move2_max_pct}%) |",
-            f"| **Combined**     | {combined_min}-{combined_max} ({combined_min_pct}-{combined_max_pct}%) |",
-            "|------------------|---------------------------------------------|",
-            f"| {defender_name} HP | {defender_hp}                             |",
-            f"| HP Remaining     | {hp_remaining_min}-{hp_remaining_max} ({hp_remain_min_pct}-{hp_remain_max_pct}%) |",
-            f"| Survival Chance  | {survival_chance}%                         |",
-            f"| **Verdict**      | {verdict}                                  |",
+        attacks = []
+        for (mon, move, mods), prefix in ((first, "first"), (second, "second")):
+            damage = interval(pair[f"{prefix}_min"], pair[f"{prefix}_max"])
+            attacks.append({
+                "attacker": mon.name, "move": move.name, "damage_min": damage["min"],
+                "damage_max": damage["max"], "damage_range": damage["range"], "percent": damage["percent"],
+                "priority": move.priority, "item": mon.item, "ability": mon.ability,
+                "attack_stage": mods.attack_stage if move.category == MoveCategory.PHYSICAL else mods.special_attack_stage,
+            })
+        combined = interval(pair["damage_min"], pair["damage_max"])
+        remaining = interval(max(0, pair["min_remaining_hp"]), max(0, pair["max_remaining_hp"]))
+        table = [
+            "| Attack | Damage |", "|---|---|",
+            *(f"| {hit['attacker']} · {hit['move']} | {hit['damage_range']} ({hit['percent']}) |" for hit in attacks),
+            f"| Combined HP loss | {combined['range']} ({combined['percent']}) |",
+            f"| {defender_name} starting HP | {hp - prior_damage}/{hp} |",
+            f"| HP remaining | {remaining['range']} ({remaining['percent']}) |",
+            f"| Survival chance | {chance}% ({lived}/{total}) |",
+            f"| Verdict | {verdict} |",
         ]
-
-        # Build attacker spread strings
-        # Attacker 1
-        atk1_stat_name = "Atk" if is_physical1 else "SpA"
-        atk1_evs = attacker1_atk_evs if is_physical1 else attacker1_spa_evs
-        atk1_nature_mod = get_nature_modifier(atk1_nature, "attack" if is_physical1 else "special_attack")
-        atk1_nature_indicator = "+" if atk1_nature_mod > 1.0 else ("-" if atk1_nature_mod < 1.0 else "")
-        atk1_item_str = f" {attacker1_item}" if attacker1_item else ""
-        atk1_spread_str = f"{atk1_evs}{atk1_nature_indicator} {atk1_stat_name}{atk1_item_str} {attacker1_name}"
-
-        # Attacker 2
-        atk2_stat_name = "Atk" if is_physical2 else "SpA"
-        atk2_evs = attacker2_atk_evs if is_physical2 else attacker2_spa_evs
-        atk2_nature_mod = get_nature_modifier(atk2_nature, "attack" if is_physical2 else "special_attack")
-        atk2_nature_indicator = "+" if atk2_nature_mod > 1.0 else ("-" if atk2_nature_mod < 1.0 else "")
-        atk2_item_str = f" {attacker2_item}" if attacker2_item else ""
-        atk2_spread_str = f"{atk2_evs}{atk2_nature_indicator} {atk2_stat_name}{atk2_item_str} {attacker2_name}"
-
-        # Build analysis prose
-        survival_word = "survives" if survives_min_roll else ("may survive" if survives_max_roll else "does not survive")
-        analysis = f"{defender_name} {survival_word} {move1_name} from {atk1_spread_str} + {move2_name} from {atk2_spread_str} — takes {combined_min_pct}-{combined_max_pct}% combined damage, left at {hp_remain_min_pct}-{hp_remain_max_pct}% HP ({survival_chance}% survival chance)"
-
-        # Determine move priorities for turn order info
-        priority_info = []
-        if move1.priority > 0:
-            priority_info.append(f"{move1_name}: +{move1.priority} priority")
-        if move2.priority > 0:
-            priority_info.append(f"{move2_name}: +{move2.priority} priority")
-
-        response = {
-            "defender": defender_name,
-            "defender_hp": defender_hp,
-            "attacks": [
-                {
-                    "attacker": attacker1_name,
-                    "move": move1_name,
-                    "damage_min": result1.min_damage,
-                    "damage_max": result1.max_damage,
-                    "damage_range": f"{result1.min_damage}-{result1.max_damage}",
-                    "percent": f"{move1_min_pct}-{move1_max_pct}%",
-                    "priority": move1.priority,
-                    "item": attacker1_item,
-                    "ability": attacker1_ability
-                },
-                {
-                    "attacker": attacker2_name,
-                    "move": move2_name,
-                    "damage_min": result2.min_damage,
-                    "damage_max": result2.max_damage,
-                    "damage_range": f"{result2.min_damage}-{result2.max_damage}",
-                    "percent": f"{move2_min_pct}-{move2_max_pct}%",
-                    "priority": move2.priority,
-                    "item": attacker2_item,
-                    "ability": attacker2_ability
-                }
-            ],
-            "combined_damage": {
-                "min": combined_min,
-                "max": combined_max,
-                "range": f"{combined_min}-{combined_max}",
-                "percent": f"{combined_min_pct}-{combined_max_pct}%"
-            },
-            "hp_remaining": {
-                "min": hp_remaining_min,
-                "max": hp_remaining_max,
-                "percent": f"{hp_remain_min_pct}-{hp_remain_max_pct}%"
-            },
-            "survives_min_roll": survives_min_roll,
-            "survives_max_roll": survives_max_roll,
-            "survival_chance": f"{survival_chance}%",
-            "verdict": verdict,
+        stats = defender.sps if champions else defender.evs
+        assert stats is not None
+        headline = f"{_display(defender_name)} survives {lived}/{total} roll pairs ({chance}%) with {remaining['range']} HP left"
+        if not lived:
+            headline = f"{_display(defender_name)} faints on all {total} roll pairs"
+        response: dict[str, Any] = {
+            "defender": defender_name, "defender_hp": hp, "prior_damage": prior_damage,
+            "attacks": attacks, "combined_damage": combined, "hp_remaining": remaining,
+            "survives_min_roll": lived > 0, "survives_max_roll": lived == total,
+            "roll_pairs_survived": lived, "roll_pairs_total": total,
+            "survival_chance": f"{chance}%", "verdict": verdict,
+            "format_system": defender.format_system, "spread_sources": sources,
             "defender_spread": {
-                "nature": defender_nature,
-                "hp_evs": defender_hp_evs,
-                "def_evs": defender_def_evs,
-                "spd_evs": defender_spd_evs,
-                "item": defender_item,
-                "ability": defender_ability,
-                "tera_type": defender_tera_type
+                "nature": defender.nature.value, f"hp_{units}": stats.hp,
+                f"def_{units}": stats.defense, f"spd_{units}": stats.special_defense,
+                "item": defender.item, "ability": defender.ability, "tera_type": defender_tera_type,
             },
-            "summary_table": "\n".join(table_lines),
-            "analysis": analysis
+            "summary_table": "\n".join(table),
+            "analysis": (f"{headline} against {_display(move1_name)} followed by {_display(move2_name)}. "
+                         "Both moves land. No random secondary effects or end-of-turn recovery."),
         }
-
-        if priority_info:
-            response["priority_notes"] = priority_info
+        priorities = [f"{m.name}: +{m.priority} priority" for m in (move1, move2) if m.priority > 0]
+        if priorities:
+            response["priority_notes"] = priorities
+        if champions:
+            notices = champions_legality_notes(*names)
+            if notices:
+                response["warnings"] = notices
 
         # Add notes for active conditions
         notes = []
@@ -3122,6 +2917,10 @@ async def survive_double_up(
             notes.append("Reflect active")
         if light_screen:
             notes.append("Light Screen active")
+        if aurora_veil:
+            notes.append("Aurora Veil active")
+        if move1.is_spread or move2.is_spread:
+            notes.append("Spread reduction active" if multiple_targets else "Single target remaining")
         if friend_guard:
             notes.append("Friend Guard active (0.75x damage)")
         if sword_of_ruin:
@@ -3135,8 +2934,15 @@ async def survive_double_up(
         if notes:
             response["active_conditions"] = notes
 
-        return response
+        return apply_contract(
+            response, headline=headline, data_source=data_source_from_meta(meta),
+            spreads_used={"defender": spread_label(defender), "attacker1": spread_label(attacker1),
+                          "attacker2": spread_label(attacker2)},
+            showdown_paste=pokemon_build_to_showdown(defender),
+        )
 
+    except ValueError as exc:
+        return error_response(ErrorCodes.INVALID_PARAMETER, str(exc))
     except Exception as e:
         error_str = str(e).lower()
         if "not found" in error_str or "404" in error_str:

@@ -16,6 +16,18 @@ small {display:block;font-weight:500;color:var(--vgc-fg-2)}
 table {width:100%;border-spacing:3px;font-size:12px;text-align:left}
 th .sprite.sm {display:block;width:32px;height:32px;margin:3px 0}
 #focus b {text-transform:capitalize}
+#focus {background:var(--vgc-bg-2);padding:12px;border-radius:12px;line-height:1.55}
+#focus .line {margin:4px 0}
+#focus .badge {white-space:normal}
+#focus strong {font-size:18px}
+#focus small,#note {overflow-wrap:anywhere}
+#share-actions .btn {flex:1 1 125px;min-height:44px}
+#facts {margin:8px 0 0;line-height:1.5}
+@media(max-width:560px){
+  #matrix tr>*:not(:first-child):not(:nth-child(2)):not(.active-col){display:none}
+  #matrix {table-layout:fixed}
+  #choices button {flex:1 1 42%}
+}
 #subject strong {overflow-wrap:anywhere}
 th {max-width:120px;overflow-wrap:anywhere;text-transform:capitalize}
 tr>*:first-child {position:sticky;left:0;background:var(--vgc-bg);min-width:86px}
@@ -38,12 +50,18 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     <div id="stats"></div>
     <div class="small muted">Stat changes from the original build</div>
     <div class="line" id="bulk"></div>
-    <div class="small muted">Bulk estimates use HP × Def and HP × SpD. Each matchup starts fresh.</div>
+    <div class="small muted">Estimated bulk uses HP × Def and HP × SpD.</div>
+    <div id="facts"></div>
     <div class="scroll"><table id="matrix" aria-label="Matchup matrix"></table></div>
     <div id="focus"></div>
     <details><summary>Matchup details</summary><pre id="opponent"></pre></details>
     <div class="line"><strong>Showdown</strong><button class="btn" id="copy"></button></div>
     <pre id="paste"></pre><div id="fallback"></div>
+    <div id="share-actions" class="line">
+      <button class="btn" id="result">Copy for Discord</button>
+      <button class="btn" id="link">Copy browser link</button>
+    </div>
+    <small id="privacy"></small>
     <p class="small muted" id="note"></p>
   </main>
 </div>
@@ -51,22 +69,67 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
 /*VGC_BRIDGE_JS*/
 (function(){
   const A=window.VGCApp, el=A.el, $=id=>document.getElementById(id);
-  let model, selected=0, goal=0;
+  let model, selected=0, goal=0, shares=[];
   const label=b=>b.purpose.replace(/_/g," ");
   const signed=n=>n>0?"+"+n:String(n);
-  const odds=r=>r.kind==="outspeed"?signed(r.margin):Number(r.actual_probability.toFixed(2))+"%";
-  const title=r=>r.kind+" · "+r.opponent.replace(/-/g," ");
+  const odds=r=>r.kind==="outspeed"?(r.required_percentile?r.outspeed_percent+"%":signed(r.margin)):Number(r.actual_probability.toFixed(2))+"%";
+  const title=r=>(r.pair_id?"hit "+(r.pair_hit==="first"?1:2):r.kind)+" · "+r.opponent.replace(/-/g," ");
+  const unique=rows=>rows.filter(x=>x.pair_hit!=="second");
+  function showMatchup(b,r,original){
+    const box=$("focus"), src=r.source||{};
+    A.clear(box);
+    if(r.pair_id){
+      const pair=b.benchmarks.filter(x=>x.pair_id===r.pair_id);
+      box.append(el("strong","",r.roll_pairs_survived+" / "+r.roll_pairs_total+" pairs survived"));
+      box.append(el("small","","Same turn · "+(b.stats.hp-r.prior_damage)+" starting HP · "+r.prior_damage+" prior damage"));
+      pair.forEach(hit=>{
+        const line=el("div","line");
+        line.append(el("b","",hit.opponent.replace(/-/g," ")+" · "+hit.move.replace(/-/g," ")),el("span","badge",hit.damage+" HP"));
+        const c=hit.conditions||{}, effect=hit.source&&hit.source.intimidate;
+        const stages=[effect&&effect.label,!effect&&c.attack_stage!=null&&"Atk "+signed(c.attack_stage),
+          c.special_attack_stage&&"SpA "+signed(c.special_attack_stage),c.terrain&&c.terrain+" terrain",c.weather].filter(Boolean);
+        box.append(line,el("small","",stages.join(" · ")));
+      });
+      box.append(el("b","",r.min_remaining_hp>0?r.min_remaining_hp+" HP left at worst":"KO possible"),
+        el("small","","Survival target "+r.required_probability+"% · Both attacks land"));
+    }else if(r.required_percentile){
+      box.append(el("b","",title(r)),el("div","",r.speed+" Speed · Faster than "+odds(r)+" · Tied with "+r.tie_percent+"%"),
+        el("small","","Target "+r.required_percentile+"% · Need "+(r.opponent_speed+1)+" Speed · "+[src.month,src.rating,src.format].filter(x=>x!=null).join(" · ")),
+        el("small","",r.assumption));
+    }else{
+      const description=r.kind==="outspeed"?r.speed+" vs "+r.opponent_speed+" Speed":
+        r.move+" · "+r.damage+" "+A.t("damage")+" · "+odds(r)+" (target "+r.required_probability+"%)";
+      box.append(el("b","",title(r)),el("div","",description));
+      if(src.intimidate)box.append(el("small","",src.intimidate.label));
+    }
+    box.append(el("small","","Original "+odds(original)+" → "+odds(r)));
+  }
   function choose(i,j){
     selected=i; goal=j; show(); A.announce($("focus").textContent);
     const b=model.builds[i];
-    A.trackSync(A.updateModelContext("Selected "+label(b)+" in Spread Lab.",{showdown_paste:b.showdown_paste,benchmark:b.benchmarks[j]}));
+    const follow=Object.assign({},model.follow_up,{pokemon_paste:b.showdown_paste});
+    A.trackSync(A.updateModelContext("Selected "+label(b)+" in Spread Lab. Keep all goals and change only the requested inputs.",
+      {showdown_paste:b.showdown_paste,benchmark:b.benchmarks[j],follow_up:follow}));
   }
   function show(){
     const b=model.builds[selected], r=b.benchmarks[goal], base=model.builds[0];
     $("choices").querySelectorAll("button").forEach((button,i)=>button.setAttribute("aria-pressed",i===selected));
     $("matrix").querySelectorAll("td button").forEach(button=>button.setAttribute("aria-current",button.id==="cell-"+selected+"-"+goal));
+    $("matrix").querySelectorAll("tr").forEach(tr=>Array.from(tr.children).forEach((cell,i)=>cell.classList.toggle("active-col",i===selected+1)));
+    const checks=unique(b.benchmarks), margins=checks.filter(x=>x.kind==="survive"&&x.min_remaining_hp!=null);
     $("subject").replaceChildren(A.sprite(b.name,b.sprite_urls || [],b.types),el("strong","",b.name.replace(/-/g," ")),
-      el("span","badge",b.benchmarks.filter(x=>x.passed).length+"/"+b.benchmarks.length+" passed"));
+      el("span","badge",checks.filter(x=>x.passed).length+"/"+checks.length+" passed"));
+    A.clear($("facts"));
+    for(const x of checks){
+      let summary="";
+      if(x.pair_id)summary="Both hits · "+x.roll_pairs_survived+"/"+x.roll_pairs_total+" pairs lived";
+      else if(x.required_percentile)summary=x.speed+" Speed · Beats "+odds(x)+" of "+x.opponent+" spreads";
+      else if(x.kind==="survive"&&x.min_remaining_hp!=null)summary=x.move.replace(/-/g," ")+" · "+odds(x)+" survival";
+      if(summary){
+        if(margins.includes(x))summary+=x.min_remaining_hp>0?" · "+x.min_remaining_hp+" HP left at worst":" · KO possible";
+        $("facts").append(el("div","small",(x.passed?"✓ ":"× ")+summary));
+      }
+    }
     A.clear($("stats"));
     ["hp","attack","defense","special_attack","special_defense","speed"].forEach((stat,i)=>{
       const box=el("div"), n=b.stats[stat], delta=n-base.stats[stat];
@@ -79,25 +142,40 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     };
     $("bulk").replaceChildren(el("span","badge","Physical bulk "+bulkChange("defense")),
       el("span","badge","Special bulk "+bulkChange("special_defense")));
-    const description=r.kind==="outspeed"?r.speed+" vs "+r.opponent_speed+" Speed":
-      r.move+" · "+r.damage+" "+A.t("damage")+" · "+odds(r)+" (target "+r.required_probability+"%)";
-    $("focus").replaceChildren(el("b","",title(r)),el("div","",description),el("small","","Original "+odds(base.benchmarks[goal])+" → "+odds(r)));
-    $("opponent").textContent=r.opponent_showdown_paste+"\n"+r.source.kind+"\n"+JSON.stringify(r.conditions||{},null,2);
+    showMatchup(b,r,base.benchmarks[goal]);
+    $("opponent").textContent=b.benchmarks.filter(x=>x===r||(r.pair_id&&x.pair_id===r.pair_id)).map(x=>
+      [x.opponent_showdown_paste,x.source.kind,x.source.source_url,JSON.stringify(x.conditions||{},null,2)].filter(Boolean).join("\n")).join("\n\n");
     $("paste").textContent=b.showdown_paste;
     $("copy").textContent=A.t("copy_paste");
+    const share=shares[selected]||{};
+    $("result").textContent="Copy for Discord";
+    $("link").textContent="Copy browser link";
+    $("result").hidden=!share.share_text;
+    $("link").hidden=!share.share_url;
+    $("privacy").textContent=share.share_url?"Anyone with the link can read this set, opponent sets and checks. No account required.":
+      share.share_text?"This result is too large for a link. Copy the text instead.":"Ask for a share link in chat for this build.";
     A.clear($("fallback"));
+  }
+  for(const [id,key] of [["link","share_url"],["result","share_text"]]){
+    $(id).onclick=()=>{
+      const index=selected;
+      A.clear($("fallback"));
+      A.copyText(shares[index][key],$("fallback")).then(status=>{
+        if(status==="copied"&&selected===index){$(id).textContent=A.t("copied");A.announce(A.t("copied"));}
+      });
+    };
   }
   $("language").append(A.langSelect("lang",code=>{A.setLang(code);if(model)show();}));
   $("copy").onclick=()=>A.copyText($("paste").textContent,$("fallback")).then(status=>{
     if(status==="copied") $("copy").textContent=A.t("copied");
   });
   A.start({
-    onResult:function(data){
+    onResult:function(data,meta){
       if(!data || !data.builds)return;
-      model=data;selected=goal=0;
+      model=data;shares=meta&&meta["vgc/shares"]||[];selected=goal=0;
       A.setLang(data.lang || "en");
       $("waiting").hidden=true;document.querySelector("main").hidden=false;
-      $("note").textContent="✓ Meets target · × Misses target. Speed shows the margin. Odds assume the chosen move lands. "+data.note;
+      $("note").textContent="✓ Meets target · × Misses target. Paired hits share one HP bar. Other checks start fresh. Odds assume hits land, without random secondary effects or end-of-turn healing. "+data.note;
       const header=el("tr"); header.append(el("th","","Target"));
       $("matrix").replaceChildren(header); A.clear($("choices"));
       data.builds.forEach((b,i)=>{

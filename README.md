@@ -24,6 +24,17 @@ rejects them with an error.
 
 ## Try Spread Lab in Claude
 
+[Open the Incineroar example](https://vgc-mcp.onrender.com/example) on a phone
+or desktop without an account. The example uses the November 2026 Reg M-C
+ladder sample. [Exact input for the connector](docs/spread-lab-example.json).
+
+> Can Incineroar take Adamant Sneasler's Close Combat and Rillaboom's Wood
+> Hammer in one turn, beat 65% of Rillaboom spreads and separately live
+> Draco Meteor from Life Orb Salamence? Check every roll in Spread Lab.
+
+Then ask “Keep both survival checks and raise the Speed target to 75%.
+What changes if I have already lost 5 HP before the double target?”
+
 Paste your Showdown set and your opponent's set, then ask
 
 > Open Spread Lab. I need Rillaboom to live every roll of this Incineroar's
@@ -32,11 +43,17 @@ Paste your Showdown set and your opponent's set, then ask
 
 Select a cell to see the damage range or Speed margin. Compare the original,
 minimum investment, offense and bulk options, then copy a Showdown set.
-In Champions, More bulk balances physical and special durability after
-nature rounding. Each survival goal starts fresh. For a double target,
-check the combined damage of both moves separately.
+Paired attacks share one HP bar and resolve in the order supplied.
+Independent matchups start fresh. More bulk prioritizes the worst remaining
+HP across the paired and separate survival checks. Without a pair, Champions
+uses balanced physical and special bulk after nature rounding.
 The matrix checks up to six goals against the same opponent sets. Ask Claude
 to rerun it after changing the field. Text clients get the results as well.
+
+Use **Copy browser link** or **Copy for Discord** for the selected build.
+In a text-only client ask for the share link. Anyone who gets the link can
+read the selected set, opponents and checks. Keep private tournament sets
+out of shared results. Snapshots can be edited and cannot be revoked.
 
 To continue later, ask Claude to save the team and goals as a named project.
 Local stdio supports projects automatically. Hosted projects require a private

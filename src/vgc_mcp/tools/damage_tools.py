@@ -438,14 +438,19 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         attacker1_attack_stage: Annotated[int, Field(ge=-6, le=6, description="First attacker's stat stage from -6 to +6 (0 = neutral)")] = 0,
         attacker2_attack_stage: Annotated[int, Field(ge=-6, le=6, description="Second attacker's stat stage from -6 to +6 (0 = neutral)")] = 0,
         defender_defense_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's Defense stat stage from -6 to +6")] = 0,
-        defender_special_defense_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's Sp. Def stat stage from -6 to +6")] = 0
-    ) -> dict:
+        defender_special_defense_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's Sp. Def stat stage from -6 to +6")] = 0,
+        defender_sps: Annotated[Optional[str], Field(description="Champions defender SPs, HP/Atk/Def/SpA/SpD/Spe, 0-32 each and 66 total.")] = None,
+        attacker1_sps: Annotated[Optional[str], Field(description="Champions first attacker SPs, HP/Atk/Def/SpA/SpD/Spe.")] = None,
+        attacker2_sps: Annotated[Optional[str], Field(description="Champions second attacker SPs, HP/Atk/Def/SpA/SpD/Spe.")] = None,
+        prior_damage: Annotated[int, Field(ge=0, description="HP already lost before the first attack.")] = 0,
+        multiple_targets: Annotated[bool, Field(description="Apply doubles spread reduction when spread moves hit both targets.")] = True,
+    ) -> CalcResultDict:
         """Check if a Pokemon survives combined damage from two attackers in one turn (double-up).
 
-        Use this to answer questions like "Can Chien-Pao survive Grassy Glide + Aqua Jet?"
-
-        Returns the combined damage range, survival result, and a per-attacker
-        breakdown.
+        Give two single-hit moves in turn order. Both land, with no random secondary
+        effects or end-of-turn recovery. Defender Intimidate is applied
+        automatically on top of any attack stages. Use complete *_sps for Champions
+        instead of individual EV arguments. Returns damage ranges and exact roll counts.
         """
         return await damage_handlers.survive_double_up(
             pokeapi,
@@ -487,4 +492,9 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             attacker2_attack_stage=attacker2_attack_stage,
             defender_defense_stage=defender_defense_stage,
             defender_special_defense_stage=defender_special_defense_stage,
+            defender_sps=defender_sps,
+            attacker1_sps=attacker1_sps,
+            attacker2_sps=attacker2_sps,
+            prior_damage=prior_damage,
+            multiple_targets=multiple_targets,
         )

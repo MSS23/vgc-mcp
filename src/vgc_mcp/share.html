@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Shared spread · VGC MCP</title>
+  <style nonce="__NONCE__">
+    * {box-sizing:border-box}
+    body {margin:0;background:#eff4fe;color:#101e35;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    main {width:min(630px,94%);margin:26px auto;overflow-wrap:anywhere}
+    header,.line {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    header {font-weight:800;color:#184ce1;margin-bottom:14px}
+    article,details {border:1px solid #dce6f6;background:white;border-radius:18px;padding:16px;margin:10px 0}
+    details {padding:0}
+    h1 {font-size:clamp(22px,5vw,30px);line-height:1.2;letter-spacing:-.035em;margin:0}
+    h2 {font-size:18px;margin:22px 0 8px}
+    p,small {color:#465e80;font-size:14px;margin:8px 0}
+    #stats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0;gap:3px}
+    #stats b {background:#eef4ff;padding:6px 0;border-radius:8px;text-align:center;font-size:18px}
+    #stats small {display:block;font-size:12px;margin:0}
+    pre {white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}
+    summary {padding:16px;cursor:pointer}
+    summary::marker {color:#184ce1}
+    summary span {display:block;margin-top:6px;font-size:15px}
+    details pre {padding:0 16px 6px;margin-top:0}
+    .setup {padding:0 16px 12px}
+    .setup pre {padding:0}
+    .pass {color:#007751}
+    .miss {color:#ac3029}
+    button {background:#184ce1;color:white;padding:12px 16px;border:0;border-radius:12px;cursor:pointer;font:inherit;font-weight:700}
+    :focus-visible {outline:3px solid #d55b00;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <main>
+    <header>VGC MCP <span>Spread Lab</span></header>
+    <p>Shared snapshot · Anyone can edit a link. These results come from the sender and have not been independently verified.</p>
+    <p id="message" role="status">Open a complete Spread Lab link in a browser with JavaScript enabled.</p>
+    <section id="viewer" hidden>
+      <article>
+        <small id="format"></small>
+        <h1 id="subject"></h1>
+        <div id="stats"></div>
+        <pre id="set" tabindex="0"></pre>
+        <div class="line">
+          <button id="copy">Copy Showdown set</button>
+          <small id="status" role="status"></small>
+        </div>
+      </article>
+      <h2>Matchup checks</h2>
+      <small>Open a check to inspect it. Each check starts fresh. Paired attacks share one HP bar.</small>
+      <div id="checks"></div>
+      <p>Odds assume moves land. Paired attacks exclude random secondary effects and end-of-turn healing. KO moves can be hypothetical. Anyone with the link can read the sets.</p>
+    </section>
+    <details>
+      <summary><b>Use Spread Lab in your assistant</b></summary>
+      <div class="setup">
+        <p>In Claude on the web, open Settings → Connectors → Add custom connector. Use VGC MCP as the name and paste this URL. Other remote MCP clients can use the same address.</p>
+        <pre>https://vgc-mcp.onrender.com/mcp</pre>
+        <p>Copy the set above into your chat and tell your assistant which matchups to keep. For example, “Keep both survival checks. How much bulk would I lose at 116 Speed?”</p>
+        <p>Cards depend on your client. You can also ask for a plain-text result or a browser link.</p>
+      </div>
+    </details>
+  </main>
+  <script nonce="__NONCE__">
+    "use strict";
+    const el = id => document.getElementById(id);
+    async function decode(fragment) {
+      if (fragment.length > 1950 || !/^#1\.[a-zA-Z0-9_-]+$/.test(fragment)) throw Error();
+      const raw = atob(fragment.slice(3).replace(/-/g,"+").replace(/_/g,"/"));
+      const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+      const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+      // Cap decompressed data even when the fragment itself is very short.
+      const buffer = new Uint8Array(16384);
+      let length = 0;
+      try {
+        while (true) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          buffer.set(value, length);
+          length += value.length;
+        }
+      } finally {
+        await reader.cancel();
+      }
+      const data = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(buffer.subarray(0,length)));
+      const text = value => typeof value === "string" && !/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/.test(value);
+      if (!text(data.format) || !text(data.paste) || !data.paste.trim() ||
+          !Array.isArray(data.stats) || data.stats.length !== 6 ||
+          !data.stats.every(n => Number.isSafeInteger(n) && n > 0 && n < 10000) ||
+          !Array.isArray(data.checks) || !data.checks.length || data.checks.length > 6 ||
+          !data.checks.every(c => text(c.title) && text(c.result) && text(c.details) && typeof c.passed === "boolean")) throw Error();
+      return data;
+    }
+    function node(tag, content) {
+      const n = document.createElement(tag);
+      n.textContent = content;
+      return n;
+    }
+    function show(data) {
+      el("format").textContent = data.format;
+      el("subject").textContent = data.paste.split("\n")[0];
+      el("set").textContent = data.paste;
+      const names = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
+      el("stats").replaceChildren(...data.stats.map((value, i) => {
+        const stat = node("b", value);
+        stat.prepend(node("small", names[i]));
+        return stat;
+      }));
+      el("checks").replaceChildren(...data.checks.map((check,index) => {
+        const entry = document.createElement("details");
+        entry.open = index === 0 && check.title.endsWith(" together");
+        const title = document.createElement("summary");
+        const mark = node("strong", check.passed ? "Pass · " : "Miss · ");
+        mark.className = check.passed ? "pass" : "miss";
+        title.append(mark, node("b", check.title), node("span", check.result));
+        entry.append(title, node("pre", check.details));
+        return entry;
+      }));
+      el("status").textContent = "";
+      el("viewer").hidden = false;
+      el("message").hidden = true;
+    }
+    el("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(el("set").textContent);
+        el("status").textContent = "Set copied";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(el("set"));
+        window.getSelection().removeAllRanges();
+        window.getSelection().addRange(range);
+        el("status").textContent = "Set selected. Use Copy.";
+      }
+    };
+    let revision = 0;
+    async function load() {
+      const current = ++revision;
+      el("viewer").hidden = true;
+      el("message").hidden = false;
+      el("message").textContent = "Opening snapshot…";
+      try {
+        const data = await decode(location.hash);
+        if (current === revision) show(data);
+      } catch {
+        if (current === revision) el("message").textContent = "Couldn’t open this snapshot. Ask for the full link or the copied result, or try a newer browser.";
+      }
+    }
+    window.addEventListener("hashchange", load);
+    load();
+  </script>
+</body>
+</html>

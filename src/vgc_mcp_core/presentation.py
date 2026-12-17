@@ -20,6 +20,16 @@ COHESIVE MCP WORKFLOWS
   recommend_verified_spreads for benchmark-driven alternatives. Report any
   lost stats and the search scope; no candidate does not prove impossibility.
 - Use render_spread_lab for an interactive spread comparison or matchup matrix.
+  Two hits in one turn require two survive goals with the SAME pair_id in hit
+  order. Set probability=100 on both for every roll. Specify identical terrain,
+  weather and prior_damage. Pairs assume entry Intimidate if present unless
+  disabled or final attack stages are explicit. Say which stages were applied.
+  Use an outspeed goal with opponent_name and required_percentile for ladder
+  shares. Give the sample month, rating, strict win rate and ties separately.
+  When the player changes one goal, keep the selected paste, format and all
+  other goals from follow_up, rerun and explain changed margins or failed goals.
+  For a requested share link use share_build (one-based) only for that result.
+  Anyone with the link can read the shared matchup. Never post it automatically.
   For recommendations mark mandatory goals required, existing benchmarks to
   preserve protect, and optional goals preferred in order. Report misses even
   on verified builds. A passing survival threshold below 100% can still lose.
@@ -105,7 +115,8 @@ The server has a large tool set. The high-leverage routing rules:
 **Survival questions** ("Can X live Y?", "what EVs to survive Z?")
 - Single attacker, single move → `find_survival_evs` (auto-fetches Smogon spread)
 - Specific spread vs specific spread → `calculate_damage_output`
-- Speed AND survival benchmark → `design_spread_with_benchmarks`
+- Same turn double target or weighted Speed AND survival → `render_spread_lab`
+- Other Speed AND survival benchmark → `design_spread_with_benchmarks`
 - 2 different threats → `optimize_dual_survival_spread`
 - 3-6 threats → `optimize_multi_survival_spread`
 
