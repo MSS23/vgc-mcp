@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
-LINE_KEYS = {"event", "tool", "profile", "ms", "ok", "error_type", "result_bytes"}
+LINE_KEYS = {"event", "tool", "profile", "ms", "ok", "error_type", "result_bytes", "stale_data"}
 
 
 def tool_lines(text):
@@ -79,7 +79,7 @@ def test_stats_endpoint_has_no_user_content(client):
     assert {"since", "uptime_seconds", "note", "tools", "totals"} <= set(body)
     assert "resets on Render spin-down" in body["note"]
     entry = body["tools"]["explain_vgc_term"]
-    assert set(entry) == {"calls", "errors", "p50_ms", "p95_ms"} and entry["calls"] == 1
+    assert set(entry) == {"calls", "errors", "error_types", "stale_data", "p50_ms", "p95_ms"} and entry["calls"] == 1
     assert body["totals"]["by_profile"] == {"full": 1}
     assert "private-name-abc" not in r.text
 
@@ -181,3 +181,21 @@ async def test_telemetry_failure_never_breaks_the_call(monkeypatch):
     server = Server()
     telemetry.instrument(server, "core")
     assert await server._tool_manager.call_tool("x", {}) == text("fine")
+
+
+def test_stale_data_is_detected_and_counted(capsys):
+    mismatch = {"data_source": {"regulation_mismatch": True}}
+    assert telemetry.stale_data((text("{}"), mismatch))
+    assert telemetry.stale_data(text(json.dumps({"data_source": {"stale": True}}, indent=2)))
+    assert telemetry.stale_data(CallToolResult(content=text("x"), structuredContent=mismatch))
+    assert not telemetry.stale_data((text("{}"), {"data_source": {"regulation_mismatch": False, "stale": False}}))
+
+    telemetry.reset()
+    telemetry.record("calc", "core", 5, True, None, 10, True)
+    telemetry.record("calc", "core", 5, False, "pokemon_not_found", 10)
+    telemetry.record("calc", "core", 5, False, "Pokemon not found: private-name-abc", 10)
+    snap = telemetry.snapshot()
+    assert snap["tools"]["calc"]["stale_data"] == snap["totals"]["stale_data"] == 1
+    # A free-text error is counted, never named, on the public endpoint.
+    assert snap["tools"]["calc"]["error_types"] == {"error": 1, "pokemon_not_found": 1}
+    assert [x["stale_data"] for x in tool_lines(capsys.readouterr().out)] == [True, False, False]

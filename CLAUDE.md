@@ -64,6 +64,9 @@ mypy src/vgc_mcp_core src/vgc_mcp
 # Regenerate tool catalog (the local gate fails if out of date)
 python scripts/build_catalog.py
 
+# Check live Showdown sprites for every Pokemon legal today (network)
+python scripts/check_sprites.py
+
 # Check Smogon for a VGC/Champions format regulations.json doesn't know; add a
 # provisional entry (a manual GitHub Action opens a PR with the same script)
 python scripts/sync_regulations.py --dry-run
@@ -392,9 +395,13 @@ smoke-tests `/mcp` (core profile) and `/mcp/full` (every tool).
 versions, so clients fall back to `initialize`; do not advertise 2026-07-28
 until the SDK supports it. `telemetry.py` logs one JSON `tool_call` line per
 call (no arguments, results, ids, IPs or user agents) and backs `GET /stats`
-(in-memory, resets on spin-down); it is wired in `create_http_app` only, never
+(in-memory, resets on spin-down; per tool it counts `error_types` by code and
+`stale_data`, answers built on an older regulation's Smogon file or a stale
+Limitless snapshot); it is wired in `create_http_app` only, never
 stdio, whose stdout is the protocol. `.github/workflows/wake.yml` pings
-`/health` at 06:40/06:55 UTC. Registry listing: `server.json` (its `version`
+`/health` at 06:40/06:55 UTC and, on Mondays, runs `scripts/check_sprites.py`
+(every species and Mega legal today must resolve to a Showdown sprite; fix a
+failure with an alias in `ui/sprites.py::_ID_ALIASES`). Registry listing: `server.json` (its `version`
 must equal `pyproject.toml`'s) and `glama.json`; `publish-mcp.yml` publishes
 to the MCP Registry, manual dispatch only.
 
@@ -953,6 +960,11 @@ All tools return `nature_selection_reasoning` field when nature is auto-selected
 explaining why the chosen nature is optimal.
 
 ### Optimizer audit (1.2.0)
+
+`recommend_verified_spreads` and Spread Lab candidates carry `why` and
+`sacrifices` (`calc/verified_spreads.py::_explain`): the purpose, a nature
+change, goals gained, then stats lost against the original, goals lost and
+optional goals still missed.
 
 `optimise_spread_vs_meta` compares the four useful natures when omitted;
 explicit nature wins. It ranks verified benchmark coverage first, minimum

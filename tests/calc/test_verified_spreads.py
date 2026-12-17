@@ -56,6 +56,10 @@ def test_protect_and_preferred_speed_goals_use_exact_minimum_in_champions():
         assert candidate["all_goals_met"]
         assert not candidate["lost_indices"]
 
+    first = result["candidates"][0]
+    assert "fewest SP" in first["why"] and "Nature changes from Serious to Timid." in first["why"]
+    assert "Newly passes goal 2: outspeed Mew." in first["why"]
+
     result = recommend_verified_candidates(champions(16), goals, [Nature.SERIOUS])
     assert result["candidates"][0]["investment"] == 24
     for candidate in result["candidates"]:
@@ -63,6 +67,7 @@ def test_protect_and_preferred_speed_goals_use_exact_minimum_in_champions():
         assert candidate["gained_indices"] == [3]
         assert candidate["preferred_passed"] == 1
         assert not candidate["lost_indices"]
+        assert candidate["sacrifices"] == ["Still misses optional goal 2: outspeed Mew"]
     assert not recommend_verified_candidates(champions(16), [goal(32, "required")], [Nature.SERIOUS])["verified"]
 
 
@@ -118,3 +123,16 @@ def test_more_bulk_after_speed_goal_accounts_for_base_hp(name, hp, defense, expe
     assert bulk["benchmarks"][0]["margin"] > 0
     delta = bulk["stat_changes"]
     assert (delta["hp"], delta["defense"], delta["special_defense"]) == expected
+
+
+def test_explanation_names_the_stats_a_candidate_gives_up():
+    from vgc_mcp_core.models.pokemon import StatPointSpread
+
+    original = build(format_system="champions", sps=StatPointSpread(attack=32), nature=Nature.SERIOUS)
+    goal = ResolvedBenchmark(BenchmarkSpec(kind="outspeed", opponent_name="Mew"),
+                             original, None, DamageModifiers(), {})
+    result = recommend_verified_candidates(original, [goal], [Nature.SERIOUS])
+    minimum = next(c for c in result["candidates"] if c["purpose"] == "minimum_investment")
+    assert minimum["why"] == ("Meets the accepted goals with the fewest SP (1), leaving 65 unspent. "
+                              "Newly passes goal 1: outspeed Mew.")
+    assert minimum["sacrifices"] == ["-32 Atk (now 120)"]

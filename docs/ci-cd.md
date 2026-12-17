@@ -188,6 +188,9 @@ from the Actions tab (`workflow_dispatch`) after Smogon posts a month's stats.
 Two scheduled runs (`40 6 * * *` and `55 6 * * *` UTC, plus manual dispatch)
 GET `/health` with retries and then require a 200, so the free Render instance
 is awake before the morning. No checkout, `permissions: {}`, 4-minute timeout.
+On Mondays at 06:50 UTC a second job, `sprites`, checks out the repo and runs
+`scripts/check_sprites.py` instead (read-only; fails when a Pokemon legal today
+has no Showdown sprite).
 
 ### `publish-mcp.yml` — MCP Registry, manual only
 

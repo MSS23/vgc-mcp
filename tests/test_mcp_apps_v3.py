@@ -25,7 +25,7 @@ RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-c
 # Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js,
 # base.css or i18n_strings.json (inlined into every card) changes, then record
 # the new version and hash here.
-RECORDED_UI = ("v12", "f3430c5ce304abe33764a7b36dfa868524c5389f4e4cb607b219371ccdf21ecd")
+RECORDED_UI = ("v13", "cf173728749559350e916d0f544a371d1b3554a4d6b930b89d5ffc8649abb878")
 
 
 def ui_assets_hash() -> str:
@@ -597,3 +597,11 @@ def test_roll_inspect_keeps_the_full_matchup():
 
 def test_stage_label_follows_the_stat_hit():
     assert "d.move.defending_stat ||" in load_card_html("damage-calc")
+
+
+def test_megas_filed_under_a_forme_resolve_to_showdown_ids():
+    from vgc_mcp.ui.sprites import sprite_id
+
+    assert sprite_id("Mega Meowstic") == sprite_id("meowstic-male-mega") == "meowstic-mmega"
+    assert sprite_id("meowstic-female-mega") == "meowstic-fmega"
+    assert sprite_id("Mega Tatsugiri") == "tatsugiri-curlymega"

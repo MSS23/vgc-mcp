@@ -24,7 +24,7 @@ UI_MIME_TYPE = "text/html;profile=mcp-app"
 # this package that reaches the HTML changes (cards, bridge.js, base.css,
 # i18n_strings.json); tests/test_mcp_apps_v3.py fails until the bump and its
 # recorded hash agree.
-UI_ASSET_VERSION = "v12"
+UI_ASSET_VERSION = "v13"
 
 # card id -> (resource title, description)
 CARDS: dict[str, tuple[str, str]] = {

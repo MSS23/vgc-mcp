@@ -16,7 +16,7 @@ _CATEGORIES: dict[str, dict] = {
     "damage": {
         "title": "Damage calculations",
         "examples": [
-            "Does Flutter Mane OHKO Incineroar with Moonblast?",
+            "Does Garchomp's Earthquake KO Incineroar?",
             "How much does Mega Garchomp Z's Earthquake do to Rillaboom?",
             "Show my Urshifu's damage against the top 10 meta threats",
         ],
@@ -46,8 +46,8 @@ _CATEGORIES: dict[str, dict] = {
     "evs": {
         "title": "Spreads (EVs or Champions Stat Points)",
         "examples": [
-            "What does Incineroar need to survive Flutter Mane's Moonblast?",
-            "Design a spread that outspeeds Tornadus and survives Urshifu",
+            "What does Incineroar need to survive Garchomp's Earthquake and outspeed Kingambit?",
+            "Design a spread that survives two attacks in one turn",
             "Check this spread hits all my benchmarks",
         ],
         "tools": [
@@ -61,7 +61,7 @@ _CATEGORIES: dict[str, dict] = {
     "speed": {
         "title": "Speed",
         "examples": [
-            "Is my Landorus faster than Tornadus?",
+            "Is my Garchomp faster than Dragapult?",
             "How many points does Mega Lucario Z need to outspeed Dragapult?",
             "How often does my Incineroar outspeed the meta?",
         ],
@@ -116,11 +116,13 @@ _ALIASES = {
 _MAX_TOOLS_PER_CATEGORY = 5
 
 # Three questions a phone user can send as-is. There are no slash commands in
-# the Claude apps, so onboarding never tells people to type one.
+# the Claude apps, so onboarding never tells people to type one. Every species
+# is legal in the live Champions regulation (a test checks), so a first answer
+# never lands in an old format.
 _STARTER_QUESTIONS = [
-    "Does Flutter Mane OHKO Incineroar with Moonblast?",
+    "Does Garchomp's Earthquake KO Incineroar?",
+    "What does Incineroar need to survive Garchomp's Earthquake and outspeed Kingambit?",
     "Get my team ready for a tournament (I'll paste it)",
-    "What does Incineroar need to survive Flutter Mane?",
 ]
 
 
@@ -277,13 +279,13 @@ def register_onboarding_tools(mcp: FastMCP):
                 },
                 {
                     "title": "Check Damage",
-                    "prompt": "Does Flutter Mane OHKO Incineroar with Moonblast?",
+                    "prompt": _STARTER_QUESTIONS[0],
                     "icon": "zap",
                     "description": "Calculate damage between Pokemon"
                 },
                 {
                     "title": "Optimize EVs",
-                    "prompt": "What EVs does Incineroar need to survive Flutter Mane?",
+                    "prompt": _STARTER_QUESTIONS[1],
                     "icon": "bar-chart",
                     "description": "Find optimal EV spreads"
                 },

@@ -20,6 +20,12 @@ from .speed_goals import verify_speed_goal
 from .stats import calculate_all_stats
 
 STATS = ("hp", "attack", "defense", "special_attack", "special_defense", "speed")
+_LABELS = dict(zip(STATS, ("HP", "Atk", "Def", "SpA", "SpD", "Spe")))
+_WHY = {
+    "minimum_investment": "Meets the accepted goals with the fewest {units} ({investment}), leaving {spare} unspent.",
+    "more_offense": "Meets the accepted goals, then spends the spare {units} on offense first.",
+    "more_bulk": "Meets the accepted goals, then spends the spare {units} on bulk.",
+}
 
 
 def _attack(goal: ResolvedBenchmark) -> Attack:
@@ -238,6 +244,29 @@ def _pair_candidates(
             for h, d, s in dict.fromkeys(allocations)]
 
 
+def _goal(index: int, row: dict[str, Any]) -> str:
+    move = f" ({row['move']})" if row.get("move") else ""
+    return f"goal {index}: {row['kind']} {row['opponent']}{move}"
+
+
+def _explain(candidate: dict[str, Any], original: PokemonBuild, build: PokemonBuild, preferred: list[int]) -> None:
+    """Say why this spread was offered and what the player gives up for it."""
+    units, lost = candidate["units"], candidate["lost_indices"]
+    rows = dict(enumerate(candidate["benchmarks"], 1))
+    why = [_WHY[candidate["purpose"]].format(
+        units=units, investment=candidate["investment"],
+        spare=(66 if units == "SP" else 508) - candidate["investment"])]
+    if build.nature != original.nature:
+        why.append(f"Nature changes from {original.nature.value.title()} to {build.nature.value.title()}.")
+    why += [f"Newly passes {_goal(i, rows[i])}." for i in candidate["gained_indices"]]
+    sacrifices = [f"{delta} {_LABELS[stat]} (now {candidate['stats'][stat]})"
+                  for stat, delta in candidate["stat_changes"].items() if delta < 0]
+    sacrifices += [f"No longer passes {_goal(i, rows[i])}" for i in lost]
+    sacrifices += [f"Still misses optional {_goal(i, rows[i])}"
+                   for i in preferred if not rows[i]["passed"] and i not in lost]
+    candidate.update(why=" ".join(why), sacrifices=sacrifices)
+
+
 def recommend_verified_candidates(
     pokemon: PokemonBuild, benchmarks: list[ResolvedBenchmark], natures: list[Nature] | None = None
 ) -> dict[str, Any]:
@@ -267,18 +296,21 @@ def recommend_verified_candidates(
 
     candidates = result["candidates"]
     for candidate in candidates:
-        final = verify_benchmarks(candidate.pop("_build"), benchmarks)
+        build = candidate.pop("_build")
+        final = verify_benchmarks(build, benchmarks)
         after = {i for i, row in enumerate(final["benchmarks"], 1) if row["passed"]}
         candidate.update(
             benchmarks=final["benchmarks"], all_goals_met=final["verified"],
             preferred_passed=len(after.intersection(preferred)),
             gained_indices=sorted(after - before), lost_indices=sorted(before - after),
         )
+        _explain(candidate, pokemon, build, preferred)
     result.update(
         current=current, protected_indices=protected, required_indices=required,
         preferred_indices=preferred, accepted_indices=sorted(active), candidates_evaluated=evaluations,
         tradeoff_note="Verified means all required and previously passing protected goals passed. "
-        "Optional goals are attempted in input order. Check all_goals_met and lost_indices. Indices start at 1.",
+        "Optional goals are attempted in input order. Check all_goals_met and lost_indices. Indices start at 1. "
+        "Each candidate's why and sacrifices compare it with the original build.",
     )
     return result
 

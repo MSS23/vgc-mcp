@@ -1371,6 +1371,8 @@ def register_render_tools(
                 goal["sprite_urls"] = sprite_urls(row["opponent"])
             for build in data["builds"]:
                 text.extend([build["purpose"], build["showdown_paste"], json.dumps(build["stats"])])
+                if build.get("why"):
+                    text.append(f"Why: {build['why']} Gives up: {'; '.join(build['sacrifices']) or 'no stat drops, no goals lost'}.")
                 for row in build["benchmarks"]:
                     text.append(json.dumps(row, ensure_ascii=False, default=str))
                 build["sprite_urls"] = sprite_urls(build["name"])

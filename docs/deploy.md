@@ -621,15 +621,30 @@ curl https://your-server.com/health
 
 ### Usage stats endpoint
 
-`GET /stats` returns per-tool `calls`, `errors`, `p50_ms` and `p95_ms` plus
-totals by profile, since the last start:
+`GET /stats` returns per-tool `calls`, `errors`, `error_types`, `stale_data`,
+`p50_ms` and `p95_ms` plus totals by profile, since the last start:
 
 ```json
 {"since": "2026-12-14T13:20:47Z", "uptime_seconds": 1,
  "note": "in-memory since last start; resets on Render spin-down",
- "tools": {"get_pokemon_stats": {"calls": 1, "errors": 0, "p50_ms": 86, "p95_ms": 86}},
- "totals": {"calls": 1, "errors": 0, "tools_used": 1, "by_profile": {"core": 1}, "p50_ms": 86, "p95_ms": 86}}
+ "tools": {"get_pokemon_stats": {"calls": 1, "errors": 0, "error_types": {}, "stale_data": 0, "p50_ms": 86, "p95_ms": 86}},
+ "totals": {"calls": 1, "errors": 0, "stale_data": 0, "tools_used": 1, "by_profile": {"core": 1}, "p50_ms": 86, "p95_ms": 86}}
 ```
+
+Three things to watch:
+
+- **Failed calculations**: `errors` and `error_types` (counts by error code,
+  such as `pokemon_not_found` or `ValidationError`; a free-text error is
+  counted as `error`, never named).
+- **Outdated usage data**: `stale_data` counts answers built on an older
+  regulation's Smogon file or on a cached Limitless snapshot whose refresh
+  failed. It is expected while a new regulation has no Smogon file yet. It reads the
+  result's `data_source` flags, so an answer that names its source only in
+  prose is not counted.
+- **Unavailable sprites**: the player's browser loads sprites, so the server
+  cannot count misses. `python scripts/check_sprites.py` walks the card's
+  fallback chain for every species and Mega legal today and exits 1 when one
+  has no image. The wake workflow runs it on Mondays.
 
 It is in memory only (percentiles over each tool's last 1000 calls) and resets
 on spin-down or redeploy. When `VGC_MCP_API_KEY` is set it needs the bearer
@@ -639,7 +654,7 @@ Every tool call on the HTTP server also writes one JSON line to stdout (search
 Render logs for `"event": "tool_call"`):
 
 ```json
-{"event": "tool_call", "tool": "get_pokemon_stats", "profile": "core", "ms": 86, "ok": true, "error_type": null, "result_bytes": 1318}
+{"event": "tool_call", "tool": "get_pokemon_stats", "profile": "core", "ms": 86, "ok": true, "error_type": null, "result_bytes": 1318, "stale_data": false}
 ```
 
 The line has no arguments, results, session ids, IPs or user agents. An

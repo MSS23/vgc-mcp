@@ -34,6 +34,14 @@ _JOINED_BASES = (
 # PokeAPI default-forme suffixes Showdown leaves off the id.
 _DEFAULT_FORMES = {"incarnate", "male", "m", "single-strike", "ordinary", "altered", "normal", "average"}
 _FORME_ALIASES = {"female": "f"}
+# Megas Showdown files under a forme the rule below cannot derive
+# (found by scripts/check_sprites.py, Dec 2026).
+_ID_ALIASES = {
+    "meowstic-mega": "meowstic-mmega",
+    "meowstic-malemega": "meowstic-mmega",
+    "meowstic-femalemega": "meowstic-fmega",
+    "tatsugiri-mega": "tatsugiri-curlymega",
+}
 
 
 def _id(text: str) -> str:
@@ -72,7 +80,8 @@ def sprite_id(name: Optional[str]) -> Optional[str]:
     base_id, forme_id = _id(base), _id(forme)
     if not base_id:
         return None
-    return f"{base_id}-{forme_id}" if forme_id else base_id
+    sid = f"{base_id}-{forme_id}" if forme_id else base_id
+    return _ID_ALIASES.get(sid, sid)
 
 
 def sprite_urls(name: Optional[str]) -> list[str]:

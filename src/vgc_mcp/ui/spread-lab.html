@@ -185,6 +185,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
         $("facts").append(el("div","small",(x.passed?"✓ ":"× ")+summary));
       }
     }
+    if(b.why)$("facts").append(el("div","small",b.why),
+      el("div","small","Gives up: "+(b.sacrifices.join(" · ")||"no stat drops, no goals lost")));
     A.clear($("stats"));
     ["hp","attack","defense","special_attack","special_defense","speed"].forEach((stat,i)=>{
       const box=el("div"), n=b.stats[stat], delta=n-base.stats[stat];

@@ -3,8 +3,11 @@
 Every tool call emits one JSON line on stdout::
 
     {"event": "tool_call", "tool": "calculate_damage_output", "profile": "core",
-     "ms": 42, "ok": true, "error_type": null, "result_bytes": 1830}
+     "ms": 42, "ok": true, "error_type": null, "result_bytes": 1830,
+     "stale_data": false}
 
+``stale_data`` marks an answer built on outdated usage data: an older
+regulation's Smogon file or a cached Limitless snapshot whose refresh failed.
 Only the tool name, the profile, timing, outcome and result size are kept:
 never arguments, results, session ids, IPs or user agents. In-memory
 aggregates since process start back ``GET /stats``; they reset whenever
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 import time
 from collections import deque
@@ -33,6 +37,12 @@ _calls: dict[str, int] = {}
 _errors: dict[str, int] = {}
 _durations: dict[str, deque[int]] = {}
 _by_profile: dict[str, int] = {}
+_error_types: dict[str, dict[str, int]] = {}
+_stale: dict[str, int] = {}
+# What data_source.py writes when the numbers are not the live regulation's own.
+_STALE_MARKS = ('"regulation_mismatch": true', '"stale": true')
+# /stats is public: a raw {"error": "<message>"} could carry user text, so only code-shaped values are counted by name.
+_CODE = re.compile(r"[a-z]+(_[a-z]+)+|[A-Z][A-Za-z]*(Error|Exception)")
 
 
 def instrument(server: Any, profile: str) -> None:
@@ -62,21 +72,29 @@ def _safe_record(name: str, profile: str, start: float, result: Any, exc: Except
     try:
         ms = int((time.perf_counter() - start) * 1000)
         error_type: str | None
+        stale = False
         if exc is not None:
             ok, error_type, size = False, type(exc.__cause__ or exc).__name__, 0
         else:
             error_type = result_error(result)
-            ok, size = error_type is None, result_bytes(result)
-        record(name, profile, ms, ok, error_type, size)
+            ok, size, stale = error_type is None, result_bytes(result), stale_data(result)
+        record(name, profile, ms, ok, error_type, size, stale)
     except Exception:  # telemetry must never break a tool call
         pass
 
 
-def record(tool: str, profile: str, ms: int, ok: bool, error_type: str | None, size: int) -> None:
+def record(
+    tool: str, profile: str, ms: int, ok: bool, error_type: str | None, size: int, stale: bool = False
+) -> None:
     """Count one call and write its log line."""
     _calls[tool] = _calls.get(tool, 0) + 1
     if not ok:
         _errors[tool] = _errors.get(tool, 0) + 1
+        code = error_type if error_type and _CODE.fullmatch(error_type) else "error"
+        kinds = _error_types.setdefault(tool, {})
+        kinds[code] = kinds.get(code, 0) + 1
+    if stale:
+        _stale[tool] = _stale.get(tool, 0) + 1
     _durations.setdefault(tool, deque(maxlen=_WINDOW)).append(ms)
     _by_profile[profile] = _by_profile.get(profile, 0) + 1
     line = {
@@ -87,6 +105,7 @@ def record(tool: str, profile: str, ms: int, ok: bool, error_type: str | None, s
         "ok": ok,
         "error_type": error_type,
         "result_bytes": size,
+        "stale_data": stale,
     }
     sys.stdout.write(json.dumps(line) + "\n")
     sys.stdout.flush()
@@ -113,6 +132,25 @@ def result_bytes(result: Any) -> int:
         except Exception:  # unserializable or circular: count what we can, never raise
             pass
     return total
+
+
+def stale_data(result: Any) -> bool:
+    """True when the result says its usage data is outdated (see ``_STALE_MARKS``)."""
+    structured = result[1] if isinstance(result, tuple) and len(result) == 2 else getattr(result, "structuredContent", None)
+    if structured is not None:  # walk the payload: no second serialisation of large results
+        try:
+            return _flagged(structured)
+        except RecursionError:
+            return False
+    parts = [getattr(block, "text", None) for block in _blocks(result)]
+    return any(mark in part for part in parts if isinstance(part, str) for mark in _STALE_MARKS)
+
+
+def _flagged(node: Any) -> bool:
+    if isinstance(node, dict):
+        return any((key in ("regulation_mismatch", "stale") and value is True) or _flagged(value)
+                   for key, value in node.items())
+    return isinstance(node, (list, tuple)) and any(_flagged(item) for item in node)
 
 
 def _dict_error(payload: Any) -> str | None:
@@ -159,6 +197,8 @@ def snapshot() -> dict[str, Any]:
         name: {
             "calls": _calls[name],
             "errors": _errors.get(name, 0),
+            "error_types": dict(sorted(_error_types.get(name, {}).items())),
+            "stale_data": _stale.get(name, 0),
             "p50_ms": _percentile(list(_durations[name]), 50),
             "p95_ms": _percentile(list(_durations[name]), 95),
         }
@@ -174,6 +214,7 @@ def snapshot() -> dict[str, Any]:
         "totals": {
             "calls": calls,
             "errors": sum(_errors.values()),
+            "stale_data": sum(_stale.values()),
             "tools_used": len(_calls),
             "by_profile": dict(sorted(_by_profile.items())),
             "p50_ms": _percentile(every, 50) if every else None,
@@ -188,3 +229,5 @@ def reset() -> None:
     _errors.clear()
     _durations.clear()
     _by_profile.clear()
+    _error_types.clear()
+    _stale.clear()

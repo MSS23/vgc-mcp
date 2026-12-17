@@ -199,3 +199,18 @@ class TestOnboardingAgainstFullRegistry:
         assert "/help" not in welcome["markdown_summary"]
         assert welcome["suggested_prompts"] == _STARTER_QUESTIONS
         assert len(_STARTER_QUESTIONS) == 3
+
+
+def test_starter_questions_name_only_species_legal_today(live_champions_code):
+    """A new player's first question must resolve to the live format, not an old one."""
+    from vgc_mcp.tools.onboarding_tools import _CATEGORIES, _STARTER_QUESTIONS
+    from vgc_mcp_core.rules.regulation_loader import RegulationConfig
+
+    config = RegulationConfig()
+    named = {"garchomp", "incineroar", "kingambit", "dragapult"}
+    shown = " ".join([*_STARTER_QUESTIONS, *(c["examples"][0] for c in _CATEGORIES.values())]).lower()
+    for species in named:
+        assert species in shown
+        assert config.is_pokemon_legal(species, live_champions_code)
+    for retired in ("flutter mane", "tornadus", "landorus", "urshifu"):
+        assert retired not in shown
