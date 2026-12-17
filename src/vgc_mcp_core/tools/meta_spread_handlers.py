@@ -60,7 +60,8 @@ async def _threat(pokeapi: Any, row: dict[str, Any], snap: dict[str, Any], me_ba
     for move_name in list(summary.get("moves", {}))[:6]:
         try:
             built = await _prepare_single_threat_build(
-                pokeapi, None, row["id"], normalize_move(move_name), nature, SP_PER_STAT_MAX, item, ability, None
+                pokeapi, None, row["id"], normalize_move(move_name), nature, SP_PER_STAT_MAX, item, ability, None,
+                defender_ability=me_base_build.ability,
             )
         except Exception:  # noqa: BLE001 - unknown move/species: try the next move
             continue

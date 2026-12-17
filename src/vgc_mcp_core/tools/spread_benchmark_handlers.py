@@ -57,6 +57,7 @@ async def design_spread_with_benchmarks(
     item: Optional[str] = None,
     ability: Optional[str] = None,
 ) -> dict[str, Any]:
+    call = dict(locals())
     try:
         # Auto-assign fixed Tera types (Ogerpon forms, Terapagos)
         from vgc_mcp_core.calc.items import get_fixed_tera_type
@@ -104,6 +105,14 @@ async def design_spread_with_benchmarks(
 
         # Auto-select nature if not provided
         nature_reasoning = None
+        if nature is None and (prioritize != "offense" or (survive_pokemon and survive_move)):
+            async def with_nature(candidate: str) -> dict[str, Any]:
+                return await design_spread_with_benchmarks(**{**call, "nature": candidate})
+
+            offense = prioritize == "offense"
+            off_stat = "attack" if my_base.attack >= my_base.special_attack else "special_attack"
+            return await spread_common.cheapest_nature(
+                with_nature, spread_common.useful_natures(my_base, offense), "EVs", off_stat if offense else None)
         if nature is None:
             from vgc_mcp_core.calc.nature_optimization import find_optimal_nature_for_benchmarks
 
@@ -273,6 +282,8 @@ async def design_spread_with_benchmarks(
         hp_evs = 0
         def_evs = 0
         spd_evs = 0
+        speed_evs_minimum = speed_evs_needed  # before leftover EVs are spent
+        minimum_bulk: Optional[tuple[int, int, int]] = None  # cheapest HP/Def/SpD that lives every roll
         contract_attackers: dict[str, PokemonBuild] = {}
         smogon_meta = None
 
@@ -461,6 +472,11 @@ async def design_spread_with_benchmarks(
                                 is_physical=is_physical,
                             )
                             result = calculate_damage(attacker, defender, move, modifiers)
+
+                            if result.max_percent < 100 and (
+                                minimum_bulk is None or hp_ev + def_ev_norm + spd_ev_norm < sum(minimum_bulk)
+                            ):
+                                minimum_bulk = (hp_ev, def_ev_norm, spd_ev_norm)
 
                             # Calculate effective bulk for tiebreaker
                             final_hp = calculate_hp(my_base.hp, 31, hp_ev, 50)
@@ -691,6 +707,15 @@ async def design_spread_with_benchmarks(
             "total": hp_evs + atk_evs + def_evs + spd_evs + speed_evs_needed
         }
         results["final_stats"] = final_stats
+        speed_met = results["benchmarks"].get("speed", {}).get("outspeeds", not outspeed_pokemon)
+        if not (survive_pokemon and survive_move):
+            minimum_bulk = (0, 0, 0)
+        if speed_met and minimum_bulk is not None:
+            minimum = {
+                "hp": minimum_bulk[0], "defense": minimum_bulk[1], "special_defense": minimum_bulk[2],
+                "attack" if is_physical else "special_attack": atk_evs, "speed": speed_evs_minimum,
+            }
+            results["minimum_investment"] = {**minimum, "total": sum(minimum.values())}
         results["summary"] = (
             f"{pokemon_name.title()} @ {nature.title()}: "
             f"{hp_evs} HP / {atk_evs} {'Atk' if is_physical else 'SpA'} / "

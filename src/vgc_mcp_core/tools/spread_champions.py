@@ -36,6 +36,7 @@ from vgc_mcp_core.models.pokemon import (
 )
 from vgc_mcp_core.tools import spread_common
 from vgc_mcp_core.tools import spread_contract as sc
+from vgc_mcp_core.tools.ability_helpers import compute_intimidate_attack_stage, resolve_ability
 from vgc_mcp_core.tools.build_helpers import build_pokemon
 from vgc_mcp_core.tools.spread_common import (
     META_SYNERGIES,
@@ -43,7 +44,7 @@ from vgc_mcp_core.tools.spread_common import (
     offensive_investment,
 )
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
-from vgc_mcp_core.utils.normalize import normalize_move
+from vgc_mcp_core.utils.normalize import normalize_ability, normalize_move
 
 
 async def _suggest_spread_champions(
@@ -422,11 +423,13 @@ async def _prepare_single_threat_build(
     item: Optional[str],
     ability: Optional[str],
     tera_type: Optional[str],
+    defender_ability: Optional[str] = None,
 ) -> dict[str, Any]:
     """Fetch and build a Champions attacker using native SP investment.
 
     Returns dict with attacker PokemonBuild, Move, modifiers, is_physical.
-    Auto-fetches Smogon spread + meta synergies, same as the EV path.
+    Auto-fetches Smogon spread + meta synergies, same as the EV path. The
+    defender's Intimidate is applied to the attacker by the shared rules.
     """
     atk_base = await pokeapi.get_base_stats(attacker_name)
     atk_types = await pokeapi.get_pokemon_types(attacker_name)
@@ -492,9 +495,21 @@ async def _prepare_single_threat_build(
         ability=ability,
         tera_type=tera_type,
     )
+    blocker = ability
+    if is_physical and blocker is None and normalize_ability(defender_ability or "") == "intimidate":
+        blocker, _ = await resolve_ability(attacker_name, pokeapi=pokeapi, smogon_client=smogon)
+    intimidate_stage, _ = compute_intimidate_attack_stage(
+        defender_ability=defender_ability,
+        attacker_ability=blocker,
+        attacker_item=item,
+        attacker_name=attacker_name,
+        is_physical=is_physical,
+    )
     modifiers = DamageModifiers.from_scenario(
         attacker_item=item,
         attacker_ability=ability,
+        is_physical=is_physical,
+        intimidate_stage=intimidate_stage,
         tera_type=tera_type,
         is_critical=move.always_crit,
         sword_of_ruin=sword_of_ruin,
@@ -507,6 +522,7 @@ async def _prepare_single_threat_build(
         "move": move,
         "modifiers": modifiers,
         "is_physical": is_physical,
+        "intimidate_stage": intimidate_stage,
         "nature": nature_str,
         "sps": investment,
         "item": item,
@@ -535,39 +551,58 @@ def _find_champions_survival_allocation(
     def targets_defense(threat: dict[str, Any]) -> bool:
         return bool(threat["is_physical"] or GEN9_SPECIAL_MOVES.get(
             normalize_move(threat["move"].name), {}).get("targets_physical_defense"))
-    need_def = any(targets_defense(t) for t in threats)
-    need_spd = any(not targets_defense(t) for t in threats)
-    best = None
+    groups = {
+        "defense": [t for t in threats if targets_defense(t)],
+        "special_defense": [t for t in threats if not targets_defense(t)],
+    }
+
+    def cheapest(stat: str, hp_sp: int, cap: int) -> Optional[tuple[int, float]]:
+        """Fewest SP in ``stat`` that live every hit aimed at it, with the worst max roll."""
+        group = groups[stat]
+        if not group:
+            return 0, 0.0
+        for sp in range(min(SP_PER_STAT_MAX, cap) + 1):
+            allocation = {"hp": hp_sp, "speed": speed_sps, stat: sp}
+            if offensive_sps and offensive_stat:
+                allocation[offensive_stat] = offensive_sps
+            candidate = build_pokemon(
+                name=defender_name,
+                base_stats=my_base,
+                types=my_types,
+                nature=parsed_nature,
+                champions=True,
+                spread=StatPointSpread(**allocation),
+                ability=defender_ability,
+                item=defender_item,
+                tera_type=defender_tera_type,
+            )
+            worst = 0.0
+            for threat in group:
+                result = calculate_damage(threat["attacker"], candidate, threat["move"], threat["modifiers"])
+                if result.survival_percent < target_survival:
+                    break
+                worst = max(worst, result.max_percent)
+            else:
+                return sp, worst
+        return None
+
+    # No hit reads both defenses, so each HP row solves them separately and stays exact.
+    best: Optional[dict[str, Any]] = None
     for hp_sp in range(min(SP_PER_STAT_MAX, sp_budget) + 1):
-        for def_sp in (range(SP_PER_STAT_MAX + 1) if need_def else [0]):
-            for spd_sp in (range(SP_PER_STAT_MAX + 1) if need_spd else [0]):
-                total = hp_sp + def_sp + spd_sp + offensive_sps
-                if total > sp_budget or (best is not None and total >= best["total_sp"]):
-                    break
-                allocation = {"hp": hp_sp, "defense": def_sp, "special_defense": spd_sp, "speed": speed_sps}
-                if offensive_sps and offensive_stat:
-                    allocation[offensive_stat] = offensive_sps
-                candidate = build_pokemon(
-                    name=defender_name,
-                    base_stats=my_base,
-                    types=my_types,
-                    nature=parsed_nature,
-                    champions=True,
-                    spread=StatPointSpread(**allocation),
-                    ability=defender_ability,
-                    item=defender_item,
-                    tera_type=defender_tera_type,
-                )
-                worst = 0.0
-                for threat in threats:
-                    result = calculate_damage(threat["attacker"], candidate, threat["move"], threat["modifiers"])
-                    if result.survival_percent < target_survival:
-                        break
-                    worst = max(worst, result.max_percent)
-                else:
-                    best = {"hp_sp": hp_sp, "def_sp": def_sp, "spd_sp": spd_sp,
-                            "total_sp": total, "max_percent": worst, "verified": True}
-                    break
+        left = sp_budget - hp_sp - offensive_sps
+        if best is not None:
+            left = min(left, best["total_sp"] - 1 - hp_sp - offensive_sps)
+        if left < 0:
+            continue
+        defense = cheapest("defense", hp_sp, left)
+        if defense is None:
+            continue
+        special = cheapest("special_defense", hp_sp, left - defense[0])
+        if special is None:
+            continue
+        best = {"hp_sp": hp_sp, "def_sp": defense[0], "spd_sp": special[0],
+                "total_sp": hp_sp + defense[0] + special[0] + offensive_sps,
+                "max_percent": max(defense[1], special[1]), "verified": True}
     return best
 
 
@@ -600,10 +635,12 @@ async def _design_spread_with_benchmarks_champions(
     is_physical = my_base.attack >= my_base.special_attack
     off_stat = "attack" if is_physical else "special_attack"
     if nature is None:
-        if prioritize == "offense":
-            nature = "adamant" if is_physical else "modest"
-        else:
-            nature = "careful" if is_physical else "calm"
+        async def with_nature(candidate: str) -> dict[str, Any]:
+            return await _design_spread_with_benchmarks_champions(pokeapi, smogon, **{**kw, "nature": candidate})
+
+        offense = prioritize == "offense"
+        return await spread_common.cheapest_nature(
+            with_nature, spread_common.useful_natures(my_base, offense), "SP", off_stat if offense else None)
     try:
         parsed_nature = Nature(nature.lower())
     except ValueError:
@@ -653,16 +690,16 @@ async def _design_spread_with_benchmarks_champions(
     resolved_ability = ability
     if survive_pokemon and survive_move:
         try:
+            resolved_ability, _ = await resolve_ability(
+                pokemon_name, pokeapi=pokeapi, smogon_client=smogon,
+                user_override=ability,
+            )
             spec = await _prepare_single_threat_build(pokeapi, smogon,
                 survive_pokemon, survive_move,
                 kw.get("survive_pokemon_nature"), kw.get("survive_pokemon_evs"),
                 kw.get("survive_pokemon_item"), kw.get("survive_pokemon_ability"),
                 kw.get("survive_pokemon_tera_type"),
-            )
-            from vgc_mcp_core.tools.ability_helpers import resolve_ability
-            resolved_ability, _ = await resolve_ability(
-                pokemon_name, pokeapi=pokeapi, smogon_client=smogon,
-                user_override=ability,
+                defender_ability=resolved_ability,
             )
             alloc = _find_champions_survival_allocation(
                 defender_name=pokemon_name,
@@ -697,6 +734,7 @@ async def _design_spread_with_benchmarks_champions(
                     "attacker_sps": spec["sps"],
                     "attacker_item": spec["item"],
                     "attacker_ability": spec["ability"],
+                    "intimidate_stage": spec["intimidate_stage"],
                     "max_percent": alloc["max_percent"],
                     "survives": alloc["max_percent"] < 100,
                     "hp_remaining": f"{100 - alloc['max_percent']:.1f}%",
@@ -713,6 +751,7 @@ async def _design_spread_with_benchmarks_champions(
     sp_kwargs = {"hp": hp_sp, "defense": def_sp, "special_defense": spd_sp, "speed": speed_sps}
     if off_sps:
         sp_kwargs[off_stat] = off_sps
+    minimum = dict(sp_kwargs) if spec is not None else {"speed": speed_sps, off_stat: off_sps}
     sp_kwargs = complete_sp_allocation(sp_kwargs)
 
     sps = StatPointSpread(**sp_kwargs)
@@ -753,6 +792,8 @@ async def _design_spread_with_benchmarks_champions(
         for benchmark in results["benchmarks"].values()
     )
     results["verdict"] = "SUCCESS" if results["verified"] else "BENCHMARK_NOT_MET"
+    if results["verified"]:
+        results["minimum_investment"] = {**minimum, "total": sum(minimum.values())}
     results["showdown_paste"] = pokemon_build_to_showdown(optimized_pokemon)
     return sc.contract(results, optimized_pokemon, sc.benchmark_parts(results["benchmarks"]),
                        {"attacker": spec["attacker"]} if spec else {}, [spec["meta"] if spec else None])
@@ -783,9 +824,18 @@ async def _optimize_multi_survival_champions(
     """SP-scale multi/dual survival optimizer (cap 32/stat, 66 total)."""
     if defender_tera_type or any(threat.get("tera_type") for threat in threats):
         return error_response(ErrorCodes.INVALID_PARAMETER, "Terastallization is not available in Champions")
-    is_physical = my_base.attack >= my_base.special_attack
     if nature is None:
-        nature = "careful" if is_physical else "calm"
+        async def with_nature(candidate: str) -> dict[str, Any]:
+            return await _optimize_multi_survival_champions(
+                pokeapi, smogon, pokemon_name=pokemon_name, my_base=my_base, my_types=my_types, nature=candidate,
+                threats=threats, outspeed_pokemon=outspeed_pokemon, outspeed_pokemon_nature=outspeed_pokemon_nature,
+                outspeed_pokemon_evs=outspeed_pokemon_evs, defender_tera_type=defender_tera_type,
+                target_survival=target_survival, item=item, ability=ability, target_stage=target_stage,
+                target_booster=target_booster, target_tailwind=target_tailwind, booster=booster, tailwind=tailwind,
+                speed_override=speed_override,
+            )
+
+        return await spread_common.cheapest_nature(with_nature, spread_common.useful_natures(my_base), "SP")
     try:
         parsed_nature = Nature(nature.lower())
     except ValueError:
@@ -814,19 +864,19 @@ async def _optimize_multi_survival_champions(
         except Exception as e:
             return error_response(ErrorCodes.INVALID_PARAMETER, f"Cannot calculate speed benchmark: {e}")
 
+    resolved_ability, _ = await resolve_ability(
+        pokemon_name, pokeapi=pokeapi, smogon_client=smogon, user_override=ability,
+    )
+
     # Prepare threats with the same Champions stat system as the defender.
     prepared = []
     for t in threats:
         spec = await _prepare_single_threat_build(pokeapi, smogon,
             t["attacker"], t["move"], t.get("nature"), t.get("evs"),
             t.get("item"), t.get("ability"), t.get("tera_type"),
+            defender_ability=resolved_ability,
         )
         prepared.append(spec)
-
-    from vgc_mcp_core.tools.ability_helpers import resolve_ability
-    resolved_ability, _ = await resolve_ability(
-        pokemon_name, pokeapi=pokeapi, smogon_client=smogon, user_override=ability,
-    )
 
     alloc = _find_champions_survival_allocation(
         defender_name=pokemon_name,
@@ -910,6 +960,8 @@ async def _optimize_multi_survival_champions(
         "threat_breakdown": breakdown,
         "showdown_paste": pokemon_build_to_showdown(optimized_pokemon),
     }
+    if payload["verified"]:
+        payload["minimum_investment"] = {**minimum, "total": sum(minimum.values())}
     survived = sum(row["survives"] for row in breakdown)
     parts = [f"survives {survived}/{len(breakdown)} hits"]
     if speed_info is not None:

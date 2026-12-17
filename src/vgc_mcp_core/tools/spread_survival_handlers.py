@@ -645,9 +645,8 @@ async def optimize_dual_survival_spread(
                 "my_speed_stat": my_speed_stat
             })
 
-        # Sort all valid natures by speed EVs (ascending), then total EVs (ascending)
-        # Prioritize: 1. Less speed EVs needed, 2. Less total EVs
-        all_valid_natures.sort(key=lambda x: (x["speed_evs"], x["total_evs"]))
+        # Fewest total EVs wins; fewer Speed EVs breaks ties.
+        all_valid_natures.sort(key=lambda x: (x["total_evs"], x["speed_evs"]))
 
         # Pick optimal (first one)
         optimal = all_valid_natures[0]
@@ -1211,8 +1210,8 @@ async def optimize_multi_survival_spread(
 
         # Check if we found a solution
         if all_valid_natures_multi:
-            # Sort by speed EVs (ascending), then total EVs (ascending)
-            all_valid_natures_multi.sort(key=lambda x: (x["speed_evs"], x["total_evs"]))
+            # Fewest total EVs wins; fewer Speed EVs breaks ties.
+            all_valid_natures_multi.sort(key=lambda x: (x["total_evs"], x["speed_evs"]))
 
             # Pick optimal (first one)
             optimal_multi = all_valid_natures_multi[0]

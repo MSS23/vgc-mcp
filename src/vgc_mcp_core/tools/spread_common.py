@@ -1,5 +1,6 @@
 """Shared helpers for EV/SP spread tools: stat inversion, threat caches, constants."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Optional, overload
 
@@ -159,6 +160,48 @@ async def _get_common_spread(smogon: Optional[SmogonStatsClient], pokemon_name: 
     so tests can patch one place.
     """
     return await _shared_get_common_spread(smogon, pokemon_name)
+
+
+def useful_natures(base: BaseStats, offense: bool = False) -> list[str]:
+    """The natures worth comparing, default first (it wins ties).
+
+    Each boosts a different stat and drops the unused attacking stat, so it
+    never costs points in a stat the build uses.
+    """
+    if base.attack >= base.special_attack:
+        bulk, attack = ["careful", "impish"], ["adamant", "jolly"]
+    else:
+        bulk, attack = ["calm", "bold"], ["modest", "timid"]
+    return attack + bulk if offense else bulk + attack[::-1]
+
+
+async def cheapest_nature(
+    run: Callable[[str], Awaitable[dict[str, Any]]], natures: list[str], unit: str,
+    offense_stat: Optional[str] = None,
+) -> dict[str, Any]:
+    """Run a fixed-nature optimizer per nature and keep the cheapest valid result.
+
+    ``run`` results carry ``minimum_investment`` only when every benchmark is
+    met. With ``offense_stat`` the highest final attacking stat wins first. If
+    no nature meets the benchmarks, the default nature's result is returned.
+    """
+    results = {nature: await run(nature) for nature in natures}
+    costs = {n: r["minimum_investment"]["total"] for n, r in results.items() if r.get("minimum_investment")}
+    if not costs:
+        return results[natures[0]]
+
+    def rank(nature: str) -> tuple[int, int]:
+        power = results[nature]["final_stats"][offense_stat] if offense_stat else 0
+        return -power, costs[nature]
+
+    best = min(costs, key=rank)
+    listed = ", ".join(f"{n.title()} {costs[n]}" if n in costs else f"{n.title()} cannot" for n in natures)
+    why = "highest attacking stat, then fewest points" if offense_stat else "fewest points"
+    return {
+        **results[best],
+        "nature_selection_reasoning": f"{best.title()} meets the benchmarks with the {why} ({unit} needed: {listed}).",
+        "nature_comparison": {n: costs.get(n) for n in natures},
+    }
 
 
 def _get_nature_boost_stat(nature_name: str) -> str:

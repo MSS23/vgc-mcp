@@ -888,11 +888,17 @@ result = await design_spread_with_benchmarks(
 # Result: Adamant nature, 132 Speed EVs, 132 Attack EVs → 167 Attack
 ```
 
-The optimizer tests all relevant natures and chooses the one that:
+The benchmark, dual and multi survival tools compare the useful natures
+(`spread_common.useful_natures` or `NATURE_CANDIDATES_*`), in EVs and SPs, and
+choose the one that:
 
 1. **Meets all benchmarks** (speed targets, survival requirements)
-2. **Maximizes total stats** in key areas (Attack/SpA + Speed + HP)
-3. **Minimizes wasted EVs** from nature penalties
+2. **Needs the fewest total points** (`minimum_investment`, before the leftover
+   points are spent); with `prioritize="offense"` the highest attacking stat
+   comes first
+
+A mainline offense request with no survival benchmark (the example below) and
+`suggest_spread` still use the stat score in `calc/nature_optimization.py`.
 
 **Example - Entei Optimization:**
 

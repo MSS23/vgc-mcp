@@ -39,6 +39,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Evolution. Card UI assets are now v6.
 - The benchmark spread tool no longer hard-codes -1 Attack for a Mega with
   Intimidate; blockers, Defiant, White Herb and Clear Amulet apply there too.
+- The Champions spread tools (`design_spread_with_benchmarks`, dual and multi
+  survival, `optimise_spread_vs_meta`) now apply the defender's own Intimidate.
+- With no `nature` given, `design_spread_with_benchmarks` (SPs and EVs) and the
+  Champions dual and multi survival tools compare the useful natures and keep
+  the one needing the fewest points, instead of assuming Careful/Calm.
+  `prioritize="offense"` keeps the highest attacking stat first, then the fewest
+  points. Responses add `minimum_investment` and `nature_comparison`.
+- Mainline dual and multi survival rank natures by fewest total EVs; they ranked
+  by fewest Speed EVs first.
+- The Champions survival search solves Def and SpD separately per HP value: same
+  result, far fewer damage calcs.
 
 ## [1.1.0] - 2026-12-14
 
