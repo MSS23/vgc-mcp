@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import os
 
-FULL_TOOL_COUNT = 212
+FULL_TOOL_COUNT = 216
 
 CORE_TOOLS: frozenset[str] = frozenset(
     {
@@ -43,6 +43,9 @@ CORE_TOOLS: frozenset[str] = frozenset(
         "get_pokemon_stats",
         # Teams
         "prepare_team",
+        "save_team_project",
+        "read_team_project",
+        "delete_team_project",
         "import_and_analyze",
         "import_showdown_team",
         "import_reference_team",
@@ -69,6 +72,7 @@ CORE_TOOLS: frozenset[str] = frozenset(
         "explain_vgc_term",
         "analyze_replay",
         # MCP Apps interactive cards (presentation only)
+        "render_spread_lab",
         "render_damage_calc",
         "render_team_card",
         "render_speed_tiers",

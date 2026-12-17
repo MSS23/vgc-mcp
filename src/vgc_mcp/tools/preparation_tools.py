@@ -77,6 +77,9 @@ def register_preparation_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Smo
     ) -> CalcResult:
         """Offer minimum-investment, offensive and bulky spreads that pass final exact verification.
 
+        Set priority per benchmark. Required goals must pass. Protect locks
+        goals already passing on the original. Preferred and unmet protect goals
+        are attempted in order. Check lost_indices and all_goals_met.
         Retains item, ability, moves, IVs and level. Reports stat tradeoffs and
         bounded search scope; no result is not proof that every spread is impossible.
         """

@@ -140,3 +140,35 @@ async def test_analyze_replay_handles_empty_log(replay_tools):
     ):
         result = await replay_tools["analyze_replay"](replay_url="x")
     assert result.get("success") is False
+
+
+@pytest.mark.parametrize("value", [
+    "gen9vgc-123", "gen9vgc-123.json", "https://replay.pokemonshowdown.com/gen9vgc-123",
+    "https://replay.pokemonshowdown.com/gen9vgc-123.json?view=1#turn2",
+])
+def test_canonical_replay_url(value):
+    from vgc_mcp.tools.replay_tools import _replay_url_to_json
+
+    assert _replay_url_to_json(value) == "https://replay.pokemonshowdown.com/gen9vgc-123.json"
+
+
+@pytest.mark.parametrize("value", ["https://example.org/replay.json", "bad/path", "file:///tmp/test.json"])
+async def test_non_showdown_replay_rejected_before_network(replay_tools, value):
+    with patch("vgc_mcp.tools.replay_tools.httpx.AsyncClient") as client:
+        result = await replay_tools["analyze_replay"](replay_url=value)
+        client.assert_not_called()
+        assert "error" in result
+
+
+async def test_replay_response_validation(replay_tools, monkeypatch):
+    import httpx
+
+    from vgc_mcp.tools import replay_tools as module
+
+    client = httpx.AsyncClient
+    for body in (b'[]', b'{"log":42}', b'x' * 200):
+        monkeypatch.setattr(module, "MAX_REPLAY_BYTES", 100)
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+        with patch.object(module.httpx, "AsyncClient", return_value=client(transport=transport)):
+            result = await replay_tools["analyze_replay"](replay_url="gen9vgc-123")
+        assert "error" in result

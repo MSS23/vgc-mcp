@@ -20,12 +20,12 @@ from vgc_mcp_core.rules.regulation_loader import get_regulation_config
 from vgc_mcp_core.tools import damage_handlers
 
 UI_DIR = Path(__file__).resolve().parents[1] / "src" / "vgc_mcp" / "ui"
-RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-card", "render_speed_tiers": "speed-tiers"}
+RENDER_TOOLS = {"render_damage_calc": "damage-calc", "render_team_card": "team-card", "render_spread_lab": "spread-lab", "render_speed_tiers": "speed-tiers"}
 
 # Bump UI_ASSET_VERSION in src/vgc_mcp/ui/__init__.py whenever a card, bridge.js,
 # base.css or i18n_strings.json (inlined into every card) changes, then record
 # the new version and hash here.
-RECORDED_UI = ("v6", "e0bbc045fb21799f1bd53eaf53835021baaed28ed43ed47eb9c353b604e0f4c6")
+RECORDED_UI = ("v7", "7408e54ee51d0dc03b7065a1d37f2a1c1bb449cfedcd8aeab4de72420d54d0ae")
 
 
 def ui_assets_hash() -> str:

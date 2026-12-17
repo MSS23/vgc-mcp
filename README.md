@@ -22,6 +22,24 @@ which one you mean. Stat Points you pass always mean Champions: they are
 never dropped for an EV spread, and a session set to a mainline regulation
 rejects them with an error.
 
+## Try Spread Lab in Claude
+
+Paste your Showdown set and your opponent's set, then ask
+
+> Open Spread Lab. I need Rillaboom to live every roll of this Incineroar's
+> Flare Blitz. Keep my existing Speed benchmark if it passes. Try for more
+> damage after that. Show me what I gain and lose.
+
+Select a cell to see the damage range or Speed margin. Compare the original,
+minimum investment, offense and bulk options, then copy a Showdown set.
+The matrix checks up to six goals against the same opponent sets. Ask Claude
+to rerun it after changing the field. Text clients get the results as well.
+
+To continue later, ask Claude to save the team and goals as a named project.
+Local stdio supports projects automatically. Hosted projects require a private
+connection and storage configuration. See [private projects](docs/team-projects.md)
+and [benchmark priorities](docs/api-reference.md#spread-lab-and-benchmark-priorities).
+
 ---
 
 ## What it does
@@ -63,8 +81,8 @@ The hosted server is free and needs no account or API key.
 
 | Endpoint | What it serves |
 |---|---|
-| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 40 core tools (recommended) |
-| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 212 tools |
+| `https://vgc-mcp.onrender.com/mcp` | Streamable HTTP, 44 core tools (recommended) |
+| `https://vgc-mcp.onrender.com/mcp/full` | Streamable HTTP, all 216 tools |
 | `https://vgc-mcp.onrender.com/sse` | Legacy HTTP+SSE, for older clients |
 | `https://vgc-mcp.onrender.com/health` | Up check (`started_at`, `uptime_seconds`) |
 | `https://vgc-mcp.onrender.com/stats` | Per-tool call counts, errors and p50/p95 ms since the last start (in memory; no arguments or user data are kept) |
@@ -217,14 +235,16 @@ drifts from the code).
 | Regulation and legality | 19 | `list_available_regulations`, `get_format_rules`, `check_pokemon_legality` |
 | Battle and replays | 6 | `get_battle_state`, `analyze_replay` |
 | Learning, session and routing | 28 | glossary, stored "my Pokémon" context, `what_tool_should_i_use` |
-| Interactive cards (MCP Apps) | 3 | `render_damage_calc`, `render_team_card`, `render_speed_tiers` |
+| Private team projects | 3 | `save_team_project`, `read_team_project`, `delete_team_project` |
+| Interactive cards (MCP Apps) | 4 | `render_spread_lab`, `render_damage_calc`, `render_team_card`, `render_speed_tiers` |
 
 ### Interactive cards (MCP Apps)
 
-Three render tools draw an interactive card in the chat in clients that support
+Four render tools draw an interactive card in the chat in clients that support
 [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) (Claude on web and
 desktop, ChatGPT):
 
+- `render_spread_lab` compares the original spread and proposed builds against the same goals. Select a cell to inspect the matchup and copy the set.
 - `render_damage_calc`: HP bar with the min-max band, KO badge, all 16 rolls,
   and Crit / Helping Hand / Screen toggles. All 8 combinations are computed up
   front, so the toggles work offline. A collapsible **Customize matchup** panel
@@ -244,7 +264,7 @@ desktop, ChatGPT):
   `solve_ko` (least Atk/SpA to OHKO or 2HKO), `speed_target` (Speed reserved
   from a Smogon usage benchmark before the bulk solve), `meta_check` (top 8
   usage attackers, 5 s limit), searchable move/item/ability pickers and `lang`
-  (9 languages; localized names accepted on all three cards). Copy Pokepaste /
+  (9 languages; localized names accepted on damage, team and Speed cards). Copy Pokepaste /
   Copy matchup buttons use the server-built `pokepaste` and `matchup_text`, a
   "Synced to Claude" pill confirms each `ui/update-model-context`, and one
   polite live region announces results for screen readers. v5 (card URIs

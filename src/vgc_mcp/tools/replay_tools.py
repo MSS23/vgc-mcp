@@ -15,6 +15,7 @@ This tool just produces the structured facts.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Annotated, Any, Optional
@@ -29,33 +30,38 @@ from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 logger = logging.getLogger(__name__)
 
 
-REPLAY_ID_RE = re.compile(r"replay\.pokemonshowdown\.com/([a-zA-Z0-9_\-]+)")
+REPLAY_ID_RE = re.compile(
+    r"(?:(?:https?://)?replay\.pokemonshowdown\.com/)?"
+    r"([a-zA-Z0-9_-]{1,256})(?:\.json)?/?(?:[?#][^\s]*)?"
+)
+MAX_REPLAY_BYTES = 4 * 1024 * 1024
+
+
+class InvalidReplayError(ValueError):
+    """The input does not identify a Showdown replay."""
 
 
 def _replay_url_to_json(url_or_id: str) -> str:
-    """Accept either a Showdown replay URL, replay ID, or .json URL — return .json URL."""
-    s = url_or_id.strip()
-    if s.endswith(".json"):
-        return s
-    m = REPLAY_ID_RE.search(s)
-    if m:
-        return f"https://replay.pokemonshowdown.com/{m.group(1)}.json"
-    # Treat as raw replay id
-    if "/" not in s and "." not in s:
-        return f"https://replay.pokemonshowdown.com/{s}.json"
-    # Fall back: append .json
-    if s.startswith("http") and not s.endswith(".json"):
-        return s.rstrip("/") + ".json"
-    return s
+    match = REPLAY_ID_RE.fullmatch(url_or_id.strip())
+    if not match:
+        raise InvalidReplayError("Use a replay.pokemonshowdown.com link or a bare Showdown replay ID.")
+    return f"https://replay.pokemonshowdown.com/{match[1]}.json"
 
 
 async def _fetch_replay(url_or_id: str) -> dict:
-    """Fetch the replay JSON from Showdown."""
     url = _replay_url_to_json(url_or_id)
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        return resp.json()
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
+        async with client.stream("GET", url) as resp:
+            resp.raise_for_status()
+            body = bytearray()
+            async for chunk in resp.aiter_bytes():
+                if len(body) + len(chunk) > MAX_REPLAY_BYTES:
+                    raise ValueError("Replay exceeds the 4 MiB limit")
+                body.extend(chunk)
+    data = json.loads(body)
+    if not isinstance(data, dict) or not isinstance(data.get("log", ""), str):
+        raise ValueError("Expected a Showdown replay with a text log")
+    return data
 
 
 def _parse_log(log: str) -> list[dict]:
@@ -214,6 +220,8 @@ def register_replay_tools(mcp: FastMCP):
         """
         try:
             data = await _fetch_replay(replay_url)
+        except InvalidReplayError as e:
+            return error_response(ErrorCodes.INVALID_PARAMETER, str(e))
         except httpx.HTTPStatusError as e:
             return error_response(
                 ErrorCodes.API_NOT_FOUND,

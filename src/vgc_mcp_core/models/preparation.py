@@ -30,6 +30,10 @@ def validated_conditions(conditions: dict[str, Any]) -> DamageModifiers:
 
 
 class BenchmarkSpec(BaseModel):
+    priority: Literal["required", "preferred", "protect"] = Field(
+        default="required", description="For recommendations, protect locks a result that passes on the input. "
+        "Preferred and unmet protect goals are attempted in list order after required goals.",
+    )
     kind: Literal["survive", "ko", "outspeed"]
     opponent_name: str | None = Field(default=None, description="Fetch this opponent's common chaos spread")
     opponent_paste: str | None = Field(default=None, description="Use this exact complete opponent spread")

@@ -1104,12 +1104,27 @@ def _calculate_damage_rolls(
 
     # Calculate variable base power for special moves (Gyro Ball, Eruption, etc.)
     if special_move_data:
+        user_speed, target_speed = attacker_stats["speed"], defender_stats["speed"]
+        if special_move_data.get("variable_bp") in ("gyro_ball", "electro_ball"):
+            # effective_speed imports poke_round from this module.
+            from .effective_speed import effective_speed
+
+            def battle_speed(build: PokemonBuild, item: Optional[str], ability: Optional[str]) -> int:
+                return effective_speed(
+                    build.base_stats.speed, build.nature, build.get_stat_allocation("speed"),
+                    format_system=build.format_system, iv=build.ivs.speed, level=build.level,
+                    item=normalize_item(item or ""), ability=normalize_ability(ability or ""),
+                    weather=modifiers.weather, terrain=modifiers.terrain,
+                ).final
+
+            user_speed = battle_speed(attacker, modifiers.attacker_item, modifiers.attacker_ability)
+            target_speed = battle_speed(defender, modifiers.defender_item, modifiers.defender_ability)
         power = _calculate_variable_bp(
             move_name_normalized,
             power,
             special_move_data,
-            attacker_stats.get("speed", 100),  # Use calculated speed stats
-            defender_stats.get("speed", 100),
+            user_speed,
+            target_speed,
             modifiers,
         )
 

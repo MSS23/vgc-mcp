@@ -67,6 +67,7 @@ from vgc_mcp_core.formats.showdown import (
 )
 from vgc_mcp_core.models.move import GEN9_SPECIAL_MOVES, SPREAD_TARGETS
 from vgc_mcp_core.models.pokemon import Nature, PokemonBuild, get_nature_modifier
+from vgc_mcp_core.models.preparation import BenchmarkSpec
 from vgc_mcp_core.models.team import Team, TeamSlot
 from vgc_mcp_core.rules.format_detect import detect_champions_format, inferred_regulation
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
@@ -75,6 +76,7 @@ from vgc_mcp_core.rules.vgc_rules import get_regulation, validate_team_rules
 from vgc_mcp_core.team.manager import TeamManager
 from vgc_mcp_core.tools import damage_handlers
 from vgc_mcp_core.tools.ability_helpers import intimidate_effect
+from vgc_mcp_core.tools.spread_lab import spread_lab
 from vgc_mcp_core.utils.errors import ErrorCodes, api_error, error_response
 from vgc_mcp_core.utils.normalize import (
     normalize_ability,
@@ -1328,8 +1330,42 @@ def register_render_tools(
     smogon: SmogonStatsClient,
     team_manager: TeamManager,
 ) -> None:
-    """Register the three MCP Apps render tools and their ui:// resources."""
+    """Register the MCP Apps render tools and their ui:// resources."""
     register_ui_resources(mcp)
+
+    @mcp.tool(title="Spread Lab", description=(
+        "Interactive optimizer, build comparison and matchup matrix for exact Showdown sets. "
+        "Optimize the first paste and compare up to five more against identical survival, KO or Speed "
+        "benchmarks. Set optimize=false for comparison only. KO moves are hypothetical on builds "
+        "without that move. Odds assume the move lands. " + _RENDER_NOTE
+    ), meta=tool_meta("spread-lab"), annotations=_RENDER_ANNOTATIONS)
+    async def render_spread_lab(
+        pokemon_paste: str,
+        benchmarks: Annotated[list[BenchmarkSpec], Field(min_length=1, max_length=6)],
+        compare_pastes: Annotated[list[str] | None, Field(max_length=5)] = None,
+        optimize: bool = True, regulation: str | None = None,
+        natures: Annotated[list[Nature] | None, Field(min_length=1, max_length=25)] = None,
+    ) -> CallToolResult:
+        """Interactive optimizer, before/after comparison and matchup matrix for exact Showdown sets.
+
+        Optimize the first set and compare up to five others against identical survival,
+        KO or Speed benchmarks. Use optimize=false for comparison only. KO moves are
+        hypothetical for builds without the move. Damage odds assume the attack hits.
+        """
+        try:
+            data = await spread_lab(pokeapi, smogon, pokemon_paste, benchmarks, compare_pastes or [],
+                                    optimize, regulation, natures)
+            text = [data["headline"], data["note"], "Damage odds assume the attack hits."]
+            for build in data["builds"]:
+                text.extend([build["purpose"], build["showdown_paste"], json.dumps(build["stats"])])
+                for row in build["benchmarks"]:
+                    text.append(json.dumps(row, ensure_ascii=False, default=str))
+                build["sprite_urls"] = sprite_urls(build["name"])
+            return _result("\n\n".join(text), data)
+        except (TypeError, ValueError) as exc:
+            return _error(error_response(ErrorCodes.INVALID_PARAMETER, str(exc)))
+        except Exception as exc:
+            return _error(error_response(ErrorCodes.API_ERROR, str(exc)))
 
     async def usage(name: str) -> dict[str, list[str]]:
         """Top usage moves/items/abilities for the editor; empty when there is no data."""

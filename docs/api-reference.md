@@ -1,11 +1,11 @@
 # API Reference
 
-Complete tool catalog for the VGC MCP Server with 212 tools for competitive Pokemon team building.
+Complete tool catalog for the VGC MCP Server with 216 tools for competitive Pokemon team building.
 
 ## Profiles
 
-`/mcp` serves the 40 core tools (starred in [tools-catalog.md](tools-catalog.md));
-`/mcp/full` serves all 212. The seven deprecated aliases were removed; call the
+`/mcp` serves the 44 core tools (starred in [tools-catalog.md](tools-catalog.md));
+`/mcp/full` serves all 216. The seven deprecated aliases were removed; call the
 canonical tool instead:
 
 | Removed | Use instead |
@@ -695,7 +695,7 @@ Valid natures:
 
 ## Complete Tool List
 
-For a complete list of all 212 tools, run in Claude Desktop:
+For a complete list of all 216 tools, run in Claude Desktop:
 
 > "List all your VGC tools"
 
@@ -730,3 +730,46 @@ Full attacker spreads are preserved (native SPs or legacy EV-scale inputs).
 Body Press uses Defense investment. Fully specified threats skip meta lookups.
 Nature-savings tools preserve all six stats, including unused attacking stats; mainline suggestions also preserve defenses without a hidden
 two-point tolerance.
+
+
+## Spread Lab and benchmark priorities
+
+Use `render_spread_lab` for an interactive comparison. Supply a complete
+`pokemon_paste`, one to six `benchmarks`, up to five additional `compare_pastes`,
+and optionally `natures` and `regulation`. Set `optimize` to false to compare
+only supplied builds. When enabled, optimization applies to the first build.
+Each benchmark checks one matchup. A KO move missing from a set is hypothetical.
+
+`recommend_verified_spreads` and per-slot `prepare_team` recommendations
+use the same goals. Use `required` for a hard constraint (the default),
+`protect` to preserve an existing pass, or `preferred` for an optional goal.
+Failed protected goals join the optional goals, tried in input order.
+A candidate can be verified while missing a preference. Check `all_goals_met`
+and one-based `gained_indices` and `lost_indices` against the original.
+Search is bounded. A miss does not rule out other natures or allocations.
+
+Example request for `render_spread_lab`
+
+```json
+{
+  "pokemon_paste": "Rillaboom\nAbility: Overgrow\nSPs: 32 HP / 32 Atk / 2 Spe\nAdamant Nature\n- Wood Hammer",
+  "benchmarks": [
+    {
+      "kind": "survive",
+      "probability": 100,
+      "move": "flare-blitz",
+      "opponent_paste": "Incineroar\nAbility: Blaze\nSPs: 32 Atk / 32 Spe / 2 SpD\nAdamant Nature\n- Flare Blitz"
+    },
+    {
+      "kind": "outspeed",
+      "priority": "preferred",
+      "opponent_paste": "Incineroar\nAbility: Blaze\nSPs: 32 Atk / 32 Spe / 2 SpD\nAdamant Nature\n- Flare Blitz"
+    }
+  ]
+}
+```
+
+Survival defaults to 93.75%, KO to 100%. Both assume a hit and the
+specified hit count. For Speed goals supply combined multipliers explicitly
+for items and field effects. Use [team projects](team-projects.md) to keep
+the benchmark list with a particular team slot.

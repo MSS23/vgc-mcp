@@ -24,7 +24,7 @@ from vgc_mcp_core.tools import damage_handlers
 RENDER_TOOLS = {
     "render_damage_calc": "damage-calc",
     "render_team_card": "team-card",
-    "render_speed_tiers": "speed-tiers",
+    "render_spread_lab": "spread-lab", "render_speed_tiers": "speed-tiers",
 }
 
 BASES = {
@@ -445,3 +445,23 @@ async def test_call_tool_returns_structured_and_text(server):
     assert isinstance(out, CallToolResult)
     assert out.structuredContent["card"] == "speed_tiers"
     assert out.content[0].type == "text" and "Amoonguss" in out.content[0].text
+
+
+async def test_spread_lab_compares_one_opponent_across_builds(tools):
+    from vgc_mcp_core.models.preparation import BenchmarkSpec
+
+    paste = "Incineroar\nAbility: Blaze\nSPs: 32 HP / 32 Atk / 2 Spe\nAdamant Nature\n- Flare Blitz"
+    target = "Amoonguss\nAbility: Regenerator\nSPs: 2 SpD\nModest Nature"
+    result = await tools["render_spread_lab"].fn(
+        pokemon_paste=paste, compare_pastes=[paste.replace("Adamant", "Jolly")],
+        benchmarks=[BenchmarkSpec(kind="outspeed", opponent_paste=target),
+                    BenchmarkSpec(kind="ko", opponent_paste=target, move="flare-blitz", required_probability=1)],
+        regulation="reg_md_champs",
+    )
+    assert not result.isError, result.content
+    builds = result.structuredContent["builds"]
+    assert len(builds) >= 3
+    assert builds[1]["stats"]["speed"] > builds[0]["stats"]["speed"]
+    assert all(b["verified"] for b in builds[2:])
+    assert len({b["benchmarks"][1]["opponent_showdown_paste"] for b in builds}) == 1
+    assert all(b["showdown_paste"] in result.content[0].text for b in builds)

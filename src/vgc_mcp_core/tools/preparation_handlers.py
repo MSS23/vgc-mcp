@@ -189,6 +189,8 @@ async def benchmark_handler(
             best = candidates[0]
             headline = (f"{len(candidates)} verified {sc.species(pokemon.name)} spread(s); "
                         f"{best['purpose'].replace('_', ' ')} uses {best['investment']} {best['units']}s")
+            if result["preferred_indices"]:
+                headline += f", {best['preferred_passed']}/{len(result['preferred_indices'])} optional goals met"
         else:
             headline = f"No verified {sc.species(pokemon.name)} spread found in the searched natures and allocations"
         return sc.apply_contract(result, headline=headline, spreads_used=spreads, data_source=source,

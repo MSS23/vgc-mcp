@@ -24,7 +24,7 @@ def _named_tools(text: str, registered: set[str]) -> set[str]:
 
 def test_core_is_a_subset_of_the_registry(registered):
     assert CORE_TOOLS <= registered
-    assert 25 <= len(CORE_TOOLS) <= 40
+    assert 25 <= len(CORE_TOOLS) <= 44
 
 
 def test_server_instructions_only_name_core_tools(registered):

@@ -332,6 +332,9 @@ def main():
         DEFAULT_PROFILE,
         len(served_mcp._tool_manager._tools),
     )
+    from .tools.project_tools import enable_stdio_projects
+
+    enable_stdio_projects()
     served_mcp.run()
 
 

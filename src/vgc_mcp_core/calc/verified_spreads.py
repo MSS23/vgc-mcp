@@ -22,7 +22,7 @@ def verify_benchmarks(pokemon: PokemonBuild, benchmarks: list[ResolvedBenchmark]
     for benchmark in benchmarks:
         spec = benchmark.request
         row: dict[str, Any] = {
-            "kind": spec.kind, "opponent": benchmark.opponent.name,
+            "kind": spec.kind, "priority": spec.priority, "opponent": benchmark.opponent.name,
             "opponent_showdown_paste": pokemon_build_to_showdown(benchmark.opponent),
             "source": benchmark.source,
         }
@@ -68,6 +68,47 @@ def _build(pokemon: PokemonBuild, nature: Nature, allocation: dict[str, int]) ->
 def recommend_verified_candidates(
     pokemon: PokemonBuild, benchmarks: list[ResolvedBenchmark], natures: list[Nature] | None = None
 ) -> dict[str, Any]:
+    """Keep hard goals and passing protected benchmarks, then try optional goals in order."""
+    current = verify_benchmarks(pokemon, benchmarks)
+    before = {i for i, row in enumerate(current["benchmarks"], 1) if row["passed"]}
+    protected = [i for i, b in enumerate(benchmarks, 1) if b.request.priority == "protect" and i in before]
+    required = [i for i, b in enumerate(benchmarks, 1) if b.request.priority == "required" or i in protected]
+    preferred = [i for i in range(1, len(benchmarks) + 1) if i not in required]
+    active = required.copy()
+    result = _search(pokemon, [benchmarks[i - 1] for i in active], natures)
+    evaluations = result["candidates_evaluated"]
+    result.update(current=current, protected_indices=protected, required_indices=required)
+    if not result["verified"]:
+        return result
+
+    for index in preferred:
+        trial = _search(pokemon, [benchmarks[i - 1] for i in [*active, index]], natures)
+        evaluations += trial["candidates_evaluated"]
+        if trial["verified"]:
+            result = trial
+            active.append(index)
+
+    candidates = result["candidates"]
+    for candidate in candidates:
+        final = verify_benchmarks(candidate.pop("_build"), benchmarks)
+        after = {i for i, row in enumerate(final["benchmarks"], 1) if row["passed"]}
+        candidate.update(
+            benchmarks=final["benchmarks"], all_goals_met=final["verified"],
+            preferred_passed=len(after.intersection(preferred)),
+            gained_indices=sorted(after - before), lost_indices=sorted(before - after),
+        )
+    result.update(
+        current=current, protected_indices=protected, required_indices=required,
+        preferred_indices=preferred, accepted_indices=sorted(active), candidates_evaluated=evaluations,
+        tradeoff_note="Verified means all required and previously passing protected goals passed. "
+        "Optional goals are attempted in input order. Check all_goals_met and lost_indices. Indices start at 1.",
+    )
+    return result
+
+
+def _search(
+    pokemon: PokemonBuild, benchmarks: list[ResolvedBenchmark], natures: list[Nature] | None
+) -> dict[str, Any]:
     """Find low-investment candidates then offer verified offense/bulk variants.
 
     Enumerates HP and the minimum independently satisfying offensive/speed and
@@ -80,12 +121,21 @@ def recommend_verified_candidates(
     values = list(range(33)) if champions else list(range(0, 253, 4))
     cap, budget = (32, 66) if champions else (252, 508)
     offense = "attack" if pokemon.base_stats.attack >= pokemon.base_stats.special_attack else "special_attack"
+    # Infer offense from requested KO moves when they point to one attacking stat.
+    attacks = {b.move.category for b in benchmarks if b.request.kind == "ko" and b.move is not None}
+    if attacks == {MoveCategory.SPECIAL}:
+        offense = "special_attack"
+    elif attacks == {MoveCategory.PHYSICAL}:
+        offense = "attack"
     chosen_natures = natures or list(dict.fromkeys([
         pokemon.nature, Nature.ADAMANT if offense == "attack" else Nature.MODEST,
         Nature.JOLLY if offense == "attack" else Nature.TIMID,
         Nature.IMPISH if offense == "attack" else Nature.BOLD,
         Nature.CAREFUL if offense == "attack" else Nature.CALM,
     ]))
+    if champions and not natures and len(attacks) > 1:
+        chosen_natures = list(dict.fromkeys([*chosen_natures, Nature.SERIOUS, Nature.NAIVE, Nature.HASTY,
+                                            Nature.LONELY, Nature.NAUGHTY, Nature.MILD, Nature.RASH]))
     candidates: list[PokemonBuild] = []
     evaluations = 0
 
@@ -124,11 +174,13 @@ def recommend_verified_candidates(
                 break
         if not possible:
             continue
-        for hp in values:
+        for hp in values if any(b.request.kind != "outspeed" for b in benchmarks) else [0]:
             allocation = mandatory | {"hp": hp}
             if sum(allocation.values()) > budget:
                 break
             for stat in ("defense", "special_defense"):
+                if not groups[stat]:
+                    continue
                 for investment in values:
                     trial = allocation | {stat: investment}
                     if sum(trial.values()) > budget:
@@ -178,7 +230,7 @@ def recommend_verified_candidates(
         verified = verify_benchmarks(candidate, benchmarks)
         if not verified["verified"]:
             continue
-        results.append({"purpose": label, **verified,
+        results.append({"_build": candidate, "purpose": label, **verified,
                         "investment": sum(_allocation(candidate).values()), "units": "SP" if champions else "EV",
                         "stat_changes": {stat: verified["stats"][stat] - original_stats[stat] for stat in STATS}})
     return {"verified": True, "candidates": results, "candidates_evaluated": evaluations,

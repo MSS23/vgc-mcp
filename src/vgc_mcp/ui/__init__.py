@@ -1,4 +1,4 @@
-"""MCP Apps UI resources (spec 2026-01-26) for the three render tools.
+"""MCP Apps UI resources (spec 2026-01-26) for the render tools.
 
 Each card is a static HTML5 page shipped as package data. ``bridge.js`` and
 ``base.css`` are inlined at load time; the only network requests are Pokemon
@@ -24,10 +24,11 @@ UI_MIME_TYPE = "text/html;profile=mcp-app"
 # this package that reaches the HTML changes (cards, bridge.js, base.css,
 # i18n_strings.json); tests/test_mcp_apps_v3.py fails until the bump and its
 # recorded hash agree.
-UI_ASSET_VERSION = "v6"
+UI_ASSET_VERSION = "v7"
 
 # card id -> (resource title, description)
 CARDS: dict[str, tuple[str, str]] = {
+    "spread-lab": ("Spread Lab", "Verified optimizer alternatives and matchup matrix."),
     "damage-calc": (
         "Damage calc card",
         "Interactive damage calc: sprites, HP bar, KO badge, 16 rolls, toggles, survival/KO solvers, Speed lock, meta check, 9 languages.",
@@ -53,7 +54,7 @@ RESOURCE_UI_META: dict[str, Any] = {
 
 
 def resource_uri(card: str) -> str:
-    """Versioned card URI, e.g. ``ui://vgc-mcp/damage-calc/v6.html``."""
+    """Versioned card URI, e.g. ``ui://vgc-mcp/damage-calc/v7.html``."""
     return f"ui://vgc-mcp/{card}/{UI_ASSET_VERSION}.html"
 
 

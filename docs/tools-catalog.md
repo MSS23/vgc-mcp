@@ -1,8 +1,8 @@
 # Tool Catalog
 
-Auto-generated from the running server. **212 tools** organized by module.
+Auto-generated from the running server. **216 tools** organized by module.
 
-★ marks the **40 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
+★ marks the **44 core tools** that `/mcp` serves by default. `/mcp/full` (or `VGC_MCP_PROFILE=full`) serves all of them.
 
 To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
@@ -242,14 +242,21 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 - **`list_priority_bracket`** — List all moves at a specific priority bracket.
 - **`list_team_priority_moves`** — List all priority moves available on the current team.
 
+## project_tools  (3 tools)
+
+- **`delete_team_project`** ★ — Permanently delete a named project and all its versions only on explicit request.
+- **`read_team_project`** ★ — List private projects, inspect history, load a snapshot or export it as JSON.
+- **`save_team_project`** ★ — Explicitly save a complete private Showdown team snapshot with notes and goals.
+
 ## readiness_tools  (1 tools)
 
 - **`check_tournament_readiness`** — Comprehensive tournament readiness assessment for a full team of 6.
 
-## render_tools  (3 tools)
+## render_tools  (4 tools)
 
 - **`render_damage_calc`** ★ — Damage calc card (calculate_damage_output engine): 16 rolls, Crit/HH/Screen toggles, editor with pickers. Spreads: Stat Points in Champions,
 - **`render_speed_tiers`** ★ — Speed ladder: Normal, Tailwind (ally Speed x2) and Trick Room views with base/effective Speed, Scarf/Booster/stage/Paralysis tags, ties and 
+- **`render_spread_lab`** ★ — Interactive optimizer, build comparison and matchup matrix for exact Showdown sets. Optimize the first paste and compare up to five more aga
 - **`render_team_card`** ★ — Interactive team card: six slots (species, item, ability, Tera or Mega Stone, nature and EV/SP spread, moves) with the regulation and the sa
 
 ## replay_tools  (1 tools)

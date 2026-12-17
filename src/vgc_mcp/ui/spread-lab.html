@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spread Lab</title>
+<style>
+/*VGC_BASE_CSS*/
+.line {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.line strong {font-size:19px;flex:1}
+#choices button {flex:1 1 100px;min-height:46px;text-transform:capitalize}
+#stats {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;text-align:center}
+#stats div {background:var(--btn-bg);border-radius:8px;padding:8px 0;font-weight:700}
+small {display:block;font-weight:500;color:var(--vgc-fg-2)}
+.scroll {overflow:auto;margin:10px 0}
+table {width:100%;border-spacing:3px;font-size:12px;text-align:left}
+th {max-width:120px;overflow-wrap:anywhere;text-transform:capitalize}
+tr>*:first-child {position:sticky;left:0;background:var(--vgc-bg);min-width:86px}
+td .btn {width:100%;padding:5px;min-height:44px;font-size:13px;white-space:nowrap}
+.pass {color:var(--good-fg);background:var(--good-bg)}
+.fail {color:var(--bad-fg);background:var(--bad-bg)}
+[aria-current=true] {outline:2px solid var(--vgc-fg);outline-offset:1px}
+pre {font:13px/1.5 var(--vgc-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+summary {cursor:pointer;padding:8px 0;font-weight:600}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="topbar"><b>Spread Lab</b><span id="sync-badge" class="sync-badge"></span><span id="language"></span></div>
+  <div id="live" class="sr-only" role="status" aria-live="polite"></div>
+  <div id="waiting">Loading benchmarks…</div>
+  <main hidden>
+    <div class="line" id="choices"></div>
+    <div class="line" id="subject"></div>
+    <div id="stats"></div>
+    <div class="small muted">Stat changes from the original build</div>
+    <div class="scroll"><table id="matrix" aria-label="Matchup matrix"></table></div>
+    <div id="focus"></div>
+    <details><summary>Matchup details</summary><pre id="opponent"></pre></details>
+    <div class="line"><strong>Showdown</strong><button class="btn" id="copy"></button></div>
+    <pre id="paste"></pre><div id="fallback"></div>
+    <p class="small muted" id="note"></p>
+  </main>
+</div>
+<script>
+/*VGC_BRIDGE_JS*/
+(function(){
+  const A=window.VGCApp, el=A.el, $=id=>document.getElementById(id);
+  let model, selected=0, goal=0;
+  const label=b=>b.purpose.replace(/_/g," ");
+  const signed=n=>n>0?"+"+n:String(n);
+  const odds=r=>r.kind==="outspeed"?signed(r.margin):Number(r.actual_probability.toFixed(2))+"%";
+  const title=r=>r.kind+" · "+r.opponent.replace(/-/g," ");
+  function choose(i,j){
+    selected=i; goal=j; show(); A.announce($("focus").textContent);
+    const b=model.builds[i];
+    A.trackSync(A.updateModelContext("Selected "+label(b)+" in Spread Lab.",{showdown_paste:b.showdown_paste,benchmark:b.benchmarks[j]}));
+  }
+  function show(){
+    const b=model.builds[selected], r=b.benchmarks[goal], base=model.builds[0];
+    $("choices").querySelectorAll("button").forEach((button,i)=>button.setAttribute("aria-pressed",i===selected));
+    $("matrix").querySelectorAll("td button").forEach(button=>button.setAttribute("aria-current",button.id==="cell-"+selected+"-"+goal));
+    $("subject").replaceChildren(A.sprite(b.name,b.sprite_urls || [],[],true),el("strong","",b.name.replace(/-/g," ")),
+      el("span","badge",b.benchmarks.filter(x=>x.passed).length+"/"+b.benchmarks.length+" passed"));
+    A.clear($("stats"));
+    ["hp","attack","defense","special_attack","special_defense","speed"].forEach((stat,i)=>{
+      const box=el("div"), n=b.stats[stat], delta=n-base.stats[stat];
+      box.append(el("small","",["HP","Atk","Def","SpA","SpD","Spe"][i]),String(n),el("small","",delta?signed(delta):"—"));
+      $("stats").append(box);
+    });
+    const description=r.kind==="outspeed"?r.speed+" vs "+r.opponent_speed+" Speed":
+      r.move+" · "+r.damage+" "+A.t("damage")+" · "+r.actual_probability+"% / "+r.required_probability+"% target";
+    $("focus").replaceChildren(el("b","",title(r)),el("div","",description),el("small","","Original "+odds(base.benchmarks[goal])+" → "+odds(r)));
+    $("opponent").textContent=r.opponent_showdown_paste+"\n"+r.source.kind+"\n"+JSON.stringify(r.conditions||{},null,2);
+    $("paste").textContent=b.showdown_paste;
+    $("copy").textContent=A.t("copy_paste");
+    A.clear($("fallback"));
+  }
+  $("language").append(A.langSelect("lang",code=>{A.setLang(code);if(model)show();}));
+  $("copy").onclick=()=>A.copyText($("paste").textContent,$("fallback")).then(status=>{
+    if(status==="copied") $("copy").textContent=A.t("copied");
+  });
+  A.start({
+    onResult:function(data){
+      if(!data || !data.builds)return;
+      model=data;selected=goal=0;
+      A.setLang(data.lang || "en");
+      $("waiting").hidden=true;document.querySelector("main").hidden=false;
+      $("note").textContent="✓ Meets target · × Misses target. Speed shows the margin. Odds assume the chosen move lands. "+data.note;
+      const header=el("tr"); header.append(el("th","","Target"));
+      $("matrix").replaceChildren(header); A.clear($("choices"));
+      data.builds.forEach((b,i)=>{
+        const button=el("button","btn",label(b)+(b.units?" · "+b.investment+" "+b.units:""));
+        button.onclick=()=>choose(i,goal);$("choices").append(button);
+        header.append(el("th","",label(b)));
+      });
+      data.builds[0].benchmarks.forEach((r,j)=>{
+        const row=el("tr"), head=el("th","",title(r));
+        head.append(el("small","",[r.move,data.goals[j].priority].filter(Boolean).join(" · "))); row.append(head);
+        data.builds.forEach((b,i)=>{
+          const check=b.benchmarks[j], td=el("td"), button=el("button","btn "+(check.passed?"pass":"fail"),(check.passed?"✓ ":"× ")+odds(check));
+          button.id="cell-"+i+"-"+j;
+          button.onclick=()=>choose(i,j);
+          td.append(button); row.append(td);
+        });
+        $("matrix").append(row);
+      });
+      show();
+    },
+    onError:()=>{ $("waiting").textContent=A.t("calc_failed"); },
+    onCancelled:()=>{ $("waiting").textContent=A.t("cancelled"); }
+  });
+})();
+</script>
+</body>
+</html>

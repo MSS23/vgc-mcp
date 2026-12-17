@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0
+
+- Save private, versioned team projects with reusable benchmarks, notes, export and deletion.
+- Compare builds in the interactive Spread Lab, including a matchup matrix and copyable Showdown sets.
+- Require, protect or prefer optimizer goals. See the original results and gained or lost benchmarks.
+- Apply in-battle Speed modifiers for Gyro Ball and Electro Ball.
+- Limit replay fetching to Showdown with a bounded response and no redirects.
+
+
 - Champions optimizers compare natures against the same moves, prioritize final coverage and distinguish survival odds from guaranteed survival.
 
 - Review: bind each HTTP lifespan to its own session managers when multiple apps are constructed.

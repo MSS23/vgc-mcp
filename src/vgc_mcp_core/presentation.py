@@ -19,6 +19,13 @@ COHESIVE MCP WORKFLOWS
 - Use verify_spread_benchmarks to check a proposed final build. Prefer
   recommend_verified_spreads for benchmark-driven alternatives. Report any
   lost stats and the search scope; no candidate does not prove impossibility.
+- Use render_spread_lab for an interactive spread comparison or matchup matrix.
+  For recommendations mark mandatory goals required, existing benchmarks to
+  preserve protect, and optional goals preferred in order. Report misses even
+  on verified builds. A passing survival threshold below 100% can still lose.
+- Only save or delete a named project on explicit request. Use read_team_project
+  to load a snapshot before revising it. Recheck with prepare_team. Project
+  access is configured outside chat. Never request passwords or keys.
 - Ordinary damage probabilities are conditional on a move landing the selected
   number of hits. For questions about misses, Loaded Dice or real move-level KO
   chances, use calculate_move_outcomes with accuracy and random hit counts on.

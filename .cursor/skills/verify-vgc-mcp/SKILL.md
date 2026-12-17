@@ -17,8 +17,8 @@ $V <command> --run <ID>
 `<ID>` names one run, for example `speed-1`. It is also the evidence folder, so pick a new one each time.
 In PowerShell 5.1 the quotes inside JSON arguments get lost: put the JSON in a file and pass `@file` instead.
 
-Not covered here: the stdio entry point (`vgc-mcp`), the built wheel and the other two cards (the local gate smokes the
-wheel and all three cards), and live data (`scripts/verify_production.py`, against a deployed server).
+Not covered here: the stdio entry point (`vgc-mcp`), the built wheel and the other three cards (the local gate smokes the
+wheel and all four cards), and live data (`scripts/verify_production.py`, against a deployed server).
 
 ## Launch
 
@@ -26,7 +26,7 @@ wheel and all three cards), and live data (`scripts/verify_production.py`, again
 
 Needs `.venv` (see "Local gate" in AGENTS.md). It seeds an empty API cache with five species and two moves, starts the
 real HTTP entry point on a free 127.0.0.1 port and opens an MCP session. Ready is the line
-`READY http://127.0.0.1:<port>/mcp  40 tools`, usually within 20 seconds.
+`READY http://127.0.0.1:<port>/mcp  44 tools`, usually within 20 seconds.
 
 - **Seed:** incineroar, flutter-mane, amoonguss, koraidon, rillaboom; moonblast, flare-blitz. The numbers come from
   `tests/test_mcp_apps.py`, the abilities from `verify.py`. To test another species or move, add it there.
