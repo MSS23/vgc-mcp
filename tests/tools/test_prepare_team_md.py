@@ -126,7 +126,7 @@ async def test_md_team_without_sps_uses_limitless_and_effective_speed(mcp):
     assert any("Reg M-C" in line for line in report["source"]["spreads_source_lines"])
 
     # Every set got SPs from the spreads source (or a labelled default), all listed.
-    assert "SPs:" in report["showdown_paste"]
+    assert "EVs:" in report["showdown_paste"]
     filled = [a for a in report["assumptions"] if "no SPs in the paste" in a]
     assert len(filled) == 6
     assert any(a.startswith("Metagross: no SPs in the paste; filled 2/32/0/0/0/32") for a in filled)

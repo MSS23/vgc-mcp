@@ -1,0 +1,9 @@
+Metagross @ Metagrossite
+Ability: Clear Body
+Level: 50
+EVs: 2 HP / 32 Atk / 32 Spe
+Jolly Nature
+- Iron Head
+- Zen Headbutt
+- Stomping Tantrum
+- Protect

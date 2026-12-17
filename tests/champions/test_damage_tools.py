@@ -166,11 +166,11 @@ class TestCalculateDamageOutputChampions:
         assert "187" in res["transparent_output"]
         assert "205" in res["transparent_output"]
         paste = res["attacker_showdown_paste"]
-        assert "SPs:" in paste
-        assert "EVs:" not in paste
+        assert "EVs:" in paste
+        assert "SPs:" not in paste
         assert "32 SpA" in paste and "32 Spe" in paste
         # Defender paste is also SP-scale (no EV line).
-        assert "EVs:" not in res["defender_showdown_paste"]
+        assert "SPs:" not in res["defender_showdown_paste"]
 
     def test_transparent_table_labels_stat_points(self, champions_session):
         tools = _register(_fake_pokeapi(_thunderbolt(), abilities=["Intimidate"]))
@@ -276,7 +276,7 @@ class TestCalculateDamageOutputChampionsDisplayFields:
             use_smogon_spreads=False,
         ))
         assert res["attacker_ev_spread"] == "252 SpA"
-        assert "SPs:" not in res["attacker_ev_spread"]
+        assert "EVs:" not in res["attacker_ev_spread"]
         # No "SP" unit leaks into the analysis text on the mainline path.
         assert " SP " not in res["analysis"]
         assert "0/0/0/252/0/0" in res["condensed_summary"]["attacker_line"]
@@ -375,7 +375,7 @@ class TestFindSurvivalEvsChampions:
         assert 0 <= res["def_sps_needed"] <= 32
         assert res["hp_sps_needed"] + res["def_sps_needed"] <= 66
         # Defender paste is SP-scale: never an EVs line.
-        assert "EVs:" not in res["defender_showdown_paste"]
+        assert "SPs:" not in res["defender_showdown_paste"]
 
     def test_sp_paste_emitted_when_investment_needed(self, champions_session):
         """A heavy super-effective hit forces real SP investment; the paste then
@@ -392,8 +392,8 @@ class TestFindSurvivalEvsChampions:
             use_smogon_spreads=False,
         ))
         if res["achievable"] and (res["hp_sps_needed"] or res["def_sps_needed"]):
-            assert "SPs:" in res["defender_showdown_paste"]
-        assert "EVs:" not in res["defender_showdown_paste"]
+            assert "EVs:" in res["defender_showdown_paste"]
+        assert "SPs:" not in res["defender_showdown_paste"]
 
     def test_mainline_returns_ev_units(self, mainline_session):
         tools = _register(_fake_pokeapi(_close_combat(), abilities=["Rough Skin"]))
@@ -431,7 +431,7 @@ class TestFindKoEvsChampions:
         assert "sps_needed" in res
         assert "evs_needed" not in res
         assert 0 <= res["sps_needed"] <= 32
-        assert "EVs:" not in res["attacker_showdown_paste"]
+        assert "SPs:" not in res["attacker_showdown_paste"]
 
     def test_sp_paste_uses_sps_when_achievable(self, champions_session):
         """When a KO is achievable in a champions session the attacker paste is
@@ -446,9 +446,9 @@ class TestFindKoEvsChampions:
         ))
         assert res["achievable"] is True
         paste = res["attacker_showdown_paste"]
-        assert "EVs:" not in paste
+        assert "SPs:" not in paste
         if res.get("sps_needed"):
-            assert "SPs:" in paste
+            assert "EVs:" in paste
 
     def test_mainline_returns_evs_needed(self, mainline_session):
         tools = _register(_fake_pokeapi(_moonblast(), abilities=["Protosynthesis"]))
@@ -462,4 +462,4 @@ class TestFindKoEvsChampions:
         assert res["achievable"] is True
         assert "evs_needed" in res
         assert "sps_needed" not in res
-        assert "SPs:" not in res["attacker_showdown_paste"]
+        assert "EVs:" not in res["attacker_showdown_paste"]

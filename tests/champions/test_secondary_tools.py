@@ -101,8 +101,8 @@ def _matchup_tm(team_manager):
 
 def _assert_sp_paste(paste: str):
     assert paste is not None
-    assert "SPs:" in paste
-    assert "EVs:" not in paste
+    assert "EVs:" in paste
+    assert "SPs:" not in paste
 
 
 # --- get_pokemon_stats ----------------------------------------------------

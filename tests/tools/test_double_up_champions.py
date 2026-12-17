@@ -95,7 +95,7 @@ async def test_full_profile_uses_all_three_sp_spreads(tool, common):
     assert "hp_evs" not in result["defender_spread"]
     for role, (spread, *_) in zip(ROLES, SETS.values()):
         assert f"{spread} SP" in result["spreads_used"][role]
-    assert "SPs: 18 HP / 23 Def / 1 SpD / 24 Spe" in result["showdown_paste"]
+    assert "EVs: 18 HP / 23 Def / 1 SpD / 24 Spe" in result["showdown_paste"]
     assert result["data_source"] == ({"month": "2026-11"} if common else None)
 
 

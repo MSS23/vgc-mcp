@@ -159,8 +159,8 @@ class TestAnalyzeSpreadVsThreatsMoveFetch:
         # Champions subject stays SP-scale.
         assert res["spread"]["format_system"] == "champions"
         assert all(0 <= v <= 32 for v in res["spread"]["sps"].values())
-        assert "SPs:" in res["showdown_paste"]
-        assert "EVs:" not in res["showdown_paste"]
+        assert "EVs:" in res["showdown_paste"]
+        assert "SPs:" not in res["showdown_paste"]
 
     def test_resolvable_moves_used_unresolvable_skipped(self, mainline_session):
         # Assert the normalize path actually resolved the concatenated keys and

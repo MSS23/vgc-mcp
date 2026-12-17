@@ -84,16 +84,16 @@ async def test_sps_honoured_under_md(session, monkeypatch):
     result = await calc(monkeypatch, smogon_spread=REG_F_SPREAD, attacker_nature="modest",
                         attacker_sps="0/0/0/32/2/32", defender_sps="32/0/2/0/32/0")
     assert result["format_system"] == "champions"
-    assert "SPs: 32 SpA / 2 SpD / 32 Spe" in result["attacker_showdown_paste"]
-    assert "SPs: 32 HP / 2 Def / 32 SpD" in result["defender_showdown_paste"]
-    assert "EVs:" not in result["attacker_showdown_paste"]
+    assert "EVs: 32 SpA / 2 SpD / 32 Spe" in result["attacker_showdown_paste"]
+    assert "EVs: 32 HP / 2 Def / 32 SpD" in result["defender_showdown_paste"]
+    assert "SPs:" not in result["attacker_showdown_paste"]
 
 
 async def test_sps_honoured_when_session_reg_lacks_the_species(session, monkeypatch):
     session.set_session_regulation("reg_mc_champs")  # Heatran is not on M-C
     result = await calc(monkeypatch, attacker_nature="modest", attacker_sps="0/0/0/32/2/32")
     assert result["format_system"] == "champions"
-    assert "SPs: 32 SpA / 2 SpD / 32 Spe" in result["attacker_showdown_paste"]
+    assert "EVs: 32 SpA / 2 SpD / 32 Spe" in result["attacker_showdown_paste"]
     assert any("not legal in reg_mc_champs" in n for n in result["champions_notices"])
 
 
@@ -101,8 +101,8 @@ async def test_no_champions_usage_gives_zero_sp_not_reg_f_evs(session, monkeypat
     session.set_session_regulation("reg_md_champs")
     result = await calc(monkeypatch, smogon_spread=REG_F_SPREAD)
     assert result["format_system"] == "champions"
-    assert "EVs:" not in result["defender_showdown_paste"]
-    assert "SPs:" not in result["defender_showdown_paste"]  # all zero: no SP line
+    assert "SPs:" not in result["defender_showdown_paste"]
+    assert "EVs:" not in result["defender_showdown_paste"]  # all zero: no SP line
     assert any("No Champions usage data yet for heatran" in n for n in result["champions_notices"])
 
 

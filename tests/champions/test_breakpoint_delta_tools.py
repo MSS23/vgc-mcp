@@ -137,7 +137,7 @@ def main_delta(monkeypatch):
 
 def _assert_sp_paste(paste: str):
     assert paste is not None
-    assert "EVs:" not in paste
+    assert "SPs:" not in paste
     assert "252" not in paste
     assert "508" not in paste
     # An SP paste with any nonzero stat carries an 'SPs:' line; a fully-zero
@@ -269,7 +269,7 @@ class TestCompareBuildChangesChampions:
         _assert_sp_paste(r["before_showdown_paste"])
         _assert_sp_paste(r["after_showdown_paste"])
         # The 32-SpA 'after' build must carry a real SPs: line and stay in caps.
-        assert "SPs:" in r["after_showdown_paste"]
+        assert "EVs:" in r["after_showdown_paste"]
         assert "32" in r["after_showdown_paste"]
 
     async def test_evs_key_accepted_as_sp(self, champ_delta):
@@ -285,7 +285,7 @@ class TestCompareBuildChangesChampions:
         )
         assert r["format_system"] == "champions"
         _assert_sp_paste(r["after_showdown_paste"])
-        assert "SPs:" in r["after_showdown_paste"]
+        assert "EVs:" in r["after_showdown_paste"]
 
     async def test_defender_mode_sp_deltas(self, champ_delta):
         r = await champ_delta.call_tool(

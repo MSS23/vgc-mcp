@@ -124,8 +124,8 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 
 ## import_export_tools  (4 tools)
 
-- **`export_pokemon_to_paste`** — Export a single Pokemon from the team to Showdown paste format.
-- **`export_team_to_paste`** ★ — Export the current team to Showdown paste format.
+- **`export_pokemon_to_paste`** — Export a single Pokemon from the team in team-sheet (Showdown paste) format.
+- **`export_team_to_paste`** ★ — Export the current team in tournament team-sheet (Showdown paste) format.
 - **`import_showdown_pokemon`** — Parse a single Pokemon from Showdown paste format and optionally add it to the team.
 - **`import_showdown_team`** ★ — Parse a full team from Showdown paste format and add each Pokemon to the team.
 

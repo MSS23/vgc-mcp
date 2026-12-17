@@ -60,8 +60,8 @@ async def test_champions_top_level_spread_is_sp_scale():
     assert spread["total"] <= 66, f"SP total {spread['total']} exceeds 66"
 
     # Primary paste must be the SP paste.
-    assert "SPs:" in r["showdown_paste"]
-    assert "EVs:" not in r["showdown_paste"]
+    assert "EVs:" in r["showdown_paste"]
+    assert "SPs:" not in r["showdown_paste"]
 
     # The EV-scale paste must NOT masquerade as the primary answer.
     assert "mainline_showdown_paste" not in r
@@ -77,7 +77,7 @@ async def test_champions_top_level_spread_is_sp_scale():
         if k not in ("ev_equivalent_showdown_paste", "champions")
     }
     blob = json.dumps(primary)
-    assert "EVs:" not in blob
+    assert "SPs:" not in blob
 
 
 @pytest.mark.asyncio
@@ -89,7 +89,7 @@ async def test_champions_block_still_correct():
     )
     champ = r["champions"]
     assert champ["format_system"] == "champions"
-    assert "SPs:" in champ["showdown_paste"]
+    assert "EVs:" in champ["showdown_paste"]
     assert champ["spread_sps"]["total"] <= 66
     # Top-level spread mirrors the champions SP allocation.
     for stat in _SP_STATS:

@@ -85,8 +85,8 @@ class TestExportSPs:
             nature="Adamant",
             moves=["Earthquake", "Dragon Claw", "Stone Edge", "U-turn"],
         )
-        assert "SPs: 4 HP / 32 Atk / 30 Spe" in out
-        assert "EVs:" not in out  # SPs replaces EVs
+        assert "EVs: 4 HP / 32 Atk / 30 Spe" in out
+        assert "SPs:" not in out  # SPs replaces EVs
 
     def test_mainline_export_unchanged(self):
         out = export_pokemon_to_showdown(
@@ -109,8 +109,8 @@ class TestExportSPs:
             sps={"hp": 4, "atk": 32, "spe": 30},
             nature="Adamant",
         )
-        assert "SPs:" in out
-        assert "EVs:" not in out
+        assert "EVs:" in out
+        assert "SPs:" not in out
 
 
 def _make_build(name, **kwargs):
@@ -225,12 +225,12 @@ class TestParsedToPokemonBuild:
         assert build.evs == EVSpread()
 
         out = pokemon_build_to_showdown(build)
-        assert out.splitlines()[0].startswith("Charizard-Mega-Y")
-        assert "SPs: 4 HP / 32 SpA / 30 Spe" in out
-        assert "EVs:" not in out
+        assert out.splitlines()[0].startswith("Charizard @ Charizardite Y")
+        assert "EVs: 4 HP / 32 SpA / 30 Spe" in out
+        assert "SPs:" not in out
 
         reparsed = parse_showdown_pokemon(out)
-        assert reparsed.sps == {
+        assert reparsed.evs == {
             "hp": 4, "atk": 0, "def": 0, "spa": 32, "spd": 0, "spe": 30,
         }
 

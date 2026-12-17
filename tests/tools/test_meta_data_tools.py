@@ -257,7 +257,7 @@ async def test_optimise_spread_labels_every_opponent_assumed(md_session):
         assert opp["damage_pct"].endswith("%")
     sps = result["recommended_sps"]
     assert max(sps.values()) <= 32 and sum(sps.values()) <= 66
-    assert "SPs:" in result["showdown_paste"]
+    assert "EVs:" in result["showdown_paste"]
     assert result["data_source"]["type"] == "limitless"
     assert result["source_line"].startswith("Source: Limitless VGC")
 

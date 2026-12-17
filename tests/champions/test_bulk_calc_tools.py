@@ -121,8 +121,8 @@ class TestBulkOffensiveCalcsChampions:
         ))
         assert "error" not in res
         paste = res["attacker"]["attacker_showdown_paste"]
-        assert "SPs:" in paste
-        assert "EVs:" not in paste
+        assert "EVs:" in paste
+        assert "SPs:" not in paste
         assert "32 SpA" in paste and "32 Spe" in paste
         assert res["attacker"]["format_system"] == "champions"
         # The reported spread string is SP-scale, not 0/0/0/0 from empty EVs.

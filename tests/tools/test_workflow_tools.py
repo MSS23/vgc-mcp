@@ -508,7 +508,7 @@ class TestPasteChecks:
         fns, team_manager = _garchomp_tools()
         result = await fns["full_team_check"](paste=GARCHOMP_SP_PASTE)
 
-        assert result["pokemon"] == ["garchomp"]
+        assert result["pokemon"] == ["garchomp-mega-z"]
         assert result["legality"]["valid"] is True, result
         assert result["legality"]["regulation"] == live_champions_code
         assert team_manager.size == 0  # a paste check never loads the team

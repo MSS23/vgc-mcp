@@ -2,8 +2,8 @@
 
 These call the ACTUAL registered MCP tools (via FastMCP.call_tool) rather than
 the pure showdown helpers, to lock in that a Champions SPs paste imports as a
-``format_system='champions'`` build and exports an ``SPs:`` line — not a 0-EV
-mainline build (which produced Flutter Mane SpA 155 / Spe 170 instead of
+``format_system='champions'`` build and exports its Stat Points (on an ``EVs:``
+line by default, ``SPs:`` on request) — not a 0-EV mainline build (which produced Flutter Mane SpA 155 / Spe 170 instead of
 187/205 before the fix).
 """
 
@@ -151,9 +151,9 @@ class TestExportChampions:
         )
         out = _result(await mcp.call_tool("export_pokemon_to_paste", {"slot": 1}))
         paste = out["paste"]
-        assert "SPs: 2 HP / 32 SpA / 32 Spe" in paste
-        assert "EVs:" not in paste
-        assert paste.splitlines()[0].startswith("Manectric-Mega")
+        assert "EVs: 2 HP / 32 SpA / 32 Spe" in paste
+        assert "SPs:" not in paste
+        assert paste.splitlines()[0].startswith("Manectric @ Manectite")
 
     @pytest.mark.asyncio
     async def test_export_team_emits_sps_line(self):
@@ -166,9 +166,9 @@ class TestExportChampions:
         )
         out = _result(await mcp.call_tool("export_team_to_paste", {}))
         paste = out["paste"]
-        assert "SPs: 2 HP / 32 SpA / 32 Spe" in paste
-        assert "EVs:" not in paste
-        assert "Manectric-Mega" in paste.splitlines()[0]
+        assert "EVs: 2 HP / 32 SpA / 32 Spe" in paste
+        assert "SPs:" not in paste
+        assert "Manectric @ Manectite" in paste.splitlines()[0]
 
     @pytest.mark.asyncio
     async def test_champions_round_trips_through_tools(self):

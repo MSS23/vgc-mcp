@@ -31,7 +31,7 @@ Jolly Nature
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Optional
+from typing import Any, Optional
 
 import pydantic
 
@@ -143,6 +143,7 @@ class ParsedPokemon:
     happiness: int = 255
     pokeball: Optional[str] = None
     hidden_power_type: Optional[str] = None
+    base_ability: Optional[str] = None  # set by normalize_mega_paste
 
 
 # Stat name mappings
@@ -364,6 +365,168 @@ def parse_showdown_team(paste: str) -> list[ParsedPokemon]:
     return team
 
 
+class PasteFormatError(ValueError):
+    """A set that cannot be written as a legal team-sheet paste."""
+
+
+# Team sheets list the Pokemon before it Mega Evolves. These base names differ
+# from the Mega form's stem.
+_MEGA_BASE_NAMES = {"floette": "Floette-Eternal", "meowstic-male": "Meowstic", "meowstic-female": "Meowstic-F"}
+# Paste spellings of a species whose Mega form is keyed by another stem.
+_MEGA_FORM_STEMS = {"meowstic": "meowstic-male", "meowstic-m": "meowstic-male", "meowstic-f": "meowstic-female"}
+# shortcut: a Mega form given with no base ability gets the species' first
+# listed ability, except here where the standard pick is another one. Upgrade
+# to usage data if players report a wrong default.
+_DEFAULT_BASE_ABILITY = {"raichu": "lightning-rod"}
+DEFAULT_STAT_LABEL = "EVs"
+
+
+def _title(name: str) -> str:
+    return name.replace("-", " ").title()
+
+
+def tournament_identity(
+    species: str, item: Optional[str], ability: Optional[str]
+) -> tuple[str, Optional[str], Optional[str]]:
+    """Species, item and ability as a team sheet lists them: base species holding its Mega Stone.
+
+    Raises PasteFormatError when a Mega form has no known stone or a stone sits on the wrong species.
+    """
+    from ..calc.mega_evolution import (
+        MEGA_STONE_SPECIES,
+        _norm_item,
+        get_mega_ability,
+        is_mega_stone,
+        mega_stone_for_form,
+    )
+    from ..data.abilities import species_abilities
+    from ..utils.normalize import normalize_ability
+
+    key = re.sub(r"[\s_]+", "-", species.strip().lower())
+    held = _norm_item(item) if item and is_mega_stone(item) else None
+    suffix = ""
+    if key.startswith("mega-") or "-mega" in key:
+        stone = mega_stone_for_form(key)
+        if stone is None:
+            raise PasteFormatError(f"No Mega Stone is known for {species}, so it cannot be written on a team sheet.")
+        if key.startswith("mega-"):
+            base = re.sub(r"-[xyz]$", "", key[5:])
+        else:
+            base = key.partition("-mega")[0]
+        if held and held != stone:
+            raise PasteFormatError(f"{_title(held)} does not Mega Evolve {species}; it needs {_title(stone)}.")
+        mega_key, item = key, _title(stone)
+    elif held:
+        stem = held[:-2] if held[-2:] in ("-x", "-y", "-z") else held
+        suffix = held[len(stem):]
+        base = MEGA_STONE_SPECIES.get(stem, "")
+        if not base:
+            return species, item, ability  # a stone this server has no data for: leave the set as given
+        if key != base and not key.startswith(base + "-"):
+            raise PasteFormatError(f"{item} does not belong on {species}; it Mega Evolves {_title(base)}.")
+        base, mega_key = key, f"{base}-mega{suffix}"
+    else:
+        return species, item, ability
+    mega_ability = get_mega_ability(mega_key)
+    if not ability or (mega_ability and normalize_ability(ability) == normalize_ability(mega_ability)):
+        listed = species_abilities(base) or species_abilities(base.split("-")[0])
+        chosen = _DEFAULT_BASE_ABILITY.get(base) or (listed[0] if listed else None)
+        ability = _title(chosen) if chosen else None
+    species = _MEGA_BASE_NAMES.get(base) or format_showdown_species(base)
+    if "mega" in species.lower().split("-"):
+        raise PasteFormatError(f"{species} is still a Mega form name; team sheets need the base species.")
+    return species, item, ability
+
+
+def normalize_mega_paste(parsed: ParsedPokemon) -> ParsedPokemon:
+    """One internal shape for both ways of writing a Mega: Mega form name, stone, Mega ability.
+
+    "Raichu @ Raichunite Y" and "Raichu-Mega-Y" give the same set. An ability typed
+    for the base species is kept in ``base_ability``. Sets that are not a known Mega
+    come back unchanged. Raises PasteFormatError for a stone on the wrong species.
+    """
+    from ..calc.mega_evolution import (
+        MEGA_STONE_SPECIES,
+        _norm_item,
+        get_mega_ability,
+        is_mega_stone,
+        mega_stone_for_form,
+    )
+    from ..utils.normalize import normalize_ability
+
+    key = re.sub(r"[\s_]+", "-", parsed.species.strip().lower())
+    held = _norm_item(parsed.item) if parsed.item and is_mega_stone(parsed.item) else None
+    item = parsed.item
+    form: Optional[str]
+    if key.startswith("mega-") or "-mega" in key:
+        form = key
+        if key.startswith("mega-"):
+            rest = key[5:]
+            tail = rest[-2:] if rest[-2:] in ("-x", "-y", "-z") else ""
+            form = f"{rest[:len(rest) - len(tail)]}-mega{tail}"
+        stone = mega_stone_for_form(form)
+        if held and stone and held != stone:
+            raise PasteFormatError(
+                f"{_title(held)} does not Mega Evolve {parsed.species}; it needs {_title(stone)}."
+            )
+        if not item and stone:
+            item = _title(stone)
+    elif held:
+        stem = held[:-2] if held[-2:] in ("-x", "-y", "-z") else held
+        suffix = held[len(stem):]
+        base = MEGA_STONE_SPECIES.get(stem, "")
+        if not base:
+            return parsed  # a stone this server has no data for
+        if key != base and not key.startswith(base + "-"):
+            raise PasteFormatError(
+                f"{parsed.item} does not belong on {parsed.species}; it Mega Evolves {_title(base)}."
+            )
+        # Form-qualified Megas ("tatsugiri-curly-mega") first, then the plain one.
+        stem = _MEGA_FORM_STEMS.get(key, key)
+        form = next((f for f in (f"{stem}-mega{suffix}", f"{base}-mega{suffix}") if get_mega_ability(f)), None)
+    else:
+        return parsed
+    mega_ability = get_mega_ability(form) if form else None
+    if not form or mega_ability is None:
+        return parsed
+    typed = parsed.ability
+    is_base = bool(typed) and normalize_ability(typed or "") != normalize_ability(mega_ability)
+    changed = replace(
+        parsed,
+        species=form,
+        item=item,
+        ability=mega_ability,
+        base_ability=typed if is_base else parsed.base_ability,
+    )
+    return parsed if changed == parsed else changed
+
+
+async def resolve_paste_pokemon(pokeapi: Any, parsed: ParsedPokemon) -> tuple[ParsedPokemon, str, Any, list[str]]:
+    """Normalise a parsed set and fetch its data: (set, API species name, base stats, types).
+
+    A Mega form the data source lacks falls back to the set exactly as given.
+    """
+    normalized = normalize_mega_paste(parsed)
+    try:
+        name = normalized.species.lower().replace(" ", "-")
+        return normalized, name, await pokeapi.get_base_stats(name), await pokeapi.get_pokemon_types(name)
+    except Exception:
+        if normalized is parsed:
+            raise
+    name = parsed.species.lower().replace(" ", "-")
+    return parsed, name, await pokeapi.get_base_stats(name), await pokeapi.get_pokemon_types(name)
+
+
+def mega_stone_warnings(items: list[Optional[str]]) -> list[str]:
+    """Warn when two or more held items are Mega Stones."""
+    from ..calc.mega_evolution import is_mega_stone
+
+    count = sum(1 for item in items if is_mega_stone(item))
+    if count < 2:
+        return []
+    return [f"{count} Pokemon hold a Mega Stone; only one can Mega Evolve per battle."]
+
+
 def export_pokemon_to_showdown(
     species: str,
     nickname: Optional[str] = None,
@@ -378,9 +541,15 @@ def export_pokemon_to_showdown(
     nature: str = "Serious",
     moves: Optional[list] = None,
     sps: Optional[dict] = None,
+    stat_label: Optional[str] = None,
+    as_given: bool = False,
 ) -> str:
     """
-    Export a Pokemon to Showdown paste format.
+    Export a Pokemon to Showdown paste format, as a tournament team sheet reads it.
+
+    A Mega form is written as its base species holding the Mega Stone, with the
+    base ability. Champions Stat Points go on an "EVs:" line unless
+    stat_label is "SPs".
 
     Args:
         species: Pokemon species name
@@ -395,11 +564,17 @@ def export_pokemon_to_showdown(
         ivs: IV spread dict
         nature: Nature name
         moves: List of move names
+        as_given: Skip the team-sheet rewrite of species, item and ability
 
     Returns:
         Showdown paste format string
     """
     lines = []
+    if not as_given:
+        species, item, ability = tournament_identity(species, item, ability)
+    label = stat_label or DEFAULT_STAT_LABEL
+    if label not in ("EVs", "SPs"):
+        raise PasteFormatError('stat_label must be "EVs" or "SPs"')
 
     # First line: [Nickname (]Species[)] [(Gender)] [@ Item]
     first_line = ""
@@ -421,9 +596,8 @@ def export_pokemon_to_showdown(
     if ability:
         lines.append(f"Ability: {ability}")
 
-    # Level (only if not 50)
-    if level != 50:
-        lines.append(f"Level: {level}")
+    # Team sheets always state the level.
+    lines.append(f"Level: {level}")
 
     # Shiny
     if shiny:
@@ -440,7 +614,7 @@ def export_pokemon_to_showdown(
             if sps.get(stat, 0) > 0:
                 sp_parts.append(f"{sps[stat]} {STAT_EXPORT_NAMES[stat]}")
         if sp_parts:
-            lines.append(f"SPs: {' / '.join(sp_parts)}")
+            lines.append(f"{label}: {' / '.join(sp_parts)}")
     elif evs:
         ev_parts = []
         for stat in ["hp", "atk", "def", "spa", "spd", "spe"]:
@@ -706,6 +880,7 @@ def parsed_to_pokemon_build(
         "level": parsed.level,
         "item": parsed.item,
         "ability": parsed.ability,
+        "base_ability": parsed.base_ability,
         "tera_type": parsed.tera_type,
         "moves": list(parsed.moves),
     }
@@ -735,16 +910,23 @@ def parsed_to_nature(parsed: ParsedPokemon) -> Nature:
         return Nature.SERIOUS
 
 
-def pokemon_build_to_showdown(pokemon: PokemonBuild) -> str:
+def pokemon_build_to_showdown(pokemon: PokemonBuild, stat_label: Optional[str] = None, strict: bool = False) -> str:
     """
     Convert a PokemonBuild model to Showdown paste format.
 
     Args:
         pokemon: PokemonBuild instance
+        stat_label: "EVs" (default) or "SPs" for the Champions Stat Point line
+        strict: Raise PasteFormatError for a Mega form with no known Mega Stone
+            (the export tools). Otherwise such a set is written as given, so a
+            calc result still carries a paste.
 
     Returns:
         Showdown paste format string
     """
+    from ..calc.mega_evolution import get_mega_ability, is_mega_stone, mega_stone_for_form
+    from ..utils.normalize import normalize_ability
+
     # Convert PokemonBuild to dict format for export_pokemon_to_showdown.
     # Preserve hyphenated form suffixes (e.g. "Urshifu-Rapid-Strike").
     species = format_showdown_species(pokemon.name)
@@ -790,7 +972,20 @@ def pokemon_build_to_showdown(pokemon: PokemonBuild) -> str:
     item = pokemon.item.replace("-", " ").title() if pokemon.item else None
 
     # Convert ability name
-    ability = pokemon.ability.replace("-", " ").title() if pokemon.ability else None
+    # A base ability typed on import is written back; the Mega's own is not sheet-legal.
+    # An ability changed since import wins over the stored base ability.
+    mega_ability = get_mega_ability(pokemon.name)
+    is_mega_own = bool(mega_ability) and normalize_ability(pokemon.ability or "") == normalize_ability(mega_ability or "")
+    sheet_ability = (pokemon.base_ability if is_mega_own else None) or pokemon.ability
+
+    # A Mega form with no Mega Stone in the data has no team-sheet spelling.
+    stoneless = bool(mega_ability) and mega_stone_for_form(pokemon.name) is None and not is_mega_stone(pokemon.item)
+    if stoneless and strict and pokemon.name.lower() == "rayquaza-mega":
+        # Rayquaza Mega Evolves by knowing Dragon Ascent, so its sheet names the base species.
+        species, stoneless = "Rayquaza", False
+        if is_mega_own and not pokemon.base_ability:
+            sheet_ability = "air-lock"
+    ability = sheet_ability.replace("-", " ").title() if sheet_ability else None
 
     # Convert tera type
     tera_type = pokemon.tera_type.replace("-", " ").title() if pokemon.tera_type else None
@@ -809,4 +1004,6 @@ def pokemon_build_to_showdown(pokemon: PokemonBuild) -> str:
         ivs=ivs_dict if ivs_dict else None,
         nature=nature,
         moves=pokemon.moves if pokemon.moves else None,
+        stat_label=stat_label,
+        as_given=stoneless and not strict,
     )

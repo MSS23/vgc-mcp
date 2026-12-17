@@ -1,6 +1,6 @@
 """MCP tools for importing/exporting Pokemon Showdown format."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -8,15 +8,26 @@ from pydantic import Field
 
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
 from vgc_mcp_core.formats.showdown import (
+    PasteFormatError,
     ShowdownParseError,
     has_sp_spread,
+    mega_stone_warnings,
     parse_showdown_pokemon,
     parse_showdown_team,
     parsed_to_pokemon_build,
     pokemon_build_to_showdown,
+    resolve_paste_pokemon,
 )
 from vgc_mcp_core.team.manager import TeamManager
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
+
+STAT_LABEL = Annotated[
+    Literal["EVs", "SPs"],
+    Field(
+        description="Label for the stat line. Champions Stat Points are written under 'EVs:' by default, "
+        "as tournament sheets expect; 'SPs' for sites that want that label."
+    ),
+]
 
 
 def register_import_export_tools(
@@ -58,13 +69,11 @@ def register_import_export_tools(
         try:
             parsed = parse_showdown_pokemon(paste)
 
-            # Normalize species name for API
-            species_name = parsed.species.lower().replace(" ", "-")
-
-            # Fetch base stats from API
+            # Both Mega styles become one set, then base stats come from the API
             try:
-                base_stats = await pokeapi.get_base_stats(species_name)
-                types = await pokeapi.get_pokemon_types(species_name)
+                parsed, species_name, base_stats, types = await resolve_paste_pokemon(pokeapi, parsed)
+            except PasteFormatError as e:
+                return error_response(ErrorCodes.INVALID_PARAMETER, str(e))
             except Exception as e:
                 return error_response(ErrorCodes.API_ERROR, f'Could not fetch Pokemon data: {e}', parsed={'species': parsed.species, 'nickname': parsed.nickname})
 
@@ -184,11 +193,8 @@ def register_import_export_tools(
             failed_count = 0
 
             for parsed in parsed_team:
-                species_name = parsed.species.lower().replace(" ", "-")
-
                 try:
-                    base_stats = await pokeapi.get_base_stats(species_name)
-                    types = await pokeapi.get_pokemon_types(species_name)
+                    parsed, species_name, base_stats, types = await resolve_paste_pokemon(pokeapi, parsed)
 
                     # Format-aware: SPs paste -> champions+sps, EVs -> mainline+evs.
                     pokemon = parsed_to_pokemon_build(
@@ -245,29 +251,35 @@ def register_import_export_tools(
             openWorldHint=False,
         ),
     )
-    async def export_team_to_paste() -> dict:
-        """Export the current team to Showdown paste format.
+    async def export_team_to_paste(
+        stat_label: STAT_LABEL = "EVs",
+    ) -> dict:
+        """Export the current team in tournament team-sheet (Showdown paste) format.
 
-        Returns paste text ready to import into Pokemon Showdown's teambuilder
-        (Champions builds emit 'SPs:' lines automatically).
+        A Mega is written as its base species holding the Mega Stone. Champions
+        Stat Points go under 'EVs:' unless stat_label is 'SPs'. `warnings` flags
+        a team with two or more Mega Stones.
         """
         try:
             if team_manager.size == 0:
                 return error_response(ErrorCodes.EMPTY_TEAM, 'No Pokemon on team to export')
 
-            # Delegate per-slot to the format-aware exporter (emits 'SPs:' for
-            # champions builds and hyphenated Showdown species).
+            # Delegate per-slot to the format-aware exporter (team-sheet identity
+            # and hyphenated Showdown species).
             paste = "\n\n".join(
-                pokemon_build_to_showdown(slot.pokemon)
+                pokemon_build_to_showdown(slot.pokemon, stat_label, strict=True)
                 for slot in team_manager.team.slots
             )
 
             return {
                 "success": True,
                 "team_size": team_manager.size,
-                "paste": paste
+                "paste": paste,
+                "warnings": mega_stone_warnings([slot.pokemon.item for slot in team_manager.team.slots]),
             }
 
+        except PasteFormatError as e:
+            return error_response(ErrorCodes.INVALID_PARAMETER, str(e))
         except Exception as e:
             return error_response(ErrorCodes.EXPORT_ERROR, str(e))
 
@@ -282,11 +294,12 @@ def register_import_export_tools(
     )
     async def export_pokemon_to_paste(
         slot: Annotated[int, Field(ge=1, le=6, description="Team slot number (1-6)")],
+        stat_label: STAT_LABEL = "EVs",
     ) -> dict:
-        """Export a single Pokemon from the team to Showdown paste format.
+        """Export a single Pokemon from the team in team-sheet (Showdown paste) format.
 
-        Returns paste text for the Pokemon in the given slot (Champions builds
-        emit 'SPs:' lines automatically).
+        A Mega is written as its base species holding the Mega Stone. Champions
+        Stat Points go under 'EVs:' unless stat_label is 'SPs'.
         """
         try:
             pokemon = team_manager.get_pokemon(slot - 1)
@@ -294,9 +307,9 @@ def register_import_export_tools(
             if not pokemon:
                 return error_response(ErrorCodes.INVALID_SLOT, f'No Pokemon in slot {slot}')
 
-            # Delegate to the format-aware exporter (emits 'SPs:' for champions
-            # builds and hyphenated Showdown species).
-            paste = pokemon_build_to_showdown(pokemon)
+            # Delegate to the format-aware exporter (team-sheet identity and
+            # hyphenated Showdown species).
+            paste = pokemon_build_to_showdown(pokemon, stat_label, strict=True)
 
             return {
                 "success": True,
@@ -304,5 +317,7 @@ def register_import_export_tools(
                 "paste": paste
             }
 
+        except PasteFormatError as e:
+            return error_response(ErrorCodes.INVALID_PARAMETER, str(e))
         except Exception as e:
             return error_response(ErrorCodes.EXPORT_ERROR, str(e))

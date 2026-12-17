@@ -112,8 +112,8 @@ async def test_recommendations_spend_all_points(tools, role, item):
     sps = result["suggestion"]["sps"]
     assert sum(sps.values()) == 66
     assert all(0 <= value <= 32 for value in sps.values())
-    assert "SPs:" in result["showdown_paste"]
-    assert "EVs:" not in result["showdown_paste"]
+    assert "EVs:" in result["showdown_paste"]
+    assert "SPs:" not in result["showdown_paste"]
 
 
 @pytest.mark.parametrize("item", ["life-orb", "sitrus-berry", "leftovers"])
@@ -195,8 +195,8 @@ async def test_survival_attacker_uses_sps(tools, investment, expected):
     benchmark = result["benchmarks"]["survival"]
     assert benchmark["attacker_sps"] == expected
     assert f"{expected} Atk" in benchmark["attacker_showdown_paste"]
-    assert "SPs:" in benchmark["attacker_showdown_paste"]
-    assert "EVs:" not in benchmark["attacker_showdown_paste"]
+    assert "EVs:" in benchmark["attacker_showdown_paste"]
+    assert "SPs:" not in benchmark["attacker_showdown_paste"]
     assert benchmark["hp_remaining"] == f"{100 - benchmark['max_percent']:.1f}%"
 
 
@@ -210,7 +210,7 @@ async def test_survival_preserves_sourced_champions_spread(tools, monkeypatch):
         "threats": [{"attacker": "farigiraf", "move": "tackle"}] * 3,
     })
     paste = result["threat_breakdown"][0]["attacker_showdown_paste"]
-    assert "SPs: 32 HP / 10 Atk / 14 Def / 10 Spe" in paste
+    assert "EVs: 32 HP / 10 Atk / 14 Def / 10 Spe" in paste
 
 
 @pytest.mark.parametrize("parameters", [

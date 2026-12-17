@@ -387,21 +387,17 @@ def set_paste(
     species: str, item: Optional[str], ability: Optional[str], tera: Optional[str],
     nature: Optional[str], spread: Optional[str], unit: str, moves: list[str],
 ) -> str:
-    """One Showdown export block with the repo's exporter: an ``SPs:`` line in
-    Champions, ``EVs:`` in mainline, plus an explicit ``Level: 50`` line.
+    """One Showdown export block with the repo's exporter (team-sheet format).
     Round-trips through formats.showdown.parse_showdown_pokemon."""
     alloc = None
     if spread:
         values = [int(x) for x in spread.split()[0].split("/")]
         alloc = dict(zip(_PASTE_KEYS, values))
-    text = export_pokemon_to_showdown(
+    return export_pokemon_to_showdown(
         species=species, item=item if item and item != "None" else None, ability=ability,
         tera_type=tera, nature=(nature or "Serious").title(), moves=moves,
         evs=alloc if unit == "EV" else None, sps=alloc if unit == "SP" else None,
     )
-    lines = text.split("\n")
-    at = 2 if ability else 1
-    return "\n".join(lines[:at] + ["Level: 50"] + lines[at:])
 
 
 def matchup_line(data: dict[str, Any], v: dict[str, Any]) -> str:

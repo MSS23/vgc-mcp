@@ -1,0 +1,9 @@
+Charizard @ Charizardite X
+Ability: Blaze
+Level: 50
+EVs: 20 HP / 32 Atk / 14 Spe
+Adamant Nature
+- Flare Blitz
+- Dragon Claw
+- Dragon Dance
+- Protect

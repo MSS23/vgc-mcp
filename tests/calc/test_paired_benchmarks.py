@@ -55,7 +55,7 @@ def test_optimizing_both_checks_at_fixed_speed(percentile, speed, hp, spe, margi
     bulk = next(c for c in result["candidates"] if c["purpose"] == "more_bulk")
     cc, speed_goal, wh, draco = bulk["benchmarks"]
     assert all(c["verified"] and c["all_goals_met"] for c in result["candidates"])
-    assert f"SPs: {hp} HP / 23 Def / 1 SpD / {spe} Spe" in bulk["showdown_paste"]
+    assert f"EVs: {hp} HP / 23 Def / 1 SpD / {spe} Spe" in bulk["showdown_paste"]
     assert speed_goal["speed"] == speed
     assert cc["min_remaining_hp"] == wh["min_remaining_hp"] == draco["min_remaining_hp"] == margin
     assert cc["roll_pairs_survived"] == wh["roll_pairs_total"] == 256

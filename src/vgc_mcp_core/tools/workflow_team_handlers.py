@@ -9,6 +9,7 @@ from vgc_mcp_core.formats.showdown import (
     has_sp_spread,
     parse_showdown_team,
     parsed_to_pokemon_build,
+    resolve_paste_pokemon,
 )
 from vgc_mcp_core.models.team import Team, TeamSlot
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
@@ -63,12 +64,10 @@ async def _build_paste(pokeapi: Any, paste: str) -> tuple[Optional[dict[str, Any
     imported = []
     import_errors = []
     for pokemon in parsed:
-        species_name = pokemon.species.lower().replace(" ", "-")
         try:
-            base_stats = await pokeapi.get_base_stats(species_name)
-            types = await pokeapi.get_pokemon_types(species_name)
+            norm, species_name, base_stats, types = await resolve_paste_pokemon(pokeapi, pokemon)
             imported.append((pokemon, parsed_to_pokemon_build(
-                pokemon, base_stats, types, extra_kwargs={"name": species_name},
+                norm, base_stats, types, extra_kwargs={"name": species_name},
             )))
         except Exception as e:  # noqa: BLE001 — report per-Pokemon, keep the rest
             import_errors.append(f"{pokemon.species}: {e}")

@@ -128,7 +128,7 @@ def test_dual_paste_emits_both_formats():
         format_system="champions",
     )
 
-    assert "SPs:" in payload["champions_showdown_paste"]
+    assert "EVs:" in payload["champions_showdown_paste"]
     assert "EVs:" in payload["mainline_showdown_paste"]
 
     # Format-aware primary paste

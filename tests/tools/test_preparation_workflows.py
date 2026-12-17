@@ -166,7 +166,7 @@ async def test_champions_sp_paste_preserved(workflow):
                         benchmarks=[{"kind": "survive", "opponent_paste": opponent, "move": "wood-hammer"}],
                         regulation="reg_mb_champs")
     assert "error" not in result, result
-    assert "SPs:" in result["showdown_paste"]
+    assert "EVs:" in result["showdown_paste"]
 
 
 async def test_preparation_includes_requested_verified_adjustments(workflow):

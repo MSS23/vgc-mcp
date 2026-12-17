@@ -2,7 +2,7 @@
 Champions (Reg MA) session.
 
 These call the ACTUAL registered @mcp.tool handlers (not the pure helpers) and
-assert SP-scale output (cap 32/stat, 66 total, 'SPs:' paste line) for champions
+assert SP-scale output (cap 32/stat, 66 total, 'EVs:' paste line) for champions
 while leaving the mainline path byte-for-byte unchanged.
 """
 
@@ -91,8 +91,8 @@ class TestAddPokemonSmartChampions:
         r = await fn(pokemon_name="flutter-mane", role="sweeper")
 
         paste = r["showdown_paste"]
-        assert "SPs:" in paste
-        assert "EVs:" not in paste
+        assert "EVs:" in paste
+        assert "SPs:" not in paste
         # Never emit mainline 252/508 numbers for a champions build.
         assert "252" not in paste and "508" not in paste
 
@@ -109,9 +109,9 @@ class TestAddPokemonSmartChampions:
         assert detected is not None
         assert detected.get("regulation") == live_champions_code
         assert detected.get("action") == "set"
-        assert "SPs:" in r["showdown_paste"]
+        assert "EVs:" in r["showdown_paste"]
         # Species line normalized to a valid Showdown name.
-        assert r["showdown_paste"].splitlines()[0] == "Manectric-Mega"
+        assert r["showdown_paste"].splitlines()[0] == "Manectric @ Manectite"
 
 
 class TestAddPokemonSmartMainline:

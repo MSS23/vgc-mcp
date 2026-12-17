@@ -269,8 +269,10 @@ Thermal Exchange and the KO boost of Eelevate have no damage effect.
 **Where to dispatch by format**:
 - `calc/stats.py::calculate_all_stats(pokemon)` — automatic, reads `pokemon.format_system`
 - `calc/damage.py::calculate_damage(...)` — automatic via `calculate_all_stats`
-- Showdown paste: parser detects `SPs:` vs `EVs:`; exporter emits `SPs:` for
-  champions builds. Official Showdown Champions pastes reuse the `EVs:` line
+- Showdown paste: parser detects `SPs:` vs `EVs:`; the exporter writes
+  Champions Stat Points on an `EVs:` line, as a team sheet does
+  (`stat_label="SPs"` on `export_team_to_paste` / `export_pokemon_to_paste`
+  switches the label). Official Showdown Champions pastes reuse the `EVs:` line
   with SP-scale numbers — `parsed_to_pokemon_build` reinterprets such a line as
   SPs when the format resolves to Champions (see `evs_line_looks_like_sps`)
 - Smogon usage: `SmogonStatsClient` collects each format's declared
@@ -556,11 +558,17 @@ Tools use consistent field naming for Showdown paste output:
 ### Showdown Format Details
 
 The Showdown paste format includes:
-- **Species name** (with form if applicable, e.g., "Urshifu-Rapid-Strike")
+- **Species name** (with form if applicable, e.g., "Urshifu-Rapid-Strike"). A
+  Mega is never written by its form name: it is the base species holding its
+  Mega Stone with the base ability ("Raichu @ Raichunite Y" / "Ability:
+  Lightning Rod"), as on a tournament team sheet. One writer does this for
+  every tool: `formats/showdown.py::export_pokemon_to_showdown`
+  (`tournament_identity`). A stone on the wrong species raises `PasteFormatError`
 - **Item** after @ symbol (omitted if none)
 - **Ability** line (omitted if none)
-- **Level** (defaults to 50 for VGC, only shown if different)
-- **EVs** line showing non-zero values only (e.g., "EVs: 252 HP / 4 Def / 252 Spe")
+- **Level** line, always written ("Level: 50")
+- **EVs** line showing non-zero values only (e.g., "EVs: 252 HP / 4 Def / 252 Spe");
+  Champions Stat Points use the same "EVs:" label (e.g., "EVs: 2 HP / 32 SpA / 32 Spe")
 - **Nature** line (e.g., "Adamant Nature")
 - **IVs** line only if non-31 values exist (e.g., "IVs: 0 Atk" for special attackers)
 - **Moves** with - prefix (omitted if none)

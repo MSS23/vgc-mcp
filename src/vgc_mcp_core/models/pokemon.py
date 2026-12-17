@@ -246,6 +246,8 @@ class PokemonBuild(BaseModel):
     level: int = Field(default=50, ge=1, le=100)
     format_system: FormatSystem = "mainline"
     ability: Optional[str] = None
+    # Ability before Mega Evolving, as typed on a team sheet; `ability` holds the Mega's.
+    base_ability: Optional[str] = None
     item: Optional[str] = None
     tera_type: Optional[str] = None
     moves: list[str] = Field(default_factory=list, max_length=4)

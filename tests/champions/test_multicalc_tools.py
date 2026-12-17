@@ -178,8 +178,8 @@ class TestOffensiveCoverageChampions:
         ))
         assert "error" not in res
         paste = res["attacker"]["showdown_paste"]
-        assert "SPs:" in paste
-        assert "EVs:" not in paste
+        assert "EVs:" in paste
+        assert "SPs:" not in paste
         assert "32 SpA" in paste and "32 Spe" in paste
         # Spread summary reads SP allocation, not zeroed EVs.
         assert res["attacker"]["spread"] == "Timid 0/32/32"
@@ -195,7 +195,7 @@ class TestOffensiveCoverageChampions:
             attacker_sps={"special_attack": 32},
         ))
         # Opposing defender paste is never SP-tagged here (empty mainline spread).
-        assert "SPs:" not in res["matchups"][0]["defender_showdown_paste"]
+        assert "EVs:" not in res["matchups"][0]["defender_showdown_paste"]
 
     def test_mainline_session_keeps_evs(self, mainline_session):
         tools = _register(_fake_pokeapi(_earthquake()))
@@ -229,8 +229,8 @@ class TestDefensiveThreatsChampions:
         ))
         assert "error" not in res
         paste = res["defender"]["showdown_paste"]
-        assert "SPs:" in paste
-        assert "EVs:" not in paste
+        assert "EVs:" in paste
+        assert "SPs:" not in paste
         assert "32 HP" in paste and "32 SpD" in paste
         assert res["defender"]["spread"] == "Timid 32/0/32"
         # A threat row was computed.

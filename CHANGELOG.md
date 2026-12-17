@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Every paste the server writes follows the tournament team-sheet format: a Mega is the base species holding its Mega Stone with the base ability ("Raichu @ Raichunite Y", "Ability: Lightning Rod"), never a Mega form name.
+- Pastes always include "Level: 50".
+- Champions Stat Points are labelled "EVs:" by default. `export_team_to_paste` and `export_pokemon_to_paste` take `stat_label` ("EVs" or "SPs") to choose the label.
+- A Mega Stone that does not match its Pokémon is an error instead of a wrong paste.
+- `export_team_to_paste` warns when a team holds two or more Mega Stones, since only one Pokémon can Mega Evolve per battle.
+- Imports accept both ways of writing a Mega (the Mega form name, or the base species with its stone) and store the Mega form. A base ability typed in the paste is kept for export.
+- A Mega with no Mega Stone in the data (Mega Mewtwo, Mega Diancie) still gets a paste from the calc tools, under its form name. The export tools refuse it, and write Mega Rayquaza as "Rayquaza".
+
 ## 1.8.3
 
 - Spread recommendations and Spread Lab say why each build was offered and what it gives up: stats lost against the original, goals no longer met and optional goals still missed.

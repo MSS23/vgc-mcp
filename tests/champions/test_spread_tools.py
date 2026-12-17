@@ -99,8 +99,8 @@ def main_tm(monkeypatch):
 
 def _assert_sp_paste(paste: str):
     assert paste is not None
-    assert "SPs:" in paste
-    assert "EVs:" not in paste
+    assert "EVs:" in paste
+    assert "SPs:" not in paste
     assert "252" not in paste
     assert "508" not in paste
 

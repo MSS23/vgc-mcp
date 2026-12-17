@@ -631,12 +631,12 @@ async def test_champions_pokepaste_round_trips(tool, mc_session):
     result = await tool.fn(**CHAMPS)
     pp = result.structuredContent["pokepaste"]
     assert pp["attacker"].splitlines()[:4] == ["Garchomp @ Choice Scarf", "Ability: Rough Skin", "Level: 50",
-                                               "SPs: 2 HP / 32 Atk / 32 Spe"]
+                                               "EVs: 2 HP / 32 Atk / 32 Spe"]
     assert "Adamant Nature" in pp["attacker"] and pp["attacker"].endswith("- Earthquake")
     atk, dfn = _roundtrip(pp["attacker"]), _roundtrip(pp["defender"])
     assert atk.species == "Garchomp" and atk.item == "Choice Scarf" and atk.ability == "Rough Skin"
-    assert atk.sps == {"hp": 2, "atk": 32, "def": 0, "spa": 0, "spd": 0, "spe": 32} and atk.moves == ["Earthquake"]
-    assert dfn.sps == {"hp": 28, "atk": 0, "def": 2, "spa": 0, "spd": 10, "spe": 26} and dfn.nature.lower() == "careful"
+    assert atk.evs == {"hp": 2, "atk": 32, "def": 0, "spa": 0, "spd": 0, "spe": 32} and atk.moves == ["Earthquake"]
+    assert dfn.evs == {"hp": 28, "atk": 0, "def": 2, "spa": 0, "spd": 10, "spe": 26} and dfn.nature.lower() == "careful"
     assert pp["both"] == pp["attacker"] + "\n\n" + pp["defender"]
     text = result.content[0].text
     assert pp["both"] in text and result.structuredContent["matchup_text"] in text

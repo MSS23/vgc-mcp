@@ -136,8 +136,8 @@ class TestAnalyzeSpreadVsThreatsChampions:
         sps = res["spread"]["sps"]
         assert all(0 <= v <= 32 for v in sps.values())
         assert sps["attack"] == 32 and sps["speed"] == 32
-        assert "SPs:" in res["showdown_paste"]
-        assert "EVs:" not in res["showdown_paste"]
+        assert "EVs:" in res["showdown_paste"]
+        assert "SPs:" not in res["showdown_paste"]
 
     def test_mainline_unchanged(self, mainline_session):
         tools = _register_meta(_fake_pokeapi(_moonblast()), _fake_smogon())
@@ -166,8 +166,8 @@ class TestCheckSurvivalBenchmarkChampions:
             survival_threshold=93.75,
         ))
         assert res["format_system"] == "champions"
-        assert "SPs:" in res["showdown_paste"]
-        assert "EVs:" not in res["showdown_paste"]
+        assert "EVs:" in res["showdown_paste"]
+        assert "SPs:" not in res["showdown_paste"]
 
     def test_mainline_unchanged(self, mainline_session):
         tools = _register_meta(_fake_pokeapi(_moonblast()), _fake_smogon())
