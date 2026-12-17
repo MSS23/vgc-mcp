@@ -291,6 +291,7 @@ class DamageCache:
                 defender_ability=self.defender_ability,
                 attacker_ability=threat.modifiers.attacker_ability,
                 attacker_item=threat.modifiers.attacker_item,
+                attacker_name=threat.attacker_name,
                 is_physical=threat.is_physical,
             )
 

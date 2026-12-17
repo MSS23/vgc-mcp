@@ -638,6 +638,7 @@ async def calc_damage_vs_smogon_sets(
             (top_ability, my_ability) if direction == "from" else (my_ability, top_ability)
         )
         atk_item = top_item if direction == "from" else my_item
+        atk_name = opponent_pokemon if direction == "from" else my_pokemon
         defender_has_intimidate = (def_ability or "").lower().replace(" ", "-") == "intimidate"
         is_physical_move = move_data.category.value == "physical"
         intim_stage, intim_note = 0, None
@@ -647,6 +648,7 @@ async def calc_damage_vs_smogon_sets(
                 defender_ability="intimidate" if intimidate else def_ability,
                 attacker_ability=atk_ability,
                 attacker_item=atk_item,
+                attacker_name=atk_name,
                 is_physical=is_physical_move,
             )
             if intimidate and not is_physical_move:

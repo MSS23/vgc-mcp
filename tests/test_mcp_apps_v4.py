@@ -555,10 +555,10 @@ def test_no_new_model_visible_tools():
 
 def test_card_uris_are_versioned():
     # v5 bumped the cards (language switch fix, dropdown pickers); hosts cache by URI
-    assert UI_ASSET_VERSION == "v5"
-    assert resource_uri("damage-calc") == "ui://vgc-mcp/damage-calc/v5.html"
-    assert resource_uri("team-card") == "ui://vgc-mcp/team-card/v5.html"
-    assert resource_uri("speed-tiers") == "ui://vgc-mcp/speed-tiers/v5.html"
+    assert UI_ASSET_VERSION == "v6"
+    assert resource_uri("damage-calc") == "ui://vgc-mcp/damage-calc/v6.html"
+    assert resource_uri("team-card") == "ui://vgc-mcp/team-card/v6.html"
+    assert resource_uri("speed-tiers") == "ui://vgc-mcp/speed-tiers/v6.html"
 
 
 # ------------------------------------------------------------- addendum A: accessibility

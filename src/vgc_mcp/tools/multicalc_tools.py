@@ -239,6 +239,7 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
                         defender_ability=defender.ability,
                         attacker_ability=attacker.ability,
                         attacker_item=attacker.item,
+                        attacker_name=attacker.name,
                         is_physical=is_phys,
                     )
                     modifiers = DamageModifiers.from_scenario(
@@ -411,6 +412,7 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
                         defender_ability=defender.ability,
                         attacker_ability=attacker.ability,
                         attacker_item=attacker.item,
+                        attacker_name=attacker.name,
                         is_physical=is_phys,
                     )
                     modifiers = DamageModifiers.from_scenario(
@@ -587,6 +589,7 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
                                 defender_ability=threat.ability,
                                 attacker_ability=member["pokemon"].ability,
                                 attacker_item=member["pokemon"].item,
+                                attacker_name=member["pokemon"].name,
                                 is_physical=is_phys,
                             )
                             modifiers = DamageModifiers.from_scenario(

@@ -424,12 +424,13 @@ def matchup_line(data: dict[str, Any], v: dict[str, Any]) -> str:
             f"-- {v['ko_label']}")
 
 
-def intimidate_view(active: dict[str, Any], attacker_stage: Optional[int], on: bool) -> Optional[dict[str, Any]]:
+def intimidate_view(active: dict[str, Any], attacker_stage: Optional[int], on: bool,
+                    attacker_name: Optional[str] = None, after_mega: bool = False) -> Optional[dict[str, Any]]:
     """Card/text view of the defender's Intimidate: what it does to this attacker,
     whether it is applied, or why not (toggled off / manual stage wins)."""
     eff = active.get("intimidate") or intimidate_effect(
         defender_ability=active.get("defender_ability"), attacker_ability=active.get("attacker_ability"),
-        attacker_item=active.get("attacker_item"),
+        attacker_item=active.get("attacker_item"), attacker_name=attacker_name, after_mega=after_mega,
     )
     if eff is None:
         return None
@@ -1433,6 +1434,7 @@ def register_render_tools(
         meta_check: Annotated[bool, Field(description="Also benchmark the defender's current spread against the top 8 attackers in Smogon usage for the regulation")] = False,
         lang: Annotated[Optional[str], Field(description="Card language: en, ja, es, ko, fr, de, it, zh-Hans or zh-Hant. Default: detected from localized names, else en")] = None,
         apply_intimidate: Annotated[Optional[bool], Field(description="Defender's Intimidate on the attacker (-1 Atk; Defiant +1, Competitive +2 SpA, Guard Dog +1, Clear Amulet / Inner Focus etc. block). Default on; ignored when attacker_stage is set")] = None,
+        intimidate_after_mega: Annotated[bool, Field(description="Mega attacker only: the Intimidate user switched in after the Mega Evolution. Default False: the pre-Mega ability met it (Metagross's Clear Body blocks)")] = False,
         canonical_inputs: Annotated[bool, Field(description="Names are already canonical English (as in a card's `inputs`); skip localized-name matching")] = False,
     ) -> CallToolResult:
         if lang is not None and resolve_lang(lang) is None:
@@ -1505,6 +1507,7 @@ def register_render_tools(
                 attacker_attack_stage=attacker_stage if physical else None,
                 attacker_special_attack_stage=None if physical else attacker_stage,
                 apply_defender_intimidate=apply_intimidate is not False,
+                intimidate_after_mega=intimidate_after_mega,
                 defender_defense_stage=defender_stage if hit["def"] else 0,
                 defender_special_defense_stage=0 if hit["def"] else defender_stage,
             )
@@ -1640,7 +1643,7 @@ def register_render_tools(
                 },
                 "data_source": active.get("data_source"),
             }
-            data["intimidate"] = intimidate_view(active, attacker_stage, intimidate_on)
+            data["intimidate"] = intimidate_view(active, attacker_stage, intimidate_on, attacker_name, intimidate_after_mega)
             if not local:  # v1-v3 shape: English display names, the engine headline
                 data["headline"] = active_variant["headline"]
             unit = "SP" if champions else "EV"
@@ -1674,6 +1677,7 @@ def register_render_tools(
                 "is_spread": is_spread,
                 "attacker_stage": attacker_stage,  # None = auto (Intimidate may apply); a number = manual
                 "apply_intimidate": apply_intimidate,
+                "intimidate_after_mega": intimidate_after_mega,
                 "canonical_inputs": True,
                 "defender_stage": defender_stage,
                 "critical_hit": critical_hit,

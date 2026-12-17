@@ -330,6 +330,7 @@ async def calculate_damage_output(
     attacker_attack_stage: Optional[int] = None,
     attacker_special_attack_stage: Optional[int] = None,
     apply_defender_intimidate: bool = False,
+    intimidate_after_mega: bool = False,
     defender_defense_stage: int = 0,
     defender_special_defense_stage: int = 0,
     aurora_veil: bool = False,
@@ -819,6 +820,7 @@ async def calculate_damage_output(
             from vgc_mcp_core.tools.ability_helpers import intimidate_effect
             intimidate = intimidate_effect(
                 defender_ability=defender_ability, attacker_ability=attacker_ability, attacker_item=attacker_item,
+                attacker_name=attacker_name, after_mega=intimidate_after_mega,
             )
             if intimidate:
                 if not explicit["atk"]:
@@ -1606,6 +1608,7 @@ async def find_survival_evs(
     defender_ability: Optional[str] = None,
     attacker_ability: Optional[str] = None,
     apply_defender_intimidate: bool = True,
+    intimidate_after_mega: bool = False,
 ) -> dict[str, Any]:
     """Handler for the `find_survival_evs` tool. Find minimum HP/Defense EVs needed to SURVIVE a specific attack."""
     try:
@@ -1839,8 +1842,10 @@ async def find_survival_evs(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability_name,
             attacker_item=attacker_item,
+            attacker_name=attacker_name,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
+            after_mega=intimidate_after_mega,
         )
 
         # Create modifiers with Ruinous abilities, item, Paradox boosts, and Intimidate
@@ -2112,6 +2117,7 @@ async def survive_multiple_hits(
     attacker_ability: Optional[str] = None,
     defender_ability: Optional[str] = None,
     apply_defender_intimidate: bool = True,
+    intimidate_after_mega: bool = False,
     reflect: bool = False,
     light_screen: bool = False,
     aurora_veil: bool = False,
@@ -2205,8 +2211,10 @@ async def survive_multiple_hits(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability,
             attacker_item=attacker_item,
+            attacker_name=attacker_name,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
+            after_mega=intimidate_after_mega,
         )
 
         # Create builds — stamp abilities so the engine auto-applies them.
@@ -2422,6 +2430,7 @@ async def find_bulk_to_survive_hits(
     attacker_ability: Optional[str] = None,
     defender_ability: Optional[str] = None,
     apply_defender_intimidate: bool = True,
+    intimidate_after_mega: bool = False,
     use_smogon_spreads: bool = True,
 ) -> dict[str, Any]:
     """Handler for the `find_bulk_to_survive_hits` tool. Find minimum HP/Def EVs to survive multiple hits of an attack."""
@@ -2456,8 +2465,10 @@ async def find_bulk_to_survive_hits(
             defender_ability=defender_ability,
             attacker_ability=attacker_ability,
             attacker_item=attacker_item,
+            attacker_name=attacker_name,
             is_physical=is_physical,
             apply=apply_defender_intimidate,
+            after_mega=intimidate_after_mega,
         )
 
         # Auto-fill signature items if needed.
@@ -2895,12 +2906,14 @@ async def survive_double_up(
             defender_ability=defender_ability,
             attacker_ability=attacker1_ability,
             attacker_item=attacker1_item,
+            attacker_name=attacker1_name,
             is_physical=is_physical1,
         )
         intim2_stage, _ = compute_intimidate_attack_stage(
             defender_ability=defender_ability,
             attacker_ability=attacker2_ability,
             attacker_item=attacker2_item,
+            attacker_name=attacker2_name,
             is_physical=is_physical2,
         )
         effective_atk1_stage = attacker1_attack_stage + (intim1_stage if is_physical1 else 0)

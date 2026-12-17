@@ -25,7 +25,8 @@ from typing import Any, Optional
 
 from ..calc.abilities import INTIMIDATE_BLOCKERS
 from ..calc.mega_evolution import get_mega_ability
-from ..utils.normalize import normalize_item, normalize_smogon_name
+from ..data.abilities import species_abilities
+from ..utils.normalize import normalize_item, normalize_smogon_name, reorder_mega_prefix
 from .smogon_helpers import get_common_spread
 
 logger = logging.getLogger(__name__)
@@ -85,8 +86,26 @@ def _normalize(name: Optional[str]) -> Optional[str]:
     return name.lower().replace(" ", "-")
 
 
+def ability_meeting_intimidate(
+    attacker_name: Optional[str], attacker_ability: Optional[str], after_mega: bool = False,
+) -> Optional[str]:
+    """The ability the attacker has when Intimidate triggers.
+
+    Intimidate triggers on switch-in, before a lead Mega Evolves, so a Mega
+    attacker meets it with its pre-Mega ability (Metagross: Clear Body blocks)
+    unless the Intimidate user came in after the Mega (``after_mega``).
+    """
+    if after_mega or not attacker_name or get_mega_ability(attacker_name) is None:
+        return attacker_ability
+    name = attacker_name.strip().lower().replace(" ", "-")
+    base = reorder_mega_prefix(name).split("-mega")[0]
+    # shortcut: a species with several abilities uses its first slot; take usage data if that proves wrong.
+    return next(iter(species_abilities(base)), attacker_ability)
+
+
 def intimidate_effect(
     *, defender_ability: Optional[str], attacker_ability: Optional[str], attacker_item: Optional[str] = None,
+    attacker_name: Optional[str] = None, after_mega: bool = False,
 ) -> Optional[dict[str, Any]]:
     """What the defender's Intimidate does to the attacker's stages.
 
@@ -97,10 +116,12 @@ def intimidate_effect(
     Contrary +1; Clear Amulet (item) and Clear Body, White Smoke, Full Metal
     Body, Hyper Cutter, Inner Focus, Oblivious, Own Tempo, Scrappy block it;
     White Herb restores the Atk drop (key blocked) but keeps Competitive's +2 SpA;
-    Mirror Armor reflects it to the Intimidate user (no change here).
+    Mirror Armor reflects it to the Intimidate user (no change here). A Mega
+    attacker is judged on its pre-Mega ability unless ``after_mega``.
     """
     if _normalize(defender_ability) != "intimidate":
         return None
+    attacker_ability = ability_meeting_intimidate(attacker_name, attacker_ability, after_mega)
     atk = _normalize(attacker_ability)
     item = normalize_item(attacker_item or "")
     pretty = (attacker_ability or "").replace("-", " ").title()
@@ -131,8 +152,10 @@ def compute_intimidate_attack_stage(
     defender_ability: Optional[str],
     attacker_ability: Optional[str],
     attacker_item: Optional[str],
+    attacker_name: Optional[str],
     is_physical: bool,
     apply: bool = True,
+    after_mega: bool = False,
 ) -> tuple[int, Optional[str]]:
     """Compute the attack-stage modifier from a defender's Intimidate.
 
@@ -146,6 +169,7 @@ def compute_intimidate_attack_stage(
       - Attacker has Clear Body / Hyper Cutter / Inner Focus / Oblivious /
         Own Tempo / Scrappy / Full Metal Body / White Smoke / Mirror Armor:
         blocked, 0.
+      - Attacker is a Mega: its pre-Mega ability counts, unless `after_mega`.
       - Attacker holds Clear Amulet: blocked, 0.
       - Attacker has Guard Dog: +1 Atk instead.
       - Attacker has Defiant: -1 + 2 = net +1.
@@ -162,6 +186,7 @@ def compute_intimidate_attack_stage(
     if _normalize(defender_ability) != "intimidate":
         return 0, None
 
+    attacker_ability = ability_meeting_intimidate(attacker_name, attacker_ability, after_mega)
     atk = _normalize(attacker_ability)
     item = normalize_item(attacker_item or "")
     if atk == "guard-dog":

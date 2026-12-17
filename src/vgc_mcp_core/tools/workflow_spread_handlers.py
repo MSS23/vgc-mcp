@@ -5,6 +5,7 @@ from typing import Any, Optional
 from vgc_mcp_core.calc.damage import format_percent
 from vgc_mcp_core.config import EV_BREAKPOINTS_LV50
 from vgc_mcp_core.rules.regulation_loader import get_regulation_config
+from vgc_mcp_core.tools.ability_helpers import compute_intimidate_attack_stage, resolve_ability
 from vgc_mcp_core.tools.build_helpers import build_pokemon
 from vgc_mcp_core.tools.spread_common import slash_values
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response, success_response
@@ -176,9 +177,18 @@ async def suggest_ev_spread(
                         is_phys = move.category == MoveCategory.PHYSICAL
                         atk_nature = Nature.ADAMANT if is_phys else Nature.MODEST
 
-                        # Apply Intimidate if defender is Mega → Intimidate
-                        # AND the attacker is a physical mover. -1 Atk stage.
-                        stage_attack = -1 if (mega_intimidate_active and is_phys) else 0
+                        # Mega Intimidate, by the shared rules (blockers, Defiant, items).
+                        intim_ability = attacker_ability
+                        if mega_intimidate_active and not intim_ability:
+                            intim_ability, _ = await resolve_ability(
+                                attacker_name, pokeapi=pokeapi, smogon_client=smogon)
+                        stage_attack, _ = compute_intimidate_attack_stage(
+                            defender_ability=defender_ability,
+                            attacker_ability=intim_ability,
+                            attacker_item=attacker_item,
+                            attacker_name=attacker_name,
+                            is_physical=is_phys,
+                        )
 
                         attacker = build_pokemon(
                             name=attacker_name,
@@ -259,8 +269,8 @@ async def suggest_ev_spread(
                             best_def = def_alloc
                             survived = True
                             note = ""
-                            if mega_intimidate_active and is_phys:
-                                note += " [Intimidate -1 Atk]"
+                            if stage_attack:
+                                note += f" [Intimidate {stage_attack:+d} Atk]"
                             if attacker_item and item_source != "user-supplied":
                                 note += f" [item={attacker_item}]"
                             benchmarks_met.append(
@@ -276,8 +286,8 @@ async def suggest_ev_spread(
                                 spd_evs = max(spd_evs, best_def)
                         else:
                             detail = []
-                            if mega_intimidate_active and is_phys:
-                                detail.append("Intimidate applied")
+                            if stage_attack:
+                                detail.append(f"Intimidate {stage_attack:+d} Atk")
                             if attacker_item:
                                 detail.append(f"item={attacker_item}")
                             suffix = f" ({', '.join(detail)})" if detail else ""

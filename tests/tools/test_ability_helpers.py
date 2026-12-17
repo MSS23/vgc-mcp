@@ -20,6 +20,7 @@ from vgc_mcp_core.models.pokemon import BaseStats, EVSpread, Nature, PokemonBuil
 from vgc_mcp_core.tools.ability_helpers import (
     compute_intimidate_attack_stage,
     compute_static_attacker_stat_stages,
+    intimidate_effect,
     resolve_ability,
 )
 
@@ -107,7 +108,7 @@ def test_intimidate_default_drops_attack():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == -1
@@ -118,7 +119,7 @@ def test_intimidate_no_op_for_special_moves():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=False,
     )
     assert stage == 0
@@ -129,7 +130,7 @@ def test_intimidate_blocked_by_clear_body():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="clear-body",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == 0
@@ -140,7 +141,7 @@ def test_intimidate_blocked_by_inner_focus():
     stage, _ = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="inner-focus",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == 0
@@ -150,7 +151,7 @@ def test_intimidate_punished_by_defiant():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="defiant",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == 1  # -1 + 2
@@ -161,7 +162,7 @@ def test_intimidate_punished_by_contrary():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="contrary",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == 1
@@ -173,7 +174,7 @@ def test_intimidate_competitive_no_atk_boost_for_physical():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="competitive",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == -1
@@ -184,7 +185,7 @@ def test_intimidate_apply_false_disables():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="intimidate",
         attacker_ability="protean",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
         apply=False,
     )
@@ -196,7 +197,7 @@ def test_intimidate_no_op_when_defender_lacks_intimidate():
     stage, note = compute_intimidate_attack_stage(
         defender_ability="multiscale",
         attacker_ability="protean",
-        attacker_item=None,
+        attacker_item=None, attacker_name=None,
         is_physical=True,
     )
     assert stage == 0
@@ -205,7 +206,7 @@ def test_intimidate_no_op_when_defender_lacks_intimidate():
 
 def test_intimidate_raises_guard_dog():
     stage, note = compute_intimidate_attack_stage(
-        defender_ability="intimidate", attacker_ability="guard-dog", attacker_item=None, is_physical=True,
+        defender_ability="intimidate", attacker_ability="guard-dog", attacker_item=None, attacker_name=None, is_physical=True,
     )
     assert stage == 1 and "Guard Dog" in note
 
@@ -219,7 +220,7 @@ def test_intimidate_stage_respects_attacker_item(ability, item, stage):
     from vgc_mcp_core.tools.ability_helpers import intimidate_effect
 
     assert compute_intimidate_attack_stage(
-        defender_ability="intimidate", attacker_ability=ability, attacker_item=item, is_physical=True)[0] == stage
+        defender_ability="intimidate", attacker_ability=ability, attacker_item=item, attacker_name=None, is_physical=True)[0] == stage
     assert intimidate_effect(defender_ability="intimidate", attacker_ability=ability, attacker_item=item)["atk"] == stage
 
 
@@ -383,3 +384,20 @@ def test_engine_auto_applies_embody_aspect_hearthflame_only_on_tera():
     r_off = calculate_damage(a, d, move, DamageModifiers(is_doubles=True))
     r_on = calculate_damage(a, d, move, DamageModifiers(is_doubles=True, tera_type="Fire", tera_active=True))
     assert r_on.max_damage > r_off.max_damage
+
+
+@pytest.mark.parametrize("name,ability,after_mega,expected", [
+    ("metagross-mega", "tough-claws", False, 0),   # led: Clear Body met Intimidate
+    ("Mega Metagross", "tough-claws", False, 0),
+    ("metagross-mega", "tough-claws", True, -1),   # Incineroar came in after the Mega
+    ("lopunny-mega", "scrappy", False, -1),        # Scrappy only exists after the Mega
+    ("lopunny-mega", "scrappy", True, 0),
+    ("metagross", "clear-body", False, 0),
+    ("sneasler", "unburden", False, -1),
+])
+def test_mega_attacker_meets_intimidate_with_its_pre_mega_ability(name, ability, after_mega, expected):
+    kw = dict(defender_ability="intimidate", attacker_ability=ability, attacker_item=None,
+              attacker_name=name, after_mega=after_mega)
+    assert compute_intimidate_attack_stage(is_physical=True, **kw)[0] == expected
+    effect = intimidate_effect(**kw)
+    assert effect["atk"] == expected

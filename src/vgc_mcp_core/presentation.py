@@ -168,6 +168,9 @@ matchup is impossible when it isn't.
 - Exception: ignore the drop if the attacker has Clear Body, Clear Amulet,
   Hyper Cutter, Inner Focus, Defiant (raises instead), Competitive (raises
   SpA instead), or has a White Herb.
+- A Mega attacker that led met Intimidate with its pre-Mega ability: Clear
+  Body Metagross takes no drop. Pass `intimidate_after_mega=true` only if the
+  Intimidate user switched in after the Mega Evolution.
 - **Mega Pokemon abilities CHANGE on Mega Evolution** — base Manectric has
   Lightning Rod / Static, Mega Manectric has Intimidate. Always look up the
   Mega form's ability, not the base form's.

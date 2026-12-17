@@ -81,6 +81,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         attacker_attack_stage: Annotated[Optional[int], Field(ge=-6, le=6, description="Attacker's Attack stage (-6 to +6); omitted = 0. Use -1 for Intimidate.")] = None,
         attacker_special_attack_stage: Annotated[Optional[int], Field(ge=-6, le=6, description="Attacker's Sp. Atk stage (-6 to +6); omitted = 0")] = None,
         apply_defender_intimidate: Annotated[bool, Field(description="Apply the defender's Intimidate (Defiant/Competitive/Guard Dog/Clear Amulet rules) to any attacker stage left out above; a stage you pass, even 0, wins")] = False,
+        intimidate_after_mega: Annotated[bool, Field(description="Mega attacker only: True if the Intimidate user switched in after the Mega Evolution. Default False: Intimidate met the pre-Mega ability (Metagross's Clear Body blocks it)")] = False,
         defender_defense_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's Defense stage (-6 to +6)")] = 0,
         defender_special_defense_stage: Annotated[int, Field(ge=-6, le=6, description="Defender's Sp. Def stage (-6 to +6)")] = 0,
         aurora_veil: Annotated[bool, Field(description="True if Aurora Veil is active (halves both physical and special damage)")] = False,
@@ -148,6 +149,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             attacker_attack_stage=attacker_attack_stage,
             attacker_special_attack_stage=attacker_special_attack_stage,
             apply_defender_intimidate=apply_defender_intimidate,
+            intimidate_after_mega=intimidate_after_mega,
             defender_defense_stage=defender_defense_stage,
             defender_special_defense_stage=defender_special_defense_stage,
             aurora_veil=aurora_veil,
@@ -225,7 +227,8 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         use_smogon_spreads: Annotated[bool, Field(description="Auto-fetch attacker spread from Smogon (default True)")] = True,
         defender_ability: Annotated[Optional[str], Field(description="Defender's ability. Auto-detected if not specified (Mega forms resolve to their post-mega ability, e.g. Mega Manectric → Intimidate).")] = None,
         attacker_ability: Annotated[Optional[str], Field(description="Attacker's ability — overrides auto-detection")] = None,
-        apply_defender_intimidate: Annotated[bool, Field(description="If True (default), automatically applies the defender's Intimidate (-1 attacker Atk for physical moves), accounting for attacker blockers (Clear Body, Inner Focus, etc.) and punishers (Defiant, Contrary). Set False to ignore Intimidate (e.g. simulating a turn after switch-in).")] = True
+        apply_defender_intimidate: Annotated[bool, Field(description="If True (default), automatically applies the defender's Intimidate (-1 attacker Atk for physical moves), accounting for attacker blockers (Clear Body, Inner Focus, etc.) and punishers (Defiant, Contrary). Set False to ignore Intimidate (e.g. simulating a turn after switch-in).")] = True,
+        intimidate_after_mega: Annotated[bool, Field(description="Mega attacker only: True if the Intimidate user switched in after the Mega Evolution. Default False: Intimidate met the pre-Mega ability (Metagross's Clear Body blocks it)")] = False,
     ) -> CalcResultDict:
         """Minimum HP and Def/SpD investment to survive one specific attack.
 
@@ -251,6 +254,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             defender_ability=defender_ability,
             attacker_ability=attacker_ability,
             apply_defender_intimidate=apply_defender_intimidate,
+            intimidate_after_mega=intimidate_after_mega,
         )
 
     @mcp.tool(
@@ -283,6 +287,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         attacker_ability: Annotated[Optional[str], Field(description="Attacker's ability — overrides auto-detection. Engine auto-applies offensive abilities (Sheer Force, Tough Claws, Adaptability, Aerilate, Iron Fist, etc.) and static stages (Intrepid Sword +1 Atk, Embody Aspect on Tera, Booster Energy / sun / electric-terrain Paradox boosts).")] = None,
         defender_ability: Annotated[Optional[str], Field(description="Defender's ability — overrides auto-detection (mega-form > Smogon > pokeapi). Auto-applies defensive abilities (Multiscale, Ice Scales, Thick Fat, Filter, Levitate, type absorption, etc.).")] = None,
         apply_defender_intimidate: Annotated[bool, Field(description="If True (default), defender Intimidate auto-drops the attacker's Atk by -1 for physical moves (with Defiant/Contrary punishment and Clear Body / Inner Focus blocking handled correctly).")] = True,
+        intimidate_after_mega: Annotated[bool, Field(description="Mega attacker only: True if the Intimidate user switched in after the Mega Evolution. Default False: Intimidate met the pre-Mega ability (Metagross's Clear Body blocks it)")] = False,
         reflect: Annotated[bool, Field(description="True if Reflect is active")] = False,
         light_screen: Annotated[bool, Field(description="True if Light Screen is active")] = False,
         aurora_veil: Annotated[bool, Field(description="True if Aurora Veil is active")] = False,
@@ -320,6 +325,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             attacker_ability=attacker_ability,
             defender_ability=defender_ability,
             apply_defender_intimidate=apply_defender_intimidate,
+            intimidate_after_mega=intimidate_after_mega,
             reflect=reflect,
             light_screen=light_screen,
             aurora_veil=aurora_veil,
@@ -353,6 +359,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         attacker_ability: Annotated[Optional[str], Field(description="Attacker's ability — overrides auto-detection. The damage engine auto-applies offensive abilities (Sheer Force, Tough Claws, Adaptability, Aerilate, Iron Fist, Reckless, Sniper, Stakeout, Steely Spirit, Punk Rock, Mega Launcher, Strong Jaw, Tinted Lens, Sand Force, Solar Power, Hustle, Huge Power, Pure Power, Defeatist, etc.) and static stat-stage events (Intrepid Sword +1 Atk, Embody Aspect on Tera, Booster Energy / sun / electric-terrain Paradox boosts).")] = None,
         defender_ability: Annotated[Optional[str], Field(description="Defender's ability — overrides auto-detection (mega-form > Smogon > pokeapi). Auto-applies defensive abilities (Multiscale, Ice Scales, Thick Fat, Fluffy, Filter, Levitate, type absorption, etc.).")] = None,
         apply_defender_intimidate: Annotated[bool, Field(description="If True (default), defender Intimidate auto-drops the attacker's Atk by -1 for physical moves (with Defiant/Contrary punishment and Clear Body / Inner Focus blocking handled correctly).")] = True,
+        intimidate_after_mega: Annotated[bool, Field(description="Mega attacker only: True if the Intimidate user switched in after the Mega Evolution. Default False: Intimidate met the pre-Mega ability (Metagross's Clear Body blocks it)")] = False,
         use_smogon_spreads: Annotated[bool, Field(description="Auto-fetch attacker spread from Smogon (default True)")] = True,
     ) -> dict:
         """Find minimum HP/Def EVs to survive multiple hits of an attack.
@@ -381,6 +388,7 @@ def register_damage_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
             attacker_ability=attacker_ability,
             defender_ability=defender_ability,
             apply_defender_intimidate=apply_defender_intimidate,
+            intimidate_after_mega=intimidate_after_mega,
             use_smogon_spreads=use_smogon_spreads,
         )
 

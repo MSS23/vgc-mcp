@@ -380,6 +380,7 @@ async def _find_ko_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_types, t
         defender_ability=tgt_build.ability,
         attacker_ability=me_ability,
         attacker_item=None,  # find_breakpoint takes no item for your own Pokemon
+        attacker_name=me_name,
         is_physical=is_physical,
     )
 
@@ -539,6 +540,7 @@ async def _find_survival_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_ty
         defender_ability=me_ability,
         attacker_ability=tgt_build.ability,
         attacker_item=tgt_build.item,
+        attacker_name=tgt_name,
         is_physical=is_physical,
     )
 

@@ -240,12 +240,14 @@ def register_delta_tools(
                     defender_ability=me_before.ability,
                     attacker_ability=td["build"].ability,
                     attacker_item=td["build"].item,
+                    attacker_name=td["build"].name,
                     is_physical=is_phys,
                 )
                 intim_a, _ = compute_intimidate_attack_stage(
                     defender_ability=me_after.ability,
                     attacker_ability=td["build"].ability,
                     attacker_item=td["build"].item,
+                    attacker_name=td["build"].name,
                     is_physical=is_phys,
                 )
                 r_b = calculate_damage(td["build"], me_before, td["move"],

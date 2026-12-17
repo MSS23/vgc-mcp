@@ -31,6 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   survival, spread, breakpoint, multi-calc, build-change and tournament tools.
   The last group (survival to tournament) now respects Clear Amulet too.
   Competitive keeps its +2 Sp. Atk.
+- A Mega attacker now meets Intimidate with its pre-Mega ability, because
+  Intimidate triggers on switch-in: Clear Body stops it for Mega Metagross, and
+  Mega Lopunny no longer gets Scrappy's protection on the lead. Pass the new
+  `intimidate_after_mega=true` (`render_damage_calc`, `calculate_damage_output`
+  and the survival and KO tools) when the Intimidate user came in after the Mega
+  Evolution. Card UI assets are now v6.
+- The benchmark spread tool no longer hard-codes -1 Attack for a Mega with
+  Intimidate; blockers, Defiant, White Herb and Clear Amulet apply there too.
 
 ## [1.1.0] - 2026-12-14
 

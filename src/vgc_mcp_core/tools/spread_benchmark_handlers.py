@@ -393,6 +393,7 @@ async def design_spread_with_benchmarks(
                     defender_ability=ability,
                     attacker_ability=survive_pokemon_ability,
                     attacker_item=survive_pokemon_item,
+                    attacker_name=survive_pokemon,
                     is_physical=is_physical,
                 )
 

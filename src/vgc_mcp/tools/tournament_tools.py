@@ -636,6 +636,7 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
                             defender_ability=your_pokemon.ability,
                             attacker_ability=threat_ability,
                             attacker_item=threat_item,
+                            attacker_name=threat_name,
                             is_physical=is_phys,
                         )
                         per_move_modifiers = DamageModifiers.from_scenario(
