@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Mapping, Optional, Union
 
+from ..models.move import is_weight_move
 from ..models.pokemon import (
     BaseStats,
     EVSpread,
@@ -225,3 +226,17 @@ def evs_from_kwargs(
         special_defense=spd_evs,
         speed=spe_evs,
     )
+
+
+async def attach_weights(pokeapi: Any, move_names: list[str], *builds: PokemonBuild) -> None:
+    """Set `weight_kg` on the builds when any move is weight-based.
+
+    calculate_damage reads the weights to work out the power of Low Kick,
+    Grass Knot, Heavy Slam and Heat Crash. A build whose weight PokeAPI lacks
+    keeps None, and its rows report "weight unavailable".
+    """
+    if not any(is_weight_move(m) for m in move_names):
+        return
+    weights = await asyncio.gather(*[pokeapi.get_weight_kg(b.name) for b in builds])
+    for build, weight in zip(builds, weights):
+        build.weight_kg = weight

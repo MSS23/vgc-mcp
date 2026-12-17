@@ -27,7 +27,7 @@ from vgc_mcp_core.models.pokemon import (
     StatPointSpread,
 )
 from vgc_mcp_core.rules.format_detect import detect_champions_format
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.tools.smogon_helpers import sps_from_smogon_spread
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
@@ -215,6 +215,7 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
                 _build_pokemon_from_smogon(name, pokeapi) for name in defender_names
             ]
             defender_results = await asyncio.gather(*defender_tasks, return_exceptions=True)
+            await attach_weights(pokeapi, [move.name], attacker, *[d for d in defender_results if isinstance(d, PokemonBuild)])
             logger.debug(
                 "Built %d defenders in %.1fms",
                 len(defender_names), (time.monotonic() - start_time) * 1000
@@ -404,6 +405,7 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
                     if isinstance(build_result, Exception):
                         raise build_result
                     attacker, move = build_result
+                    await attach_weights(pokeapi, [move.name], attacker, defender)
 
                     # Create modifiers (defender Intimidate stacks for physical moves)
                     from vgc_mcp_core.tools.ability_helpers import compute_intimidate_attack_stage

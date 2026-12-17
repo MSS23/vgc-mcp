@@ -148,7 +148,9 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
         usage rates. Same source priority as get_usage_stats (under Limitless,
         spreads come from Pikalytics' same-regulation ladder and/or an older
         regulation's Smogon file: show `spreads_source_line`).
-        Always show `source_line`.
+        Always show `source_line`. For a Mega, `top_abilities` are the base
+        form's pre-Mega abilities; `mega_ability` is the one calcs use (show
+        `ability_note`).
         """
         try:
             src = None
@@ -163,7 +165,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
                     found["complete_sets"] = reference_sets(
                         team_manager, pokemon_name, [src.regulation]
                     ) if team_manager is not None else []
-                    return found
+                    return mh.label_mega_abilities(found)
                 format_name, rating, month = (src.meta.get(k) for k in ("format", "rating", "month"))
             sets = await smogon.get_common_sets(
                 pokemon_name,
@@ -180,7 +182,7 @@ def register_usage_tools(mcp: FastMCP, smogon: SmogonStatsClient, team_manager: 
             sets["complete_sets"] = reference_sets(
                 team_manager, pokemon_name, [sets.get("_meta", {}).get("format", "")]
             ) if team_manager is not None else []
-            return src.attach(sets) if src else mh.label_smogon_result(sets)
+            return mh.label_mega_abilities(src.attach(sets) if src else mh.label_smogon_result(sets))
 
         except Exception as e:
             return error_response(ErrorCodes.INTERNAL_ERROR, str(e))

@@ -527,3 +527,21 @@ async def test_pikalytics_tries_mega_then_base_name(md_session):
     assert calls == ["Floette-Mega", "Floette-Eternal"]
     assert sets["top_spreads"][0]["nature"] == "Modest"
     assert sets["spreads_data_source"]["species"] == "Floette-Eternal"
+
+
+async def test_common_sets_label_base_and_mega_abilities(md_session):
+    """Team lists record Mega Floette's base ability (Flower Veil); calcs use
+    Fairy Aura. The usage row is kept and labelled, the Mega ability is added."""
+    _limitless(teams_per_event=(TEAM_A + [FLOETTE], TEAM_B))
+    tools = _tools(_smogon(set()))
+    sets = await tools["get_common_sets"](pokemon_name="floette")
+    flower_veil = next(a for a in sets["top_abilities"] if a["name"] == "Flower Veil")
+    assert flower_veil["usage"] == 100.0  # usage figure untouched
+    assert sets["top_abilities_form"] == "base"
+    assert sets["base_form_abilities"] == sets["top_abilities"]
+    assert sets["mega_form"] == "floette-mega"
+    assert sets["mega_ability"] == "Fairy Aura"
+    assert "Fairy Aura" in sets["ability_note"] and "pre-Mega" in sets["ability_note"]
+
+    plain = await tools["get_common_sets"](pokemon_name="incineroar")
+    assert "mega_ability" not in plain and "top_abilities_form" not in plain

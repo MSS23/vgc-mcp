@@ -15,6 +15,7 @@ from vgc_mcp_core.calc.damage import (
 from vgc_mcp_core.calc.modifiers import DamageModifiers
 from vgc_mcp_core.calc.terrain import spread_attack
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
+from vgc_mcp_core.models.move import weight_move_power
 from vgc_mcp_core.models.pokemon import (
     EVSpread,
     Nature,
@@ -23,7 +24,12 @@ from vgc_mcp_core.models.pokemon import (
     get_nature_modifier,
 )
 from vgc_mcp_core.rules.format_detect import champions_legality_notes, detect_champions_format
-from vgc_mcp_core.tools.build_helpers import build_pokemon, parse_ev_string, parse_sp_string
+from vgc_mcp_core.tools.build_helpers import (
+    attach_weights,
+    build_pokemon,
+    parse_ev_string,
+    parse_sp_string,
+)
 from vgc_mcp_core.tools.response_contract import apply_contract, data_source_from_meta, spread_label
 from vgc_mcp_core.tools.smogon_helpers import (
     get_common_spread as _shared_get_common_spread,
@@ -744,6 +750,13 @@ async def calculate_damage_output(
                 tera_type=defender_tera_type,
             )
 
+        # Weight-based moves: fetch both weights, and carry the worked-out
+        # power on the move so every display below shows it.
+        await attach_weights(pokeapi, [move.name], attacker, defender)
+        weight_power = weight_move_power(move.name, attacker.weight_kg, defender.weight_kg)
+        if weight_power:
+            move = move.model_copy(update={"power": weight_power})
+
         # Determine Protosynthesis/Quark Drive boost stats
         attacker_proto_boost = None
         attacker_quark_boost = None
@@ -1081,13 +1094,17 @@ async def calculate_damage_output(
             "type_effectiveness": result.details.get("type_effectiveness", 1.0),
             "transparent_output": format_transparent_output(
                 attacker,
-                defender,
+                # The defender build carries no item (it travels in the
+                # modifiers), so add it for the display only.
+                defender.model_copy(update={"item": defender_item}),
                 move,
                 result,
                 result.details.get("modifiers_applied", []),
                 calculation_steps
             )
         }
+        if result.details.get("warning"):
+            response["warning"] = result.details["warning"]
 
         if champions_tera_warning:
             response["champions_tera_warning"] = champions_tera_warning
@@ -1231,8 +1248,8 @@ async def calculate_damage_output(
             defender_alloc_str = _format_evs(def_evs_dict)
 
         response["condensed_summary"] = {
-            "attacker_line": f"{attacker_name} ({attacker_nature.title()} {attacker_alloc_str}) @ {attacker_item or 'No item'} [{attacker_ability}]{atk_tera_str}",
-            "defender_line": f"{defender_name} ({defender_nature.title()} {defender_alloc_str}) @ {defender_item or 'No item'} [{defender_ability}]{def_tera_str}",
+            "attacker_line": f"{attacker_name} ({attacker_nature.title()} {attacker_alloc_str}) @ {attacker_item or 'No item'} [{_display(attacker_ability or 'none')}]{atk_tera_str}",
+            "defender_line": f"{defender_name} ({defender_nature.title()} {defender_alloc_str}) @ {defender_item or 'No item'} [{_display(defender_ability or 'none')}]{def_tera_str}",
             "move_line": f"{move_name} ({move.power} BP, {move.type.title()}, {move.category.value.title()})",
         }
 
@@ -1477,6 +1494,8 @@ async def find_ko_evs(
                 ),
                 ability=defender_ability,
             )
+
+        await attach_weights(pokeapi, [move.name], attacker, defender)
 
         # Create modifiers with Ruinous abilities + ability/item bridge
         modifiers = DamageModifiers.from_scenario(
@@ -1861,6 +1880,8 @@ async def find_survival_evs(
             apply=apply_defender_intimidate,
             after_mega=intimidate_after_mega,
         )
+
+        await attach_weights(pokeapi, [move.name], attacker, defender)
 
         # Create modifiers with Ruinous abilities, item, Paradox boosts, and Intimidate
         modifiers = DamageModifiers.from_scenario(

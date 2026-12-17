@@ -634,3 +634,39 @@ GEN9_SPECIAL_MOVES: dict[str, dict] = {
         "tatsugiri_boost": True,  # Stat boost depends on Tatsugiri form
     },
 }
+
+
+# Weight-based moves: PokeAPI lists their power as null.
+TARGET_WEIGHT_MOVES = frozenset({"low-kick", "grass-knot"})
+WEIGHT_RATIO_MOVES = frozenset({"heavy-slam", "heat-crash"})
+WEIGHT_MOVES = TARGET_WEIGHT_MOVES | WEIGHT_RATIO_MOVES
+
+
+def is_weight_move(move_name: str) -> bool:
+    """True for Low Kick, Grass Knot, Heavy Slam and Heat Crash."""
+    return move_name.lower().replace(" ", "-") in WEIGHT_MOVES
+
+
+def weight_move_power(
+    move_name: str, attacker_kg: Optional[float], defender_kg: Optional[float]
+) -> Optional[int]:
+    """Base power of a weight-based move, or None when it is not one or a
+    weight it needs is unknown."""
+    name = move_name.lower().replace(" ", "-")
+    if name in TARGET_WEIGHT_MOVES:
+        if not defender_kg:
+            return None
+        for limit, power in ((10, 20), (25, 40), (50, 60), (100, 80), (200, 100)):
+            if defender_kg < limit:
+                return power
+        return 120
+    if name in WEIGHT_RATIO_MOVES:
+        if not attacker_kg or not defender_kg:
+            return None
+        # Whole hectograms: 150.6 / 50.2 is 2.9999999999999996 as a float.
+        a, d = round(attacker_kg * 10), round(defender_kg * 10)
+        for floor, power in ((5, 120), (4, 100), (3, 80), (2, 60)):
+            if a >= d * floor:
+                return power
+        return 40
+    return None

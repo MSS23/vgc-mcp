@@ -30,6 +30,8 @@ from ..models.move import (
     MoveCategory,
     get_move_type_for_user,
     get_multi_hit_info,
+    is_weight_move,
+    weight_move_power,
 )
 from ..models.pokemon import PokemonBuild
 from ..utils.damage_verdicts import (
@@ -787,6 +789,26 @@ def _calculate_damage_rolls(
         and normalize_ability(modifiers.attacker_ability or "") not in MOLD_BREAKER_ABILITIES
     ):
         modifiers = replace(modifiers, is_critical=False)
+
+    # Weight-based moves (Low Kick, Grass Knot, Heavy Slam, Heat Crash) have
+    # no fixed power: work it out from the weights on the builds.
+    if is_weight_move(move.name):
+        weight_power = weight_move_power(move.name, attacker.weight_kg, defender.weight_kg)
+        if weight_power is None:
+            reason = f"Weight unavailable for {attacker.name} or {defender.name}"
+            return DamageResult(
+                min_damage=0,
+                max_damage=0,
+                min_percent=0,
+                max_percent=0,
+                rolls=[0] * 16,
+                defender_hp=1,
+                ko_chance="N/A (weight unavailable)",
+                is_guaranteed_ohko=False,
+                is_possible_ohko=False,
+                details={"reason": reason, "warning": reason},
+            )
+        move = move.model_copy(update={"power": weight_power})
 
     # Non-damaging moves
     if not move.is_damaging:

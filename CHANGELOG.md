@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Low Kick, Grass Knot, Heavy Slam and Heat Crash now get their power from the Pokémon's weights (the target's weight, or the weight ratio) in the damage, bulk calc, coverage and survival/KO spread tools; `base_power` shows the worked-out value. If a weight is missing the verdict is "N/A (weight unavailable)" with a warning, never a made-up number.
+- `calculate_bulk_offensive_calcs` and `export_damage_report` take each defender's spread from the same lookup as `get_common_sets` (Pikalytics same-regulation ladder, then Smogon). Each row carries `spread_source`, and `spread_warning` when no spread was found. The new `defender_spreads` parameter of `calculate_bulk_offensive_calcs` sets a custom spread per defender. A defender whose spread names no item or ability (a custom or Pikalytics spread) keeps its most used item and ability from the usage data.
+- `calculate_damage_output` shows the defender's item in its breakdown instead of "Item: None".
+- Mega abilities audited: all 95 entries were checked against Serebii's Pokémon Champions Mega abilities page (https://www.serebii.net/pokemonchampions/megaabilities.shtml) and Pokémon Showdown's data, and none was wrong. The summary now prints "No Guard" instead of "no-guard", and `get_common_spreads` gives the Mega's ability for a Mega form name, with the base form's as `base_ability`.
+- `get_common_sets` on a Mega labels the usage abilities as the base form's, with new fields `mega_form`, `mega_ability`, `top_abilities_form`, `base_form_abilities` and `ability_note`.
 - Every paste the server writes follows the tournament team-sheet format: a Mega is the base species holding its Mega Stone with the base ability ("Raichu @ Raichunite Y", "Ability: Lightning Rod"), never a Mega form name.
 - Pastes always include "Level: 50".
 - Champions Stat Points are labelled "EVs:" by default. `export_team_to_paste` and `export_pokemon_to_paste` take `stat_label` ("EVs" or "SPs") to choose the label.

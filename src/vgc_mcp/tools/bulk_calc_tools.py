@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from typing import Annotated, Optional
+from typing import Annotated, Any, Optional
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -17,9 +17,11 @@ from vgc_mcp_core.calc.bulk_calc import (
 )
 from vgc_mcp_core.calc.damage import format_percent
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
+from vgc_mcp_core.models.move import is_weight_move
 from vgc_mcp_core.models.pokemon import Nature, PokemonBuild, StatPointSpread
 from vgc_mcp_core.rules.format_detect import detect_champions_format
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools import meta_handlers as mh
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.tools.build_helpers import parse_ev_string as _parse_ev_string
 from vgc_mcp_core.tools.build_helpers import parse_sp_string as _parse_sp_string
 from vgc_mcp_core.tools.calc_result import CalcResultDict
@@ -28,8 +30,9 @@ from vgc_mcp_core.tools.response_contract import (
     data_source_from_meta,
     spread_label,
 )
-from vgc_mcp_core.tools.smogon_helpers import sps_from_smogon_spread
+from vgc_mcp_core.tools.smogon_helpers import custom_spread, sps_from_smogon_spread
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
+from vgc_mcp_core.utils.normalize import normalize_pokemon_name
 
 from .damage_tools import _get_common_spread
 from .multicalc_tools import _build_pokemon_from_smogon
@@ -96,6 +99,23 @@ async def _build_champions_attacker(
         spread=sp_spread,
         item=item,
         ability=ability,
+    )
+
+
+_SPREAD_SOURCES = {"custom": "custom", "pikalytics_ladder": "pikalytics", "smogon_chaos": "smogon"}
+
+
+async def _build_defender(name: str, pokeapi: PokeAPIClient, spread: Optional[dict]) -> PokemonBuild:
+    """Build a defender from an already chosen spread (None = 0 investment, neutral nature)."""
+    spread = spread or {}
+    sps = spread.get("sps") if spread.get("format_system") == "champions" else None
+    if sps:
+        sps = StatPointSpread.from_sps_dict(sps).model_dump()
+    return await _build_pokemon_from_smogon(
+        name, pokeapi,
+        spread.get("nature") or "serious", spread.get("evs") or {},
+        spread.get("item"), spread.get("ability"),
+        subject_is_champions=bool(sps), sps=sps,
     )
 
 
@@ -191,12 +211,18 @@ def register_bulk_calc_tools(
         defender_tera_types: Annotated[Optional[dict[str, str]], Field(
             description="Map of defender name to their Tera type (e.g. {'incineroar': 'water', 'rillaboom': 'fire'})",
         )] = None,
+        defender_spreads: Annotated[Optional[dict[str, dict[str, Any]]], Field(
+            description="Custom spread per defender, used instead of the usage spread: map of defender name to {'nature', 'hp', 'attack', 'defense', 'special_attack', 'special_defense', 'speed'} (missing stats are 0). Stat Points in Champions (0-32, 66 total), EVs in mainline (0-252, 508 total). E.g. {'heatran': {'nature': 'modest', 'hp': 32, 'special_attack': 32, 'speed': 2}}",
+        )] = None,
     ) -> CalcResultDict:
         """Run bulk offensive damage calculations: 1 attacker x N moves x M defenders x K scenarios.
 
         Replaces running dozens of individual damage calcs. Returns structured
         results with per-scenario markdown tables, Showdown-style calc strings,
-        and OHKO/2HKO counts.
+        and OHKO/2HKO counts. Each result row says where the defender's spread
+        came from (`spread_source`: custom / pikalytics / smogon / none); a
+        `spread_warning` means no usage spread was found and 0 investment was
+        used. Show `warnings`.
         """
         try:
             if len(move_names) > 4:
@@ -254,17 +280,40 @@ def register_bulk_calc_tools(
 
             # Build defenders in parallel — up to 30 PokeAPI fetches at once
             # (cached after first request, so subsequent runs are essentially free)
+            # Spread per defender: the caller's own, else the get_common_sets
+            # lookup (Pikalytics same-regulation ladder, then Smogon chaos).
+            custom = {}
+            wanted = {normalize_pokemon_name(n) for n in defender_names}
+            for name, spec in (defender_spreads or {}).items():
+                key = normalize_pokemon_name(name)
+                if key not in wanted:
+                    return error_response(ErrorCodes.INVALID_PARAMETER, f"defender_spreads['{name}'] is not in defender_names.")
+                try:
+                    custom[key] = custom_spread(spec, champions=is_champions)
+                except (ValueError, TypeError) as ve:
+                    return error_response(ErrorCodes.INVALID_PARAMETER, f"defender_spreads['{name}']: {ve}")
+            # Custom spreads go through the lookup too: it adds the usage item and ability.
+            looked_up = await mh.usage_spreads(smogon, defender_names, custom=custom)
+            chosen = [looked_up.get(n) for n in defender_names]
             defender_results = await asyncio.gather(
-                *[_build_pokemon_from_smogon(n, pokeapi) for n in defender_names],
+                *[_build_defender(n, pokeapi, s) for n, s in zip(defender_names, chosen)],
                 return_exceptions=True,
             )
             defenders = []
             failed_defenders = []
-            for name, result in zip(defender_names, defender_results):
+            spread_sources: dict[str, str] = {}
+            spread_warnings: dict[str, str] = {}
+            for name, spread, result in zip(defender_names, chosen, defender_results):
                 if isinstance(result, BaseException):
                     failed_defenders.append({"name": name, "error": str(result)})
-                else:
-                    defenders.append(result)
+                    continue
+                defenders.append(result)
+                spread_sources[result.name] = _SPREAD_SOURCES.get((spread or {}).get("source"), "none")
+                if not spread:
+                    spread_warnings[result.name] = (
+                        f"No usage spread found for {name.replace('-', ' ').title()}: calculated with 0 investment "
+                        "and a neutral nature, so real damage will be lower. Pass defender_spreads to set one."
+                    )
 
             if not defenders:
                 return error_response(ErrorCodes.INTERNAL_ERROR, 'Could not build any defenders. Check Pokemon names.')
@@ -278,6 +327,8 @@ def register_bulk_calc_tools(
                 else:
                     avail = list(DEFAULT_SCENARIOS.keys())
                     return error_response(ErrorCodes.INTERNAL_ERROR, f"Unknown scenario '{s_name}'. Available: {avail}")
+
+            await attach_weights(pokeapi, [m.name for m in moves], attacker, *defenders)
 
             # Run bulk calcs
             summary = run_bulk_calcs(
@@ -313,6 +364,7 @@ def register_bulk_calc_tools(
                 for def_name in seen:
                     def_display = def_name.replace("-", " ").title()
                     spread = summary.defender_spreads.get(def_name, "")
+                    spread += " (no usage spread, 0 investment)" if def_name in spread_warnings else f" ({spread_sources.get(def_name)})"
                     item = summary.defender_items.get(def_name, "None")
                     item_display = item.replace("-", " ").title() if item != "None" else ""
 
@@ -326,7 +378,9 @@ def register_bulk_calc_tools(
                             r = matching[0]
                             min_str = format_percent(r.min_pct)
                             max_str = format_percent(r.max_pct)
-                            move_cells.append(f"{min_str}-{max_str}% ({r.ko_chance})")
+                            # Weight-based moves differ per target, so show the power.
+                            bp = f", {r.base_power} BP" if is_weight_move(move_name) and r.base_power else ""
+                            move_cells.append(f"{min_str}-{max_str}% ({r.ko_chance}{bp})")
                         else:
                             move_cells.append("—")
 
@@ -356,6 +410,9 @@ def register_bulk_calc_tools(
                     "damage_pct": f"{format_percent(r.min_pct)}-{format_percent(r.max_pct)}%",
                     "ko_chance": r.ko_chance,
                     "calc_string": r.calc_string,
+                    "base_power": r.base_power,
+                    "spread_source": spread_sources.get(r.defender_name, "none"),
+                    **({"spread_warning": spread_warnings[r.defender_name]} if r.defender_name in spread_warnings else {}),
                 }
 
             # For a Champions subject the core summary builds its spread string
@@ -395,6 +452,8 @@ def register_bulk_calc_tools(
                 "twohko_summary": summary.twohko_counts,
                 "calc_strings": calc_strings,
                 "failed_defenders": failed_defenders if failed_defenders else None,
+                "defender_spread_sources": spread_sources,
+                "warnings": list(spread_warnings.values()),
             },
                 headline=(
                     f"{attacker_name.replace('-', ' ').title()} guarantees an OHKO on "
@@ -525,10 +584,12 @@ def register_bulk_calc_tools(
             ))
 
             # Build defenders
+            # Same spread lookup as calculate_bulk_offensive_calcs.
+            looked_up = await mh.usage_spreads(smogon, defender_names)
             defenders = []
             for defender_name in defender_names:
                 try:
-                    defender = await _build_pokemon_from_smogon(defender_name, pokeapi)
+                    defender = await _build_defender(defender_name, pokeapi, looked_up.get(defender_name))
                     defenders.append(defender)
                 except Exception as e:
                     logger.warning("Failed to build defender %s for export: %s", defender_name, e)
@@ -543,6 +604,8 @@ def register_bulk_calc_tools(
                     scenario_configs.append(DEFAULT_SCENARIOS[s_name])
                 else:
                     return error_response(ErrorCodes.INTERNAL_ERROR, f"Unknown scenario '{s_name}'.")
+
+            await attach_weights(pokeapi, [m.name for m in moves], attacker, *defenders)
 
             # Run bulk calcs
             summary = run_bulk_calcs(

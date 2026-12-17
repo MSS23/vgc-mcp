@@ -1,6 +1,6 @@
 """Tests for bulk offensive damage calculation tools."""
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from mcp.server.fastmcp import FastMCP
@@ -32,6 +32,8 @@ def mock_pokeapi():
 def mock_smogon():
     """Create a mock Smogon client."""
     client = AsyncMock()
+    # A plain method: left as an AsyncMock it returns a never-awaited coroutine.
+    client.requested_regulation = MagicMock(return_value="reg_h")
     client.get_pokemon_usage = AsyncMock(return_value={
         "name": "urshifu-rapid-strike",
         "usage_percent": 15.0,

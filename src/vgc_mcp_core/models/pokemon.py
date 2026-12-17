@@ -251,6 +251,8 @@ class PokemonBuild(BaseModel):
     item: Optional[str] = None
     tera_type: Optional[str] = None
     moves: list[str] = Field(default_factory=list, max_length=4)
+    # Only filled when a weight-based move needs it (see attach_weights).
+    weight_kg: Optional[float] = None
 
     def __init__(self, **data: Any) -> None:
         super().__init__(**data)

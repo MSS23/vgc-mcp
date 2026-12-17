@@ -235,6 +235,18 @@ class PokeAPIClient:
             speed=s["speed"],
         )
 
+    async def get_weight_kg(self, name_or_id: str | int) -> Optional[float]:
+        """Weight in kg (PokeAPI stores hectograms), or None when unavailable.
+
+        Mega and regional forms have their own PokeAPI entry, so they carry
+        their own weight.
+        """
+        try:
+            weight = (await self.get_pokemon(name_or_id)).get("weight")
+        except PokeAPIError:
+            return None
+        return weight / 10 if weight else None
+
     async def get_pokemon_stats(self, name_or_id: str | int) -> dict[str, int]:
         """Base stats keyed by PokeAPI stat names ("hp", "special-defense", ...)."""
         data = await self.get_pokemon(name_or_id)

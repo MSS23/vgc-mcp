@@ -144,6 +144,7 @@ class BulkCalcResult:
     defender_hp: int
     ko_chance: str
     calc_string: str
+    base_power: Optional[int] = None
 
 
 @dataclass
@@ -352,6 +353,7 @@ def run_bulk_calcs(
                     defender_hp=result.defender_hp,
                     ko_chance=result.ko_chance,
                     calc_string=calc_string,
+                    base_power=result.details.get("base_power"),
                 )
                 results.append(bulk_result)
 

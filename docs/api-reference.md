@@ -551,6 +551,8 @@ Get the most common EV spread, item, and moves for a Pokemon.
 }
 ```
 
+For a Mega, the usage abilities belong to the base form: the result adds `mega_form`, `mega_ability`, `top_abilities_form`, `base_form_abilities` and `ability_note`.
+
 ---
 
 ### get_meta_snapshot

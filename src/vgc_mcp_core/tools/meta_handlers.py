@@ -17,6 +17,8 @@ from typing import Any, Optional
 
 from ..api import limitless as lt
 from ..api.smogon import SmogonStatsError
+from ..calc.effective_speed import mega_form
+from ..calc.mega_evolution import get_mega_ability
 from ..data_source import limitless_source, mismatch_warning, reg_label, smogon_source, source_line
 from ..rules.regulation_loader import get_regulation_config
 from ..rules.regulation_router import resolve_regulation
@@ -191,6 +193,30 @@ def limitless_species_usage(src: MetaSource, pokemon: str) -> Optional[dict[str,
     if summary is None:
         return None
     return src.attach(_with_resolution(summary, name))
+
+
+def label_mega_abilities(sets: dict[str, Any]) -> dict[str, Any]:
+    """Mark `top_abilities` as the pre-Mega ability and add the Mega's battle ability.
+
+    Team lists and usage files record the ability of the base form (Mega Floette:
+    Flower Veil), while the Mega battles, and is calculated, with its own (Fairy
+    Aura). Applies to a Mega form or a species whose top item is its Mega Stone.
+    Usage numbers are untouched; fields are only added.
+    """
+    items = sets.get("top_items") or []
+    form = mega_form(str(sets.get("pokemon") or ""), items[0].get("name") if items else None)
+    ability = get_mega_ability(form) if form else None
+    if not form or not ability:
+        return sets
+    sets["mega_form"] = form
+    sets["mega_ability"] = ability
+    sets["top_abilities_form"] = "base"
+    sets["base_form_abilities"] = sets.get("top_abilities", [])
+    sets["ability_note"] = (
+        f"top_abilities are the pre-Mega (base form) abilities written on team lists; "
+        f"after Mega Evolving it has {ability}, the ability damage calcs use."
+    )
+    return sets
 
 
 def limitless_common_sets(src: MetaSource, pokemon: str) -> Optional[dict[str, Any]]:
@@ -556,3 +582,65 @@ async def get_top_teams(
     if name["did_you_mean"]:
         result["did_you_mean"] = name["did_you_mean"]
     return src.attach(result)
+
+
+async def usage_spreads(
+    smogon: Any,
+    pokemon_names: list[str],
+    rating: Optional[int] = None,
+    custom: Optional[dict[str, dict[str, Any]]] = None,
+) -> dict[str, Optional[dict[str, Any]]]:
+    """Top usage spread per Pokemon for a calc, by the ``get_common_sets`` lookup. Never raises.
+
+    Limitless regulation: Pikalytics same-regulation ladder spread, then the
+    nearest Smogon chaos spread (``fill_spreads_from_chaos``). Otherwise, or
+    when that finds nothing, the session's Smogon chaos top spread with its
+    item and ability. Each spread carries ``source``; None means no source has one.
+
+    ``custom`` (normalized name -> spread) replaces the lookup for those names.
+    A spread with no item or ability (custom, Pikalytics) takes the top usage
+    one: Limitless team lists, else Smogon chaos.
+    """
+    import asyncio
+
+    from ..utils.normalize import normalize_pokemon_name
+    from .smogon_helpers import get_common_spread
+
+    src = None
+    if smogon is not None:
+        try:
+            src = await resolve_meta_source(smogon, str(smogon.requested_regulation()), rating=rating)
+        except Exception:  # noqa: BLE001 - a spread source must never break the calc
+            src = None
+
+    async def one(name: str) -> Optional[dict[str, Any]]:
+        chosen = (custom or {}).get(normalize_pokemon_name(name))
+        if chosen is None and src is not None and src.kind == "limitless":
+            lookup = resolve_name(src, name)["query"]
+            found = await fill_spreads_from_chaos(
+                smogon, src, lookup, {"top_spreads": []}, "top_spreads", limit=1, rating=rating
+            )
+            if found["top_spreads"]:
+                chosen = found["top_spreads"][0]
+        if chosen is None:
+            spread = await get_common_spread(smogon, name)
+            return {**spread, "source": "smogon_chaos"} if spread else None
+        if chosen.get("item") and chosen.get("ability"):
+            return chosen
+        summary = _summary(src, name)[0] if src is not None and src.kind == "limitless" else None
+        top: dict[str, Any]
+        if summary:
+            top = {
+                "item": next(iter(summary["items"]), None),
+                # Lists record a Mega's base ability; a Mega-named defender battles with the Mega one.
+                "ability": get_mega_ability(name) or next(iter(summary["abilities"]), None),
+            }
+        else:
+            top = await get_common_spread(smogon, name) or {}
+        return {
+            **chosen,
+            "item": chosen.get("item") or top.get("item"),
+            "ability": chosen.get("ability") or top.get("ability"),
+        }
+
+    return dict(zip(pokemon_names, await asyncio.gather(*[one(n) for n in pokemon_names])))

@@ -230,6 +230,23 @@ class TestCalculateDamageOutputChampionsDisplayFields:
     """Auxiliary DISPLAY/summary fields must read the StatPointSpread in a
     Champions session — not the empty EV spread (which used to read as zeros)."""
 
+    def test_transparent_output_shows_defender_item(self, champions_session):
+        """The defender block read 'Item: None' even with defender_item set."""
+        tools = _register(_fake_pokeapi(_moonblast(), abilities=["Intimidate"]))
+        res = asyncio.run(tools["calculate_damage_output"](
+            attacker_name="flutter-mane",
+            defender_name="incineroar",
+            move_name="moonblast",
+            attacker_sps="0/0/0/32/0/32",
+            defender_sps="32/0/0/0/8/0",
+            defender_item="sitrus-berry",
+            use_smogon_spreads=False,
+        ))
+        assert "error" not in res
+        defender_block = res["transparent_output"].split("## Defender")[-1]
+        assert "**Item:** sitrus-berry" in defender_block
+        assert "**Item:** None" not in defender_block
+
     def test_display_fields_show_sp_not_zero_evs(self, champions_session):
         tools = _register(_fake_pokeapi(_moonblast(), abilities=["Intimidate"]))
         res = asyncio.run(tools["calculate_damage_output"](

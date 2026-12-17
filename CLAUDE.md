@@ -729,6 +729,7 @@ await calculate_bulk_offensive_calcs(
     attacker_nature="adamant",            # Optional, auto-fetched
     attacker_evs="4/252/0/0/0/252",       # HP/Atk/Def/SpA/SpD/Spe
     attacker_tera_type="water",           # Required for tera scenarios
+    defender_spreads={"incineroar": {...}},  # Optional custom spread per defender (else usage spread; see `spread_source`)
 )
 ```
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Optional
 
+from ..calc.mega_evolution import get_mega_ability
 from ..models.pokemon import StatPointSpread
 from ..utils.synergies import get_synergy_ability
 
@@ -54,6 +55,11 @@ async def get_common_spreads(
 
     # Item-ability synergy (e.g., Life Orb -> Sheer Force when the Pokemon has it)
     top_ability, top_ability_usage = get_synergy_ability(top_item, abilities)
+    # Usage data records a Mega's base-form ability (Mega Floette: Flower Veil);
+    # in battle it has the Mega ability (Fairy Aura), so calcs must use that.
+    mega_ability = get_mega_ability(pokemon_name)
+    base_ability = top_ability if mega_ability else None
+    top_ability = mega_ability or top_ability
 
     return [
         {
@@ -67,6 +73,8 @@ async def get_common_spreads(
             "item_usage": top_item_usage,
             "ability": top_ability,
             "ability_usage": top_ability_usage,
+            # Mega forms only: the pre-Mega ability `ability_usage` refers to.
+            "base_ability": base_ability,
             # Chaos provenance (month / format / rating / stale notice) so
             # callers can cite which dataset the spread came from.
             "meta": usage.get("_meta", {}),
@@ -96,3 +104,34 @@ def sps_from_smogon_spread(spread: Optional[dict]) -> Optional[StatPointSpread]:
     if not sps:
         return None
     return StatPointSpread.from_sps_dict(sps)
+
+
+_STAT_KEYS = ("hp", "attack", "defense", "special_attack", "special_defense", "speed")
+
+
+def custom_spread(spec: Any, *, champions: bool) -> dict:
+    """Validate a caller's ``{"nature", six stats}`` spread; return it in usage-spread shape.
+
+    Stats are Stat Points (0-32, 66 total) when ``champions`` else EVs (0-252,
+    508 total); a missing stat is 0. Raises ValueError on a bad nature, an
+    unknown key or an over-cap value, so nothing is silently dropped.
+    """
+    from ..models.pokemon import Nature
+    from .build_helpers import to_allocation
+
+    if not isinstance(spec, dict) or "nature" not in spec:
+        raise ValueError("expected an object with 'nature' and any of " + ", ".join(_STAT_KEYS))
+    unknown = sorted(set(spec) - {"nature", *_STAT_KEYS})
+    if unknown:
+        raise ValueError(f"unknown keys {unknown}; use 'nature' and " + ", ".join(_STAT_KEYS))
+    nature = Nature(str(spec["nature"]).strip().lower())
+    alloc = to_allocation({k: spec.get(k) or 0 for k in _STAT_KEYS}, champions=champions)
+    unit, cap = ("SP", 66) if champions else ("EV", 508)
+    if alloc.total > cap:
+        raise ValueError(f"{unit} total ({alloc.total}) exceeds maximum of {cap}")
+    return {
+        "nature": nature.value,
+        "sps" if champions else "evs": alloc.model_dump(),
+        "format_system": "champions" if champions else "mainline",
+        "source": "custom",
+    }
