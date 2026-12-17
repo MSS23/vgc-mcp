@@ -1,5 +1,6 @@
 """Smogon usage stats client with caching and retry logic."""
 
+import math
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -40,6 +41,12 @@ FORM_ALIASES = {
     # Ursaluna - base form is regular (not Bloodmoon)
     "ursaluna-normal": "ursaluna",
 }
+
+
+def _species_key(pokemon_name: str) -> str:
+    """Normalize form aliases and leading Mega names for chaos lookups."""
+    name = reorder_mega_prefix(pokemon_name)
+    return FORM_ALIASES.get(name, name).lower().replace(" ", "").replace("-", "")
 
 
 class SmogonStatsError(Exception):
@@ -431,14 +438,7 @@ class SmogonStatsClient:
         """Get usage stats for a specific Pokemon."""
         stats = await self.get_usage_stats(format_name, rating, month)
 
-        # Reorder a leading "Mega X" into Smogon's "X-Mega" key order before
-        # applying form aliases / stripping hyphens. Without this, "Mega
-        # Manectric" never matches the dataset key "Manectric-Mega".
-        name_lower = reorder_mega_prefix(pokemon_name)
-        pokemon_name = FORM_ALIASES.get(name_lower, name_lower)
-
-        # Normalize name for matching
-        name_normalized = pokemon_name.lower().replace(" ", "").replace("-", "")
+        name_normalized = _species_key(pokemon_name)
 
         data = stats.get("data", {})
         for mon_name, mon_data in data.items():
@@ -824,112 +824,69 @@ class SmogonStatsClient:
         from ..calc.stats_champions import calculate_speed_sp
         from ..models.pokemon import Nature
 
-        # Nature name -> Nature enum mapping
-        NATURE_MAP = {
-            "adamant": Nature.ADAMANT,
-            "bashful": Nature.BASHFUL,
-            "bold": Nature.BOLD,
-            "brave": Nature.BRAVE,
-            "calm": Nature.CALM,
-            "careful": Nature.CAREFUL,
-            "docile": Nature.DOCILE,
-            "gentle": Nature.GENTLE,
-            "hardy": Nature.HARDY,
-            "hasty": Nature.HASTY,
-            "impish": Nature.IMPISH,
-            "jolly": Nature.JOLLY,
-            "lax": Nature.LAX,
-            "lonely": Nature.LONELY,
-            "mild": Nature.MILD,
-            "modest": Nature.MODEST,
-            "naive": Nature.NAIVE,
-            "naughty": Nature.NAUGHTY,
-            "quiet": Nature.QUIET,
-            "quirky": Nature.QUIRKY,
-            "rash": Nature.RASH,
-            "relaxed": Nature.RELAXED,
-            "sassy": Nature.SASSY,
-            "serious": Nature.SERIOUS,
-            "timid": Nature.TIMID,
-        }
-
-        usage = await self.get_pokemon_usage(pokemon_name, format_name, rating)
-        if not usage or not usage.get("spreads"):
+        # get_pokemon_usage is a display summary (top ten, >=1%, rounded).
+        # Thousands of individually rare spreads can share one Speed stat.
+        stats = await self.get_usage_stats(format_name, rating)
+        data = stats.get("data", {})
+        key = _species_key(pokemon_name)
+        mon_name = next((name for name in data if name.lower().replace(" ", "").replace("-", "") == key), None)
+        if mon_name is None:
             return None
 
-        # Calculate speed for each spread and aggregate by speed value.
-        # Champions spreads carry `sps` + format_system="champions"; mainline
-        # spreads carry `evs`. Dispatch to the matching stat formula.
-        speed_usage: dict[int, float] = {}
-        for spread in usage["spreads"]:
-            nature_str = spread.get("nature", "Serious").lower()
-            spread_usage = spread.get("usage", 0)
-            nature = NATURE_MAP.get(nature_str, Nature.SERIOUS)
+        meta = stats.get("_meta", {})
+        fmt = meta.get("format") or stats.get("info", {}).get("metagame") or format_name or ""
+        champions = self._is_champions_format(fmt)
+        speed_calc = calculate_speed_sp if champions else calculate_speed
+        weights: dict[int, float] = {}
+        # Keep a real example for each benchmark, even if every spread that
+        # produces that Speed is too rare for the common-sets display.
+        examples: dict[int, tuple[float, dict[str, Any]]] = {}
+        spread_count = 0
+        for raw, weight in data[mon_name].get("Spreads", {}).items():
+            if not isinstance(weight, (int, float)) or weight <= 0 or not math.isfinite(weight):
+                continue
+            spread = self._parse_spread(raw, champions=champions)
+            try:
+                nature = Nature(spread["nature"].lower())
+                investment = spread["sps" if champions else "evs"]["speed"]
+            except (KeyError, ValueError):
+                continue
+            if not 0 <= investment <= (32 if champions else 252):
+                continue
+            speed = speed_calc(base_speed, 31, investment, 50, nature)
+            weights[speed] = weights.get(speed, 0.0) + weight
+            if speed not in examples or weight > examples[speed][0]:
+                examples[speed] = (weight, spread)
+            spread_count += 1
 
-            if spread.get("format_system") == "champions":
-                speed_sps = spread.get("sps", {}).get("speed", 0)
-                final_speed = calculate_speed_sp(base_speed, 31, speed_sps, 50, nature)
-            else:
-                speed_evs = spread.get("evs", {}).get("speed", 0)
-                final_speed = calculate_speed(base_speed, 31, speed_evs, 50, nature)
-
-            if final_speed in speed_usage:
-                speed_usage[final_speed] += spread_usage
-            else:
-                speed_usage[final_speed] = spread_usage
-
-        if not speed_usage:
+        if not weights:
             return None
+        speeds = sorted(weights)
+        total = math.fsum(weights.values())
 
-        # Build distribution sorted by speed
-        distribution = [
-            {"speed": speed, "usage": round(usage_pct, 1)}
-            for speed, usage_pct in sorted(speed_usage.items())
-        ]
-
-        # Calculate statistics
-        speeds = list(speed_usage.keys())
-        usages = list(speed_usage.values())
-        total_usage = sum(usages)
-
-        # Weighted mean
-        weighted_sum = sum(s * u for s, u in zip(speeds, usages))
-        mean_speed = weighted_sum / total_usage if total_usage > 0 else speeds[0]
-
-        # Median (by usage weight)
-        cumulative: float = 0
-        median_speed = speeds[0]
-        for s, u in sorted(zip(speeds, usages)):
-            cumulative += u
-            if cumulative >= total_usage / 2:
-                median_speed = s
-                break
-
-        # IQR (25th and 75th percentile by usage)
-        cumulative = 0
-        iqr_low = speeds[0]
-        iqr_high = speeds[-1]
-        for s, u in sorted(zip(speeds, usages)):
-            cumulative += u
-            if cumulative >= total_usage * 0.25 and iqr_low == speeds[0]:
-                iqr_low = s
-            if cumulative >= total_usage * 0.75:
-                iqr_high = s
-                break
+        def quantile(fraction: float) -> int:
+            cumulative = 0.0
+            for speed in speeds:
+                cumulative += weights[speed]
+                if cumulative >= fraction * total:
+                    return speed
+            return speeds[-1]
 
         return {
-            "pokemon": usage["name"],
+            "pokemon": mon_name,
             "base_speed": base_speed,
-            "distribution": distribution,
+            "distribution": [{"speed": s, "usage": weights[s] / total * 100} for s in speeds],
+            "examples": {s: examples[s][1] for s in speeds},
             "stats": {
-                "min": min(speeds),
-                "max": max(speeds),
-                "median": median_speed,
-                "mean": round(mean_speed, 1),
-                "iqr_low": iqr_low,
-                "iqr_high": iqr_high,
+                "spread_count": spread_count,
+                "min": speeds[0],
+                "max": speeds[-1],
+                "median": quantile(0.5),
+                "mean": round(math.fsum(s * weights[s] for s in speeds) / total, 1),
+                "iqr_low": quantile(0.25),
+                "iqr_high": quantile(0.75),
             },
-            "_meta": usage.get("_meta", {}),
+            "_meta": meta,
         }
 
     async def close(self) -> None:

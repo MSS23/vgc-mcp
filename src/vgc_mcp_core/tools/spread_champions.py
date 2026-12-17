@@ -21,6 +21,7 @@ from vgc_mcp_core.calc.champions_optimization import (
 )
 from vgc_mcp_core.calc.conversion import ev_to_sp
 from vgc_mcp_core.calc.damage import calculate_damage, format_percent
+from vgc_mcp_core.calc.mixed_bulk import bulk_score
 from vgc_mcp_core.calc.modifiers import DamageModifiers
 from vgc_mcp_core.calc.stats_champions import (
     calculate_hp_sp,
@@ -166,96 +167,75 @@ async def _optimize_bulk_champions(
     total_bulk_sps: int,
     defense_bias: float,
     item: Optional[str],
+    include_analysis: bool = False,
 ) -> dict[str, Any]:
-    """SP-scale version of optimize_bulk (cap 32/stat, 66 total)."""
+    """Rank all legal SP splits at fixed cost. Item rounding breaks ties only."""
+    if not 0 <= defense_bias <= 1:
+        return error_response(ErrorCodes.INVALID_PARAMETER, "defense_bias must be between 0 and 1.")
     total_bulk_sps = max(0, min(SP_TOTAL_MAX, total_bulk_sps))
     def_mod = get_nature_modifier(parsed_nature, "defense")
     spd_mod = get_nature_modifier(parsed_nature, "special_defense")
+    item_options: dict[int, dict[str, Any]] = {}
+    if item:
+        from vgc_mcp_core.calc.hp_optimization import _get_item_category
+
+        if _get_item_category(item) is not None:
+            item_options = {row["sp"]: row for row in find_optimal_hp_sps(base_stats.hp, item)}
 
     best_spread = None
-    best_bulk = -1.0
-    for hp_sp in range(0, min(SP_PER_STAT_MAX, total_bulk_sps) + 1):
+    best_key = (-1.0, -1.0, -1)
+    for hp_sp in range(min(SP_PER_STAT_MAX, total_bulk_sps) + 1):
         remaining = total_bulk_sps - hp_sp
-        for def_sp in range(0, min(SP_PER_STAT_MAX, remaining) + 1):
+        hp = calculate_hp_sp(base_stats.hp, 31, hp_sp, 50)
+        item_score = item_options.get(hp_sp, {}).get("score", 0.0)
+        for def_sp in range(max(0, remaining - SP_PER_STAT_MAX), min(SP_PER_STAT_MAX, remaining) + 1):
             spd_sp = remaining - def_sp
-            if spd_sp < 0 or spd_sp > SP_PER_STAT_MAX:
-                continue
-            hp = calculate_hp_sp(base_stats.hp, 31, hp_sp, 50)
-            def_stat = calculate_stat_sp(base_stats.defense, 31, def_sp, 50, def_mod)
-            spd_stat = calculate_stat_sp(base_stats.special_defense, 31, spd_sp, 50, spd_mod)
-            phys_bulk = hp * def_stat
-            spec_bulk = hp * spd_stat
-            total_bulk = phys_bulk * defense_bias + spec_bulk * (1 - defense_bias)
-            if total_bulk > best_bulk:
-                best_bulk = total_bulk
+            defense = calculate_stat_sp(base_stats.defense, 31, def_sp, 50, def_mod)
+            special = calculate_stat_sp(base_stats.special_defense, 31, spd_sp, 50, spd_mod)
+            key = (bulk_score(hp, defense, special, defense_bias), item_score, hp)
+            if key > best_key:
+                best_key = key
                 best_spread = {
-                    "hp_sps": hp_sp,
-                    "def_sps": def_sp,
-                    "spd_sps": spd_sp,
-                    "final_hp": hp,
-                    "final_def": def_stat,
-                    "final_spd": spd_stat,
-                    "physical_bulk": phys_bulk,
-                    "special_bulk": spec_bulk,
+                    "hp_sps": hp_sp, "def_sps": def_sp, "spd_sps": spd_sp,
+                    "final_hp": hp, "final_def": defense, "final_spd": special,
+                    "physical_bulk": hp * defense, "special_bulk": hp * special,
                 }
 
-    hp_optimization = None
-    if item and best_spread:
-        from vgc_mcp_core.calc.hp_optimization import _get_item_category
-        if _get_item_category(item) is not None:
-            ranked = find_optimal_hp_sps(base_stats.hp, item)
-            cap = best_spread["hp_sps"]
-            minimum_hp = max(0, total_bulk_sps - 2 * SP_PER_STAT_MAX)
-            viable = [o for o in ranked if minimum_hp <= o["sp"] <= cap]
-            if viable:
-                best_hp = max(viable, key=lambda o: (o["score"], o["sp"]))
-                if best_hp["sp"] != best_spread["hp_sps"]:
-                    best_spread["hp_sps"] = best_hp["sp"]
-                    best_spread["final_hp"] = best_hp["hp_stat"]
-                    best_spread["physical_bulk"] = best_hp["hp_stat"] * best_spread["final_def"]
-                    best_spread["special_bulk"] = best_hp["hp_stat"] * best_spread["final_spd"]
-                    hp_optimization = best_hp
-
-    showdown_paste = None
-    if best_spread:
-        types = await pokeapi.get_pokemon_types(pokemon_name)
-        sps = StatPointSpread(**complete_sp_allocation(
-            {"hp": best_spread["hp_sps"], "defense": best_spread["def_sps"],
-             "special_defense": best_spread["spd_sps"]},
-            priorities=("defense", "special_defense") if defense_bias >= 0.5 else ("special_defense", "defense"),
-            budget=total_bulk_sps,
-        ))
-        final_def = calculate_stat_sp(base_stats.defense, 31, sps.defense, 50, def_mod)
-        final_spd = calculate_stat_sp(base_stats.special_defense, 31, sps.special_defense, 50, spd_mod)
-        best_spread.update({
-            "def_sps": sps.defense, "spd_sps": sps.special_defense,
-            "final_def": final_def, "final_spd": final_spd,
-            "physical_bulk": best_spread["final_hp"] * final_def,
-            "special_bulk": best_spread["final_hp"] * final_spd,
-        })
-        optimized_pokemon = _build_champions_pokemon(
-            pokemon_name, base_stats, types, parsed_nature, sps, item=item
-        )
-        showdown_paste = pokemon_build_to_showdown(optimized_pokemon)
-        analysis_str = (
-            f"Optimal bulk: {best_spread['hp_sps']} HP / {best_spread['def_sps']} Def / "
-            f"{best_spread['spd_sps']} SpD SP for {pokemon_name}"
-        )
-    else:
-        analysis_str = f"No optimal spread found for {pokemon_name}"
-
-    result = {
+    assert best_spread is not None  # every budget from 0 through 66 has a legal split
+    sps = StatPointSpread(hp=best_spread["hp_sps"], defense=best_spread["def_sps"],
+                          special_defense=best_spread["spd_sps"])
+    optimized_pokemon = _build_champions_pokemon(
+        pokemon_name, base_stats, await pokeapi.get_pokemon_types(pokemon_name), parsed_nature, sps, item=item
+    )
+    result: dict[str, Any] = {
         "pokemon": pokemon_name,
         "nature": parsed_nature.value,
         "format_system": "champions",
         "total_bulk_sps": total_bulk_sps,
         "defense_bias": defense_bias,
         "optimal_spread": best_spread,
-        "showdown_paste": showdown_paste,
-        "analysis": analysis_str,
+        "showdown_paste": pokemon_build_to_showdown(optimized_pokemon),
+        "analysis": (
+            f"Weighted bulk: {sps.hp} HP / {sps.defense} Def / {sps.special_defense} SpD SP for {pokemon_name}. "
+            "Uses the weighted harmonic mean of physical and special bulk. Verify individual moves separately."
+        ),
     }
-    if hp_optimization:
-        result["hp_optimization"] = hp_optimization
+    if item_options:
+        result["hp_optimization"] = {**item_options[sps.hp], "method": "Item rounding only breaks bulk ties."}
+    if include_analysis:
+        result["final_stats"] = {
+            "hp": best_spread["final_hp"], "defense": best_spread["final_def"],
+            "special_defense": best_spread["final_spd"],
+        }
+        result["bulk_scores"] = {
+            "physical_bulk": best_spread["physical_bulk"], "special_bulk": best_spread["special_bulk"],
+            "total_bulk": round(best_key[0], 3),
+        }
+        result["explanation"] = (
+            "One HP point helps against both damage classes. Each extra defense point helps its own class "
+            "in proportion to the stat it increases. The search compares rounded final stats across all "
+            "HP, Defense and Special Defense splits with this budget and nature."
+        )
     return result
 
 

@@ -94,3 +94,27 @@ def test_recommend_without_defensive_targets(kind, priority):
     result = recommend_verified_candidates(pokemon, [goal], [Nature.SERIOUS])
     assert result["verified"] and len(result["candidates"]) == 3
     assert all(c["all_goals_met"] for c in result["candidates"])
+
+
+@pytest.mark.parametrize("name,hp,defense,expected", [
+    ("Incineroar", 95, 90, (32, 17, 17)),
+    ("Hariyama", 144, 60, (4, 31, 31)),
+])
+def test_more_bulk_after_speed_goal_accounts_for_base_hp(name, hp, defense, expected):
+    from vgc_mcp_core.models.pokemon import StatPointSpread
+
+    subject = PokemonBuild(
+        name=name, types=["Fighting"] if name == "Hariyama" else ["Fire", "Dark"],
+        base_stats=BaseStats(hp=hp, attack=120, defense=defense, special_attack=40,
+                             special_defense=defense, speed=50),
+        format_system="champions", sps=StatPointSpread(), nature=Nature.SERIOUS,
+    )
+    slower = subject.model_copy(update={"nature": Nature.BRAVE})
+    goal = ResolvedBenchmark(BenchmarkSpec(kind="outspeed", opponent_name=name),
+                             slower, None, DamageModifiers(), {})
+    result = recommend_verified_candidates(subject, [goal], [Nature.SERIOUS])
+    bulk = next(c for c in result["candidates"] if c["purpose"] == "more_bulk")
+    assert bulk["verified"] and bulk["investment"] == 66
+    assert bulk["benchmarks"][0]["margin"] > 0
+    delta = bulk["stat_changes"]
+    assert (delta["hp"], delta["defense"], delta["special_defense"]) == expected

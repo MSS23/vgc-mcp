@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Champions bulk recommendations compare HP, Defense and Special Defense after nature rounding. Spread Lab shows estimated physical and special bulk changes and checks each matchup separately.
+- Speed odds now count every weighted Chaos spread and separate ties from wins.
+
 ## 1.5.2
 
 - Accept regulation aliases such as Reg MD in Spread Lab and team preparation.

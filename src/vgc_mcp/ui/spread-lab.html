@@ -37,6 +37,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     <div class="line" id="subject"></div>
     <div id="stats"></div>
     <div class="small muted">Stat changes from the original build</div>
+    <div class="line" id="bulk"></div>
+    <div class="small muted">Bulk estimates use HP × Def and HP × SpD. Each matchup starts fresh.</div>
     <div class="scroll"><table id="matrix" aria-label="Matchup matrix"></table></div>
     <div id="focus"></div>
     <details><summary>Matchup details</summary><pre id="opponent"></pre></details>
@@ -71,6 +73,12 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       box.append(el("small","",["HP","Atk","Def","SpA","SpD","Spe"][i]),String(n),el("small","",delta?signed(delta):"—"));
       $("stats").append(box);
     });
+    const bulkChange=stat=>{
+      const ratio=(b.stats.hp*b.stats[stat])/(base.stats.hp*base.stats[stat]);
+      return signed(Math.round((ratio-1)*1000)/10)+"%";
+    };
+    $("bulk").replaceChildren(el("span","badge","Physical bulk "+bulkChange("defense")),
+      el("span","badge","Special bulk "+bulkChange("special_defense")));
     const description=r.kind==="outspeed"?r.speed+" vs "+r.opponent_speed+" Speed":
       r.move+" · "+r.damage+" "+A.t("damage")+" · "+odds(r)+" (target "+r.required_probability+"%)";
     $("focus").replaceChildren(el("b","",title(r)),el("div","",description),el("small","","Original "+odds(base.benchmarks[goal])+" → "+odds(r)));

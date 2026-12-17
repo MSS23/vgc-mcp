@@ -1,6 +1,7 @@
 """Speed tool handlers shared by canonical tools and their deprecated aliases."""
 
 import logging
+from math import fsum
 from typing import Any, Optional
 
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
@@ -43,8 +44,8 @@ async def outspeed_contract(result: dict[str, Any], smogon: Optional[SmogonStats
     kind = result.pop("data_source", None)
     result["speed_data_source"] = kind
     meta_source = result.pop("meta_data_source", None)
-    meta = None
-    if kind == "smogon" and smogon is not None:
+    meta = result.pop("_speed_meta", None)
+    if kind == "smogon" and not meta and smogon is not None:
         try:
             usage = await smogon.get_pokemon_usage(result["target_pokemon"])
             meta = usage.get("_meta") if isinstance(usage, dict) else None
@@ -169,6 +170,7 @@ async def analyze_outspeed_probability(
         target_spreads = None
         target_base_speed = None
         target_stats = None
+        speed_meta = None
         data_source = "fallback"
 
         # Try Smogon data first (using get_speed_distribution)
@@ -183,6 +185,7 @@ async def analyze_outspeed_probability(
                     target_spreads = speed_dist["distribution"]
                     target_base_speed = speed_dist["base_speed"]
                     target_stats = speed_dist.get("stats", {})
+                    speed_meta = speed_dist.get("_meta")
                     data_source = "smogon"
             except Exception:
                 pass  # Fall through to fallbacks
@@ -203,7 +206,7 @@ async def analyze_outspeed_probability(
                     continue
                 dist[spd] = dist.get(spd, 0) + float(spread.get("usage") or 1)
             if dist:
-                target_spreads = [{"speed": k, "usage": round(v, 1)} for k, v in sorted(dist.items(), reverse=True)]
+                target_spreads = [{"speed": k, "usage": v} for k, v in sorted(dist.items(), reverse=True)]
                 target_base_speed = target_base.speed
                 data_source = "meta_spreads"
                 spreads_source_line = profile.get("spreads_source_line")
@@ -266,46 +269,18 @@ async def analyze_outspeed_probability(
             except Exception:
                 return error_response(ErrorCodes.POKEMON_NOT_FOUND, f'Could not find data for {target_pokemon}')
 
-        # Calculate outspeed percentage with interpolation for speeds between known tiers
-        total_usage = sum(s["usage"] for s in target_spreads)
-        sorted_by_speed = sorted(target_spreads, key=lambda s: s["speed"])
-        speeds = [s["speed"] for s in sorted_by_speed]
+        # A Speed tier is discrete. A gap between tiers contains no observed
+        # sets, so beating the lower tier gives no credit for the upper one.
+        def shares(speed: int, spreads: list[dict[str, Any]]) -> dict[str, float]:
+            total = fsum(s["usage"] for s in spreads) or 1
+            return {
+                "outspeed_percent": fsum(s["usage"] for s in spreads if speed > s["speed"]) / total * 100,
+                "tie_percent": fsum(s["usage"] for s in spreads if speed == s["speed"]) / total * 100,
+                "outsped_by_percent": fsum(s["usage"] for s in spreads if speed < s["speed"]) / total * 100,
+            }
 
-        # Base calculation: speeds we definitively outspeed or tie
-        outsped_usage = sum(
-            s["usage"] for s in target_spreads
-            if your_speed > s["speed"]
-        )
-        tied_usage = sum(
-            s["usage"] for s in target_spreads
-            if your_speed == s["speed"]
-        )
-
-        # Interpolation: if user speed is between two known tiers, estimate partial credit
-        interpolation_bonus = 0.0
-        if your_speed not in speeds and len(speeds) >= 2:
-            lower_tier = None
-            upper_tier = None
-            for i, spd in enumerate(speeds):
-                if spd > your_speed:
-                    upper_tier = sorted_by_speed[i]
-                    if i > 0:
-                        lower_tier = sorted_by_speed[i - 1]
-                    break
-
-            if lower_tier and upper_tier:
-                lower_speed = lower_tier["speed"]
-                upper_speed = upper_tier["speed"]
-                upper_usage = upper_tier["usage"]
-                gap_progress = (your_speed - lower_speed) / (upper_speed - lower_speed)
-                interpolation_bonus = upper_usage * gap_progress * 0.5
-
-        outsped_usage += interpolation_bonus
-        outspeed_percent = (outsped_usage / total_usage * 100) if total_usage > 0 else 0
-        tie_percent = (tied_usage / total_usage * 100) if total_usage > 0 else 0
-        outsped_by_percent = round(100 - outspeed_percent - tie_percent, 1)
-
-        used_interpolation = interpolation_bonus > 0
+        odds = shares(your_speed, target_spreads)
+        outspeed_percent = odds["outspeed_percent"]
 
         # Determine result description
         if outspeed_percent >= 100:
@@ -314,6 +289,8 @@ async def analyze_outspeed_probability(
             result_text = f"{pokemon_name} outspeeds most common {target_pokemon} spreads"
         elif outspeed_percent > 0:
             result_text = f"{pokemon_name} outspeeds some common {target_pokemon} spreads"
+        elif odds["tie_percent"] > 0:
+            result_text = f"{pokemon_name} ties the slowest {target_pokemon} spreads"
         else:
             result_text = f"{pokemon_name} is outsped by all common {target_pokemon} spreads"
 
@@ -324,11 +301,21 @@ async def analyze_outspeed_probability(
             unit = "SPs" if is_champions else "EVs"
             speed_source = f"At {your_speed} Speed ({nature}, {speed_evs} {unit}):"
 
-        disclaimer = "(Estimated from Smogon usage data)"
+        disclaimer = {
+            "smogon": "(Weighted Smogon spreads, assuming 31 Speed IVs and no Speed item)",
+            "meta_spreads": "(Estimated from common spreads)",
+            "meta_tiers": "(Estimated from benchmark Speed tiers)",
+            "calculated": "(Estimated from standard spreads)",
+        }[data_source]
+        odds = {key: round(value, 2) for key, value in odds.items()}
+        breakdown = (
+            f"You outspeed: {odds['outspeed_percent']}% | Tie: {odds['tie_percent']}% | "
+            f"They outspeed you: {odds['outsped_by_percent']}%"
+        )
 
         summary_lines = [
             speed_source,
-            f"You outspeed: {round(outspeed_percent, 1)}% | Tie: {round(tie_percent, 1)}% | They outspeed you: {outsped_by_percent}%",
+            breakdown,
             disclaimer,
             "",
             "Speed Tier Breakdown:",
@@ -336,7 +323,7 @@ async def analyze_outspeed_probability(
         # Sort spreads by speed for cleaner display
         sorted_spreads = sorted(target_spreads, key=lambda s: s["speed"])
         # Normalize percentages so they add up to 100%
-        raw_total = sum(s["usage"] for s in sorted_spreads)
+        raw_total = fsum(s["usage"] for s in sorted_spreads)
         for spread in sorted_spreads:
             speed = spread["speed"]
             raw_usage = spread["usage"]
@@ -348,14 +335,7 @@ async def analyze_outspeed_probability(
                 result_label = "tie"
             else:
                 result_label = "slower"
-            summary_lines.append(f"{speed} Spe ({normalized_usage:.1f}%) - {result_label}")
-
-        def shares(speed: int, spreads: list[dict[str, Any]]) -> dict[str, float]:
-            total = sum(s["usage"] for s in spreads) or 1
-            out = sum(s["usage"] for s in spreads if speed > s["speed"]) / total * 100
-            tie = sum(s["usage"] for s in spreads if speed == s["speed"]) / total * 100
-            return {"outspeed_percent": round(out, 1), "tie_percent": round(tie, 1),
-                    "outsped_by_percent": round(100 - out - tie, 1)}
+            summary_lines.append(f"{speed} Spe ({normalized_usage:.2f}%) - {result_label}")
 
         scenarios: list[dict[str, Any]] = []
         share = _speed_item_share(profile.get("items") or {}, "Choice Scarf") if profile else None
@@ -363,16 +343,17 @@ async def analyze_outspeed_probability(
             from vgc_mcp_core.calc.damage import poke_round
             scarfed = [{"speed": poke_round(s["speed"] * 1.5), "usage": s["usage"]} for s in target_spreads]
             target_label = format_showdown_species(target_pokemon)
+            scarf_odds = {k: round(v, 2) for k, v in shares(your_speed, scarfed).items()}
             scenarios = [
                 {"label": f"if {target_label} holds Choice Scarf ({share}% of {target_label} {profile['basis']})",
-                 "target_item": "Choice Scarf", **shares(your_speed, scarfed)},
+                 "target_item": "Choice Scarf", **scarf_odds},
                 {"label": f"if {target_label} has no speed item", "target_item": None,
-                 **shares(your_speed, target_spreads)},
+                 **odds},
             ]
             summary_lines.append("")
             summary_lines.extend(f"{s['label']}: you outspeed {s['outspeed_percent']}%" for s in scenarios)
 
-        analysis_str = f"{pokemon_name} at {your_speed} Speed: You outspeed {round(outspeed_percent, 1)}% | Tie {round(tie_percent, 1)}% | They outspeed you {outsped_by_percent}% {disclaimer}"
+        analysis_str = f"{pokemon_name} at {your_speed} Speed: {breakdown} {disclaimer}"
 
         return {
             "pokemon": pokemon_name,
@@ -386,12 +367,11 @@ async def analyze_outspeed_probability(
             "multipliers": multipliers,
             "target_pokemon": target_pokemon,
             "target_base_speed": target_base_speed,
-            "target_spreads": target_spreads,
+            "target_spreads": [{"speed": s["speed"], "usage": round(s["usage"], 2)} for s in target_spreads],
             "target_stats": target_stats,
-            "outspeed_percent": round(outspeed_percent, 1),
-            "tie_percent": round(tie_percent, 1),
-            "outsped_by_percent": outsped_by_percent,
-            "used_interpolation": used_interpolation,
+            **odds,
+            "used_interpolation": False,
+            **({"_speed_meta": speed_meta} if speed_meta else {}),
             "result": result_text,
             "data_source": data_source,
             "scenarios": scenarios,

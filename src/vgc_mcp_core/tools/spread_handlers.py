@@ -7,9 +7,12 @@ from vgc_mcp_core.calc.bulk_optimization import (
     analyze_diminishing_returns,
 )
 from vgc_mcp_core.calc.champions_optimization import (
+    SP_PER_STAT_MAX,
     SP_TOTAL_MAX,
 )
+from vgc_mcp_core.calc.mixed_bulk import bulk_score
 from vgc_mcp_core.calc.stats import calculate_hp, calculate_stat, find_speed_evs
+from vgc_mcp_core.calc.stats_champions import calculate_hp_sp, calculate_stat_sp
 from vgc_mcp_core.config import EV_BREAKPOINTS_LV50, logger, normalize_evs
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
 from vgc_mcp_core.models.pokemon import (
@@ -461,7 +464,7 @@ async def optimize_bulk(
             # an explicit smaller request is clamped onto the SP scale.
             total_bulk_sps = SP_TOTAL_MAX if total_bulk_evs == 252 else min(SP_TOTAL_MAX, total_bulk_evs)
             return await _optimize_bulk_champions(pokeapi,
-                pokemon_name, base_stats, parsed_nature, total_bulk_sps, defense_bias, item
+                pokemon_name, base_stats, parsed_nature, total_bulk_sps, defense_bias, item, include_analysis
             )
 
         # Simple optimization: balance HP with defenses based on bias
@@ -798,6 +801,42 @@ def _bulk_analysis(base_stats: BaseStats, nature: Nature, total_bulk_evs: int,
     }
 
 
+def _champions_bulk_gains(name: str, base: BaseStats, nature: Nature) -> dict[str, Any]:
+    """One-SP gains from single-stat investments, including nature rounding."""
+    stats = ("hp", "defense", "special_defense")
+
+    def value(stat: str, points: int) -> int:
+        if stat == "hp":
+            return calculate_hp_sp(base.hp, 31, points, 50)
+        return calculate_stat_sp(getattr(base, stat), 31, points, 50, get_nature_modifier(nature, stat))
+
+    baseline = {stat: value(stat, 0) for stat in stats}
+    gains: dict[str, list[dict[str, Any]]] = {}
+    for stat in stats:
+        gains[stat] = []
+        for points in range(SP_PER_STAT_MAX + 1):
+            current = value(stat, points)
+            following = value(stat, min(points + 1, SP_PER_STAT_MAX))
+            if points % 4 and following - current == 1:
+                continue  # sample every four SP plus any rounding jumps or plateaus
+            before = bulk_score(**(baseline | {stat: current}))
+            after = bulk_score(**(baseline | {stat: following}))
+            gains[stat].append({"sps": points, "stat": current, "gain": following - current,
+                                "mixed_bulk_gain_pct": round(100 * (after / before - 1), 4)})
+
+    return {
+        "pokemon": name, "nature": nature.value, "format_system": "champions",
+        "base_stats": {stat: getattr(base, stat) for stat in stats},
+        "marginal_gains": gains,
+        "recommendations": ["Use optimize_bulk for a full split and verify individual moves separately."],
+        "interpretation": (
+            "Each row adds one SP to the listed investment with other stats at zero SP. "
+            "Gain is the change in the rounded stat. Mixed bulk gain is the percentage change in equally "
+            "weighted physical and special bulk. No more points can be added at 32 SP."
+        ),
+    }
+
+
 async def analyze_bulk_diminishing_returns(
     pokeapi: PokeAPIClient,
     pokemon_name: str,
@@ -807,9 +846,12 @@ async def analyze_bulk_diminishing_returns(
         base_stats = await pokeapi.get_base_stats(pokemon_name)
 
         try:
-            Nature(nature.lower())
+            parsed_nature = Nature(nature.lower())
         except ValueError:
             return error_response(ErrorCodes.INVALID_NATURE, f'Invalid nature: {nature}')
+
+        if detect_champions_format(pokemon_name):
+            return _champions_bulk_gains(pokemon_name, base_stats, parsed_nature)
 
         analysis = analyze_diminishing_returns(
             base_hp=base_stats.hp,

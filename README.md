@@ -32,6 +32,9 @@ Paste your Showdown set and your opponent's set, then ask
 
 Select a cell to see the damage range or Speed margin. Compare the original,
 minimum investment, offense and bulk options, then copy a Showdown set.
+In Champions, More bulk balances physical and special durability after
+nature rounding. Each survival goal starts fresh. For a double target,
+check the combined damage of both moves separately.
 The matrix checks up to six goals against the same opponent sets. Ask Claude
 to rerun it after changing the field. Text clients get the results as well.
 

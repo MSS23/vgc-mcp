@@ -226,7 +226,9 @@ without the opponent's Choice Scarf when it was filled from the meta),
 
 ### analyze_outspeed_probability
 
-Share of the target's usage spreads you outspeed. Takes `item`, `ability`,
+Share of the target's usage spreads you outspeed. Chaos estimates use all
+positive spread weights. Only strictly slower tiers count as wins. Ties
+are reported separately. Takes `item`, `ability`,
 `mega` and `tailwind` for your side; uses the labelled meta spreads source when
 no chaos distribution exists (`speed_data_source: "meta_spreads"`) and returns
 `scenarios` with and without the target's Choice Scarf and
@@ -739,6 +741,16 @@ Use `render_spread_lab` for an interactive comparison. Supply a complete
 and optionally `natures` and `regulation`. Set `optimize` to false to compare
 only supplied builds. When enabled, optimization applies to the first build.
 Each benchmark checks one matchup. A KO move missing from a set is hypothetical.
+
+In Champions, More bulk preserves the selected goals and ranks full-budget
+upgrades by the harmonic mean of HP × Def and HP × SpD, after nature rounding.
+The search verifies up to 64 ranked upgrades before falling back to a verified
+allocation. The card compares each bulk estimate against the original build.
+Two passing survival rows do not establish survival of a double target.
+
+`optimize_bulk` compares legal defensive SP splits for a given budget.
+`analyze_bulk_diminishing_returns` estimates the benefit of the next point.
+These are general durability estimates. Check specific moves with damage rolls.
 
 `recommend_verified_spreads` and per-slot `prepare_team` recommendations
 use the same goals. Use `required` for a hard constraint (the default),

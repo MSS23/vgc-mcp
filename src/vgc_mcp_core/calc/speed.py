@@ -906,61 +906,24 @@ async def get_competitive_speed_benchmarks(
             if not speed_dist or not speed_dist.get("distribution"):
                 continue
 
-            # Extract top N speeds with spread details
+            # The distribution is sorted by Speed for quantiles. Rank by
+            # combined usage here, with one representative spread per tier.
+            ranked = sorted(speed_dist["distribution"], key=lambda row: -row["usage"])
             speeds = []
-            for entry in speed_dist["distribution"][:top_n_speeds]:
+            for entry in ranked[:top_n_speeds]:
                 speed_value = entry["speed"]
-                usage_pct = entry["usage"]
-
-                # Get the spread info from the original usage data
-                pokemon_data = await smogon_client.get_pokemon_usage(
-                    normalized_name, format_name, rating
-                )
-
-                if pokemon_data and "spreads" in pokemon_data:
-                    # Find the spread(s) that produce this speed
-                    matching_spreads = [
-                        s
-                        for s in pokemon_data["spreads"]
-                        if calculate_speed(
-                            base_speed,
-                            31,
-                            s.get("evs", {}).get("speed", 0),
-                            50,
-                            Nature[s.get("nature", "SERIOUS").upper()],
-                        )
-                        == speed_value
-                    ]
-
-                    if matching_spreads:
-                        # Use the first matching spread (highest usage among matches)
-                        spread = matching_spreads[0]
-                        nature = spread.get("nature", "Serious")
-                        speed_evs = spread.get("evs", {}).get("speed", 0)
-
-                        # Create spread description
-                        spread_desc = f"{nature} {speed_evs} Spe"
-
-                        speeds.append(
-                            {
-                                "speed": speed_value,
-                                "nature": nature,
-                                "evs": speed_evs,
-                                "usage": usage_pct,
-                                "spread_desc": spread_desc,
-                            }
-                        )
-                    else:
-                        # Fallback: use the speed value without detailed spread info
-                        speeds.append(
-                            {
-                                "speed": speed_value,
-                                "nature": "Unknown",
-                                "evs": 0,
-                                "usage": usage_pct,
-                                "spread_desc": f"{speed_value} speed",
-                            }
-                        )
+                spread = speed_dist.get("examples", {}).get(speed_value, {})
+                unit = "sps" if "sps" in spread else "evs"
+                nature = spread.get("nature", "Unknown")
+                investment = spread.get(unit, {}).get("speed", 0)
+                label = "SP Spe" if unit == "sps" else "Spe"
+                speeds.append({
+                    "speed": speed_value,
+                    "nature": nature,
+                    unit: investment,
+                    "usage": round(entry["usage"], 2),
+                    "spread_desc": f"{nature} {investment} {label}" if spread else f"{speed_value} speed",
+                })
 
             if speeds:
                 benchmarks[normalized_name] = speeds

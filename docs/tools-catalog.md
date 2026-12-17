@@ -309,7 +309,7 @@ To regenerate: `PYTHONPATH=src python scripts/build_catalog.py`
 - **`analyze_hp_number`** — Analyze HP EV options for optimal item-based recovery or recoil.
 - **`check_spread_efficiency`** — Check an EV spread for efficiency (wasted EVs, optimal distribution).
 - **`design_spread_with_benchmarks`** ★ — Spread that outspeeds a target and survives ONE attack (or maxes offense).
-- **`optimize_bulk`** — Optimize HP/Def/SpD EVs for maximum effective bulk.
+- **`optimize_bulk`** — Optimize HP, Defense and Special Defense for weighted bulk using EVs or Champions SP.
 - **`optimize_dual_survival_spread`** ★ — Cheapest spread that survives TWO different attackers and hits a speed target.
 - **`optimize_multi_survival_spread`** ★ — Cheapest spread that survives 3-6 different attacks and hits a speed target.
 - **`suggest_nature_optimization`** — Suggest a nature change that achieves the same stats with fewer EVs.

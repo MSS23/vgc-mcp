@@ -104,7 +104,7 @@ def register_spread_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         )
 
     @mcp.tool(
-        title="Optimize Bulk EVs",
+        title="Optimize Bulk (EVs or SP)",
         annotations=ToolAnnotations(
             readOnlyHint=True,
             destructiveHint=False,
@@ -115,16 +115,16 @@ def register_spread_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
     async def optimize_bulk(
         pokemon_name: Annotated[str, Field(description="Pokemon name", min_length=1)],
         nature: Annotated[str, Field(description="Pokemon's nature", min_length=1)],
-        total_bulk_evs: Annotated[int, Field(ge=0, description="Total EVs to allocate to bulk; in Champions sessions the default (252) maps to the full 66 Stat Point budget")] = 252,
+        total_bulk_evs: Annotated[int, Field(ge=0, description="Total bulk EVs. In Champions, enter 0–66 SP or omit for the full 66 SP.")] = 252,
         defense_bias: Annotated[float, Field(description="0.5 = balanced, 1.0 = physical, 0.0 = special")] = 0.5,
         item: Annotated[Optional[str], Field(description="Held item for HP number optimization (e.g. 'leftovers', 'life-orb')")] = None,
-        include_analysis: Annotated[bool, Field(description="Also return final stats, weighted bulk scores, efficiency vs all-HP / all-Def investment and an explanation")] = False,
+        include_analysis: Annotated[bool, Field(description="Return final stats, weighted bulk scores and an explanation. Mainline also compares all-HP and all-Defense investment.")] = False,
     ) -> dict:
-        """Optimize HP/Def/SpD EVs for maximum effective bulk.
+        """Optimize HP, Defense and Special Defense for weighted bulk using EVs or Champions SP.
 
-        Searches distributions to maximize HP*Def / HP*SpD weighted by
-        defense_bias and returns the optimal spread with a Showdown paste.
-        Set include_analysis for the diminishing-returns breakdown.
+        Champions uses the weighted harmonic mean of HP*Def and HP*SpD.
+        Item rounding breaks ties. Set include_analysis for stats and scores.
+        Verify individual move benchmarks separately.
         """
         return await spread_handlers.optimize_bulk(
             pokeapi,
@@ -180,9 +180,8 @@ def register_spread_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
     ) -> dict:
         """Analyze diminishing returns for HP, Def, and SpD investment.
 
-        Shows how the value of each additional EV decreases as you invest more
-        in a stat, with marginal-gain data at each threshold and recommendations
-        for optimal breakpoints.
+        Champions shows the gain from one more SP at each sampled investment
+        and the change in mixed bulk. Mainline uses four-EV steps.
         """
         return await spread_handlers.analyze_bulk_diminishing_returns(
             pokeapi,

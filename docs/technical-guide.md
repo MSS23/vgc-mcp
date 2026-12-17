@@ -16,6 +16,13 @@ A beginner-friendly deep-dive into the Model Context Protocol and how this VGC t
 
 ---
 
+### Champions benchmark calculations
+
+The verified search preserves per-HP defensive minimums and ranks remaining
+SP allocations using rounded stats in `calc/mixed_bulk.py`. It verifies moves
+again on the final build. Speed odds use the full weighted Chaos distribution
+and count ties separately. Display rounding happens after aggregation.
+
 ## What is MCP (Model Context Protocol)?
 
 ### The Simple Explanation

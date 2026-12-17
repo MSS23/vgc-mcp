@@ -251,6 +251,9 @@ thing the cards load from the internet is Pokémon sprites from Pokémon
 Showdown. When images are blocked, the card shows a local type icon
 or a star if the type is unknown. Spread Lab displays each opponent beside
 its goal. Select a cell to compare the result with the original build.
+The physical and special bulk percentages compare HP times the relevant
+defense with your original stats. Check the damage rows for actual moves.
+Each row starts fresh, so use a combined calculation for two attacks in a turn.
 
 ---
 

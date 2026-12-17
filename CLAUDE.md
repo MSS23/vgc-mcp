@@ -436,6 +436,11 @@ Production code never detects pytest.
 
 ## Smogon Data Source
 
+For Speed odds, aggregate every positive Chaos spread weight by final Speed.
+Keep ties separate and use the unrounded weights until display. Never use the
+short top-spreads list as a distribution. Champions bulk comparisons use
+rounded SP stats in `calc/mixed_bulk.py` before final benchmark verification.
+
 Usage stats are pulled from Smogon's chaos JSON files:
 - **URL**: `https://www.smogon.com/stats/{YYYY-MM}/chaos/{format}-{rating}.json`
 - **Rating**: routed by the active regulation's `default_smogon_rating` in

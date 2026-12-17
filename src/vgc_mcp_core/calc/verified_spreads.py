@@ -9,6 +9,7 @@ from ..models.pokemon import EVSpread, Nature, PokemonBuild, StatPointSpread
 from ..models.preparation import ResolvedBenchmark
 from ..utils.normalize import normalize_move
 from .damage import format_percent
+from .mixed_bulk import ranked_bulk_splits
 from .outcomes import calculate_move_outcomes
 from .stats import calculate_all_stats
 
@@ -158,6 +159,7 @@ def _search(
                 stat = "defense" if benchmark.move.category == MoveCategory.PHYSICAL or special.get("targets_physical_defense") else "special_defense"
             groups[stat].append(benchmark)
 
+    free_hp = all(b.request.kind == "outspeed" for b in benchmarks)
     for nature in chosen_natures:
         mandatory = {stat: 0 for stat in STATS}
         possible = True
@@ -174,7 +176,7 @@ def _search(
                 break
         if not possible:
             continue
-        for hp in values if any(b.request.kind != "outspeed" for b in benchmarks) else [0]:
+        for hp in [0] if free_hp else values:
             allocation = mandatory | {"hp": hp}
             if sum(allocation.values()) > budget:
                 break
@@ -221,9 +223,21 @@ def _search(
         return candidate
 
     offensive = max(candidates, key=lambda p: calculate_all_stats(fill(p, (offense,)))[offense])
+    bulk = None
+    if champions:
+        # Recheck exact damage because HP thresholds and abilities can couple stats.
+        for rank, (seed, split) in enumerate(ranked_bulk_splits(candidates, budget, free_hp=free_hp)):
+            if rank >= 64:
+                break
+            trial_build = _build(seed, seed.nature, _allocation(seed) | split)
+            if passed(trial_build, benchmarks):
+                bulk = trial_build
+                break
+    if bulk is None:
+        bulk = fill(minimum, ("hp", "defense", "special_defense", offense, "speed"))
     variants = [("minimum_investment", minimum),
                 ("more_offense", fill(offensive, (offense, "speed", "hp", "defense", "special_defense"))),
-                ("more_bulk", fill(minimum, ("hp", "defense", "special_defense", offense, "speed")))]
+                ("more_bulk", bulk)]
     original_stats = calculate_all_stats(pokemon)
     results: list[dict[str, Any]] = []
     for label, candidate in variants:
@@ -233,7 +247,12 @@ def _search(
         results.append({"_build": candidate, "purpose": label, **verified,
                         "investment": sum(_allocation(candidate).values()), "units": "SP" if champions else "EV",
                         "stat_changes": {stat: verified["stats"][stat] - original_stats[stat] for stat in STATS}})
+    scope = ("Item, ability, moves, IVs and level retained. Evaluated selected natures and "
+             "independent stat minima, followed by exact final verification.")
+    if champions:
+        scope += (" More bulk ranks legal upgrades by the harmonic mean of HP × Def and HP × SpD "
+                  "with equal weights. Up to 64 ranked builds are verified before fallback.")
     return {"verified": True, "candidates": results, "candidates_evaluated": evaluations,
             "current_showdown_paste": pokemon_build_to_showdown(pokemon),
-            "search_scope": "Item, ability, moves, IVs and level retained; evaluated natures and independent minimum allocations, followed by exact final verification.",
+            "search_scope": scope,
             "tradeoff_note": "Only the supplied benchmarks are guaranteed; inspect stat_changes for lost offense, bulk or Speed."}
