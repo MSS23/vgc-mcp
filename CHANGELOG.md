@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.3
 
 - Spread recommendations and Spread Lab say why each build was offered and what it gives up: stats lost against the original, goals no longer met and optional goals still missed.
 - Starter questions use Pokémon legal in the live regulation, so a first answer no longer lands in an older format.
