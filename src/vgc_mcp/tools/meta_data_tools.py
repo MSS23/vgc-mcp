@@ -72,7 +72,7 @@ def register_meta_data_tools(mcp: FastMCP, smogon: SmogonStatsClient, pokeapi: P
     @mcp.tool(title="Optimise Spread vs Meta", annotations=_READ_ONLY)
     async def optimise_spread_vs_meta(
         pokemon: Annotated[str, Field(description="Your Pokemon", min_length=1)],
-        nature: Annotated[Optional[str], Field(description="Nature; omit for its most common tournament nature")] = None,
+        nature: Annotated[Optional[str], Field(description="Nature; omit to compare useful natures for coverage and point cost")] = None,
         item: Annotated[Optional[str], Field(description="Held item; omit for its most common")] = None,
         ability: Annotated[Optional[str], Field(description="Ability; omit for its most common")] = None,
         top_n: Annotated[int, Field(ge=1, le=6, description="How many top meta threats to check")] = 6,

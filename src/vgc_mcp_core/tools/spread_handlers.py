@@ -12,7 +12,6 @@ from vgc_mcp_core.calc.champions_optimization import (
 from vgc_mcp_core.calc.stats import calculate_hp, calculate_stat, find_speed_evs
 from vgc_mcp_core.config import EV_BREAKPOINTS_LV50, logger, normalize_evs
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
-from vgc_mcp_core.models.move import MoveCategory
 from vgc_mcp_core.models.pokemon import (
     BaseStats,
     EVSpread,
@@ -219,20 +218,6 @@ async def suggest_nature_optimization(
 
         current_total_evs = hp_evs + atk_evs + def_evs + spa_evs + spd_evs + spe_evs
 
-        # Determine if Pokemon is physical or special attacker
-        is_physical = False
-        is_special = False
-        if moves:
-            for move_name in moves:
-                try:
-                    move = await pokeapi.get_move(move_name)
-                    if move.category == MoveCategory.PHYSICAL:
-                        is_physical = True
-                    elif move.category == MoveCategory.SPECIAL:
-                        is_special = True
-                except Exception:
-                    continue
-
         # Try all natures and find the one that uses fewest EVs
         best_nature = None
         best_evs = None
@@ -242,14 +227,6 @@ async def suggest_nature_optimization(
         for nature in Nature:
             # Skip current nature
             if nature == current_nature_enum:
-                continue
-
-            # Don't suggest -Atk for physical attackers
-            if is_physical and get_nature_modifier(nature, "attack") < 1.0:
-                continue
-
-            # Don't suggest -SpA for special attackers
-            if is_special and get_nature_modifier(nature, "special_attack") < 1.0:
                 continue
 
             # Calculate minimum EVs needed to reach same stats
@@ -283,22 +260,20 @@ async def suggest_nature_optimization(
                 stats_match = False
 
             # Attack must be same or better for physical attackers
-            if is_physical and new_stats["attack"] < current_stats["attack"]:
+            if new_stats["attack"] < current_stats["attack"]:
                 stats_match = False
 
             # Special Attack must be same or better for special attackers
-            if is_special and new_stats["special_attack"] < current_stats["special_attack"]:
+            if new_stats["special_attack"] < current_stats["special_attack"]:
                 stats_match = False
 
             # Speed should generally be same or better (unless Trick Room)
             if new_stats["speed"] < current_stats["speed"]:
                 stats_match = False
 
-            # Defenses can be slightly worse if it saves significant EVs
-            # But only if the loss is minimal (1-2 points)
-            if new_stats["defense"] < current_stats["defense"] - 2:
+            if new_stats["defense"] < current_stats["defense"]:
                 stats_match = False
-            if new_stats["special_defense"] < current_stats["special_defense"] - 2:
+            if new_stats["special_defense"] < current_stats["special_defense"]:
                 stats_match = False
 
             if stats_match and new_total_evs < best_total_evs:
@@ -320,8 +295,8 @@ async def suggest_nature_optimization(
                 "pokemon": pokemon_name,
                 "current_nature": current_nature,
                 "optimization_found": False,
-                "message": "Your nature is already optimal! No EV savings possible.",
-                "markdown_summary": f"## Nature Optimization: {pokemon_name.title()}\n\n### Result\nYour current nature ({current_nature.title()}) is already optimal. No EV savings possible with a different nature."
+                "message": "No different nature preserves all six stats with fewer EVs.",
+                "markdown_summary": f"## Nature Optimization: {pokemon_name.title()}\n\n### Result\nNo different nature preserves all six stats with fewer EVs."
             }
 
         ev_savings = current_total_evs - best_total_evs
@@ -345,8 +320,7 @@ async def suggest_nature_optimization(
             "",
             "### Suggested Optimization",
             "",
-            f"**Use {best_nature.value.title().replace('_', ' ')} ({best_nature.value.split('_')[0].title() if '_' in best_nature.value else best_nature.value.title()}, "
-            f"-{best_nature.value.split('_')[1].title() if '_' in best_nature.value else 'Atk'}) to save {ev_savings} EVs!**",
+            f"**Use {best_nature.value.title()} to save {ev_savings} EVs while preserving all six stats.**",
             "",
             "| Nature | HP | Atk | Def | SpA | SpD | Spe | Total EVs |",
             "|--------|-----|-----|-----|-----|-----|-----|-----------|",
@@ -369,7 +343,7 @@ async def suggest_nature_optimization(
 
         if best_stats['special_attack'] != current_stats['special_attack']:
             diff = best_stats['special_attack'] - current_stats['special_attack']
-            spa_reason = "Not used for special moves" if is_physical else "Nature adjustment"
+            spa_reason = "Same stat floor preserved"
             markdown_lines.append(f"- Sp.Atk: {current_stats['special_attack']} → {best_stats['special_attack']} ({'+' if diff > 0 else ''}{diff}) - {spa_reason}")
 
         if best_stats['speed'] != current_stats['speed']:

@@ -147,3 +147,12 @@ async def test_split_search_matches_the_full_grid(api, champions, nature):
     assert lives(found["hp_sp"], found["def_sp"], found["spd_sp"])
     assert not any(lives(hp, df, total - 1 - hp - df) for hp, df in itertools.product(grid, grid)
                    if 0 <= total - 1 - hp - df <= 32)
+
+
+async def test_champions_top_roll_can_still_ko(api, champions):
+    result = await design_spread_with_benchmarks(api, None, "rillaboom", nature="careful", **FLARE)
+    hit = result["benchmarks"]["survival"]
+    assert hit["verified"] and hit["survival_pct"] == 93.75
+    assert hit["max_percent"] > 100 and not hit["guaranteed_survival"]
+    assert hit["hp_remaining"] == "0.0%"
+    assert "93.75% survival" in result["headline"]

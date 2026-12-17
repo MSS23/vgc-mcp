@@ -1,0 +1,32 @@
+1
+00:00:00,000 --> 00:00:03,000
+Survive the next hit.
+
+2
+00:00:03,000 --> 00:00:06,000
+Ask Claude to find Rillaboom a spread
+that survives Flare Blitz.
+
+3
+00:00:06,000 --> 00:00:10,000
+VGC MCP compares natures to meet
+your goal with fewer Stat Points.
+
+4
+00:00:10,000 --> 00:00:13,000
+It builds a spread for this hit.
+
+5
+00:00:13,000 --> 00:00:20,000
+Then check the damage
+in the real calculator.
+
+6
+00:00:20,000 --> 00:00:24,000
+This completed spread survives
+all 16 damage rolls in this matchup.
+
+7
+00:00:24,000 --> 00:00:28,000
+VGC MCP. Your VGC coach in Claude.
+github.com/MSS23/vgc-mcp

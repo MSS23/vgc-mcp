@@ -33,3 +33,27 @@ Preconditions: the baseline in [README.md](./README.md), then
 
 - In a Champions session an EV spread string is refused with `invalid_parameter`. Set Reg F first.
 - 93.75% is the default on purpose. `target_survival_chance: 100` asks for every roll.
+
+
+## Champions benchmark optimizer (1.2.0)
+
+Set `set_session_regulation` to `Reg M-D` first. Call
+`design_spread_with_benchmarks` with `pokemon_name=rillaboom`,
+`survive_pokemon=incineroar`, `survive_move=flare-blitz`,
+`survive_pokemon_nature=adamant`, `survive_pokemon_evs=32`,
+`survive_pokemon_item=none`, `survive_pokemon_ability=blaze`,
+`ability=overgrow`, `item=none`. Omit nature.
+
+Expect Impish, `minimum_investment.total=44`, nature costs Careful 63,
+Impish 44, Jolly 63, Adamant 63. The completed 66-SP recommendation is
+`32/0/32/0/2/0`, with 207 HP and 156 Defense.
+
+Recalculate with `render_damage_calc`, the same attacker (Adamant,
+`0/32/0/0/2/32 SP`, Blaze, no item), and Impish Rillaboom,
+`32/0/32/0/2/0 SP`, Overgrow, no item; `use_smogon_spreads=false`.
+Expect 158-188 damage (76.3%-90.8%), 0% OHKO. Independently:
+Attack=floor((115+32+20)*1.1)=183, Defense=floor((90+32+20)*1.1)=156;
+level-50 base damage=floor(floor(22*120*183/156)/50)+2=63;
+random rolls, STAB 1.5 and Fire weakness 2 give 158-188.
+The 44-SP minimum targets 93.75%; the completed spread happens to survive
+all rolls. Do not describe every minimum recommendation as guaranteed.

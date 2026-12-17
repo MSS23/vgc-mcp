@@ -380,3 +380,12 @@ Python 3.11+, `mcp`, `httpx`, `pydantic`, `diskcache`, `openpyxl`, `fpdf2`.
 
 MIT, see [LICENSE](LICENSE). Bugs and requests:
 [GitHub issues](https://github.com/MSS23/vgc-mcp/issues).
+
+
+### Optimizer update: 1.2.0
+
+Ask for a spread that survives a specific attack, then verify it with the
+damage calculator. Champions searches account for Stat Points and natures.
+The meta optimizer compares useful natures and reserves Speed before bulk.
+It reports assumptions and missed targets; 93.75% survival is not a guarantee.
+See the [optimizer contract](docs/api-reference.md#optimizer-guarantees-in-120).

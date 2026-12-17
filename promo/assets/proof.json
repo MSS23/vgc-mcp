@@ -1,0 +1,6133 @@
+{
+  "optimizer_request": {
+    "pokemon_name": "rillaboom",
+    "survive_pokemon": "incineroar",
+    "survive_move": "flare-blitz",
+    "survive_pokemon_nature": "adamant",
+    "survive_pokemon_evs": "0/32/0/0/2/32",
+    "survive_pokemon_item": "none",
+    "survive_pokemon_ability": "blaze",
+    "ability": "overgrow",
+    "item": "none"
+  },
+  "optimizer": {
+    "success": null,
+    "headline": "Impish 32/0/32/0/2/0 SP Rillaboom survives Incineroar's Flare Blitz (max 90.8%)",
+    "spreads_used": {
+      "pokemon": "Impish 32/0/32/0/2/0 SP Rillaboom @ None (Overgrow)",
+      "attacker": "Adamant 0/32/0/0/2/32 SP Incineroar @ None (Blaze)"
+    },
+    "data_source": null,
+    "showdown_paste": "Rillaboom @ None\nAbility: Overgrow\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature",
+    "pokemon": "rillaboom",
+    "nature": "impish",
+    "format_system": "champions",
+    "benchmarks": {
+      "survival": {
+        "attacker": "incineroar",
+        "move": "flare-blitz",
+        "attacker_nature": "adamant",
+        "attacker_sps": 32,
+        "attacker_item": "none",
+        "attacker_ability": "blaze",
+        "intimidate_stage": 0,
+        "max_percent": 90.8,
+        "survives": true,
+        "hp_remaining": "9.2%",
+        "survival_pct": 100.0,
+        "attacker_showdown_paste": "Incineroar @ None\nAbility: Blaze\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature",
+        "verified": true
+      }
+    },
+    "spread": {
+      "hp_sps": 32,
+      "atk_sps": 0,
+      "def_sps": 32,
+      "spa_sps": 0,
+      "spd_sps": 2,
+      "spe_sps": 0,
+      "total": 66
+    },
+    "final_stats": {
+      "hp": 207,
+      "attack": 145,
+      "defense": 156,
+      "special_attack": 72,
+      "special_defense": 92,
+      "speed": 105
+    },
+    "verified": true,
+    "verdict": "SUCCESS",
+    "minimum_investment": {
+      "hp": 12,
+      "defense": 32,
+      "special_defense": 0,
+      "speed": 0,
+      "total": 44
+    },
+    "nature_selection_reasoning": "Impish meets the benchmarks with the fewest points (SP needed: Careful 63, Impish 44, Jolly 63, Adamant 63).",
+    "nature_comparison": {
+      "careful": 63,
+      "impish": 44,
+      "jolly": 63,
+      "adamant": 63
+    }
+  },
+  "before_request": {
+    "attacker_name": "incineroar",
+    "defender_name": "rillaboom",
+    "move_name": "flare-blitz",
+    "attacker_nature": "adamant",
+    "attacker_spread": "0/32/0/0/2/32 SP",
+    "attacker_item": "none",
+    "attacker_ability": "blaze",
+    "defender_nature": "careful",
+    "defender_spread": "32/0/0/0/32/2 SP",
+    "defender_item": "none",
+    "defender_ability": "overgrow",
+    "use_smogon_spreads": false
+  },
+  "before": {
+    "card": "damage_calc",
+    "lang": "en",
+    "headline": "Guaranteed OHKO: Flare Blitz does 108.2%-128.5% to Rillaboom",
+    "attacker": {
+      "name": "incineroar",
+      "display": "incineroar",
+      "display_en": "Incineroar",
+      "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+      "sprite_urls": [
+        "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+        "https://play.pokemonshowdown.com/sprites/gen5/incineroar.png",
+        "https://play.pokemonshowdown.com/sprites/dex/incineroar.png"
+      ],
+      "types": [
+        "Fire",
+        "Dark"
+      ],
+      "nature": "Adamant",
+      "spread": "0/32/0/0/2/32 SP",
+      "item": null,
+      "ability": "Blaze",
+      "tera_type": null,
+      "labels": {
+        "item": null,
+        "ability": "Blaze",
+        "nature": "Adamant",
+        "tera_type": null,
+        "types": [
+          "Fire",
+          "Dark"
+        ]
+      },
+      "spread_unit": "SP",
+      "ability_legal": true
+    },
+    "defender": {
+      "name": "rillaboom",
+      "display": "rillaboom",
+      "display_en": "Rillaboom",
+      "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+      "sprite_urls": [
+        "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+        "https://play.pokemonshowdown.com/sprites/gen5/rillaboom.png",
+        "https://play.pokemonshowdown.com/sprites/dex/rillaboom.png"
+      ],
+      "types": [
+        "Grass"
+      ],
+      "nature": "Careful",
+      "spread": "32/0/0/0/32/2 SP",
+      "item": null,
+      "ability": "Overgrow",
+      "tera_type": null,
+      "labels": {
+        "item": null,
+        "ability": "Overgrow",
+        "nature": "Careful",
+        "tera_type": null,
+        "types": [
+          "Grass"
+        ]
+      },
+      "hp": 207,
+      "spread_unit": "SP",
+      "ability_legal": true
+    },
+    "move": {
+      "name": "flare-blitz",
+      "display": "Flare Blitz",
+      "display_en": "Flare Blitz",
+      "type": "Fire",
+      "type_local": "Fire",
+      "category": "Physical",
+      "base_power": 120,
+      "is_spread": false,
+      "defending_stat": "Def"
+    },
+    "effectiveness": {
+      "multiplier": 2.0,
+      "label": "super effective",
+      "text": "Super effective (2x)"
+    },
+    "field": {
+      "weather": null,
+      "terrain": null
+    },
+    "screen_label": "Reflect",
+    "toggles": {
+      "crit": false,
+      "helping_hand": false,
+      "screen": false
+    },
+    "active_variant": "crit0_hh0_screen0",
+    "variants": [
+      {
+        "key": "crit0_hh0_screen0",
+        "label": "None",
+        "label_local": "None",
+        "crit": false,
+        "helping_hand": false,
+        "screen": false,
+        "rolls": [
+          224,
+          228,
+          230,
+          234,
+          236,
+          240,
+          240,
+          242,
+          246,
+          248,
+          252,
+          254,
+          258,
+          260,
+          264,
+          266
+        ],
+        "min_damage": 224,
+        "max_damage": 266,
+        "min_percent": 108.2,
+        "max_percent": 128.5,
+        "range_label": "108.2%-128.5%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 108.2%-128.5% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 108.2%-128.5% (overkill)",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (108.2%-128.5%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow): 224-266 (108.2% - 128.5%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit0_hh0_screen1",
+        "label": "Reflect",
+        "label_local": "Reflect",
+        "crit": false,
+        "helping_hand": false,
+        "screen": true,
+        "rolls": [
+          149,
+          152,
+          153,
+          156,
+          157,
+          160,
+          160,
+          161,
+          164,
+          165,
+          168,
+          169,
+          172,
+          173,
+          176,
+          177
+        ],
+        "min_damage": 149,
+        "max_damage": 177,
+        "min_percent": 71.9,
+        "max_percent": 85.5,
+        "range_label": "71.9%-85.5%",
+        "ohko_chance": 0.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed 2HKO",
+        "ko_local": "Guaranteed 2HKO",
+        "headline": "Guaranteed 2HKO: Flare Blitz does 71.9%-85.5% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 14.5,
+        "hp_left_max_percent": 28.1,
+        "hp_left_label": "HP left: 14.5%-28.1%",
+        "damage_label": "Damage: 71.9%-85.5%",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (71.9%-85.5%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [Reflect]: 149-177 (71.9% - 85.5%) -- Guaranteed 2HKO"
+      },
+      {
+        "key": "crit0_hh1_screen0",
+        "label": "HH",
+        "label_local": "Helping Hand",
+        "crit": false,
+        "helping_hand": true,
+        "screen": false,
+        "rolls": [
+          338,
+          342,
+          344,
+          350,
+          354,
+          356,
+          362,
+          366,
+          368,
+          374,
+          378,
+          380,
+          386,
+          390,
+          392,
+          398
+        ],
+        "min_damage": 338,
+        "max_damage": 398,
+        "min_percent": 163.2,
+        "max_percent": 192.2,
+        "range_label": "163.2%-192.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 163.2%-192.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 163.2%-192.2% (overkill)",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (163.2%-192.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [Helping Hand]: 338-398 (163.2% - 192.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit0_hh1_screen1",
+        "label": "HH + Reflect",
+        "label_local": "Helping Hand + Reflect",
+        "crit": false,
+        "helping_hand": true,
+        "screen": true,
+        "rolls": [
+          225,
+          228,
+          229,
+          233,
+          236,
+          237,
+          241,
+          244,
+          245,
+          249,
+          252,
+          253,
+          257,
+          260,
+          261,
+          265
+        ],
+        "min_damage": 225,
+        "max_damage": 265,
+        "min_percent": 108.6,
+        "max_percent": 128.0,
+        "range_label": "108.6%-128.0%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 108.6%-128.0% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 108.6%-128.0% (overkill)",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (108.6%-128.0%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [Helping Hand, Reflect]: 225-265 (108.6% - 128.0%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh0_screen0",
+        "label": "Crit",
+        "label_local": "Crit",
+        "crit": true,
+        "helping_hand": false,
+        "screen": false,
+        "rolls": [
+          338,
+          342,
+          344,
+          350,
+          354,
+          356,
+          362,
+          366,
+          368,
+          374,
+          378,
+          380,
+          386,
+          390,
+          392,
+          398
+        ],
+        "min_damage": 338,
+        "max_damage": 398,
+        "min_percent": 163.2,
+        "max_percent": 192.2,
+        "range_label": "163.2%-192.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 163.2%-192.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 163.2%-192.2% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (163.2%-192.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [crit]: 338-398 (163.2% - 192.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh0_screen1",
+        "label": "Crit + Reflect",
+        "label_local": "Crit + Reflect",
+        "crit": true,
+        "helping_hand": false,
+        "screen": true,
+        "rolls": [
+          338,
+          342,
+          344,
+          350,
+          354,
+          356,
+          362,
+          366,
+          368,
+          374,
+          378,
+          380,
+          386,
+          390,
+          392,
+          398
+        ],
+        "min_damage": 338,
+        "max_damage": 398,
+        "min_percent": 163.2,
+        "max_percent": 192.2,
+        "range_label": "163.2%-192.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 163.2%-192.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 163.2%-192.2% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (163.2%-192.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [crit, Reflect]: 338-398 (163.2% - 192.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh1_screen0",
+        "label": "Crit + HH",
+        "label_local": "Crit + Helping Hand",
+        "crit": true,
+        "helping_hand": true,
+        "screen": false,
+        "rolls": [
+          506,
+          512,
+          518,
+          524,
+          530,
+          536,
+          542,
+          548,
+          554,
+          560,
+          566,
+          572,
+          578,
+          584,
+          590,
+          596
+        ],
+        "min_damage": 506,
+        "max_damage": 596,
+        "min_percent": 244.4,
+        "max_percent": 287.9,
+        "range_label": "244.4%-287.9%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 244.4%-287.9% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 244.4%-287.9% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (244.4%-287.9%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [crit, Helping Hand]: 506-596 (244.4% - 287.9%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh1_screen1",
+        "label": "Crit + HH + Reflect",
+        "label_local": "Crit + Helping Hand + Reflect",
+        "crit": true,
+        "helping_hand": true,
+        "screen": true,
+        "rolls": [
+          506,
+          512,
+          518,
+          524,
+          530,
+          536,
+          542,
+          548,
+          554,
+          560,
+          566,
+          572,
+          578,
+          584,
+          590,
+          596
+        ],
+        "min_damage": 506,
+        "max_damage": 596,
+        "min_percent": 244.4,
+        "max_percent": 287.9,
+        "range_label": "244.4%-287.9%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 244.4%-287.9% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 244.4%-287.9% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (244.4%-287.9%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow) [crit, Helping Hand, Reflect]: 506-596 (244.4% - 287.9%) -- Guaranteed OHKO"
+      }
+    ],
+    "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (108.2%-128.5%).",
+    "takeaway_source": "server",
+    "showdown_paste": {
+      "attacker": "Incineroar\nAbility: Blaze\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature",
+      "defender": "Rillaboom\nAbility: Overgrow\nSPs: 32 HP / 32 SpD / 2 Spe\nCareful Nature"
+    },
+    "data_source": null,
+    "intimidate": null,
+    "spread_unit": "SP",
+    "regulation": {
+      "code": "reg_md_champs",
+      "name": "Champions Regulation MD",
+      "format_system": "champions"
+    },
+    "inputs": {
+      "attacker_name": "incineroar",
+      "defender_name": "rillaboom",
+      "move_name": "Flare Blitz",
+      "attacker_nature": "Adamant",
+      "attacker_spread": "0/32/0/0/2/32 SP",
+      "attacker_item": null,
+      "attacker_ability": "Blaze",
+      "attacker_tera_type": null,
+      "defender_nature": "Careful",
+      "defender_spread": "32/0/0/0/32/2 SP",
+      "defender_item": null,
+      "defender_ability": "Overgrow",
+      "defender_tera_type": null,
+      "weather": null,
+      "terrain": null,
+      "is_spread": false,
+      "attacker_stage": null,
+      "apply_intimidate": null,
+      "intimidate_after_mega": false,
+      "canonical_inputs": true,
+      "defender_stage": 0,
+      "critical_hit": false,
+      "helping_hand": false,
+      "screen": false,
+      "use_smogon_spreads": false,
+      "lang": "en"
+    },
+    "spread_caps": {
+      "unit": "SP",
+      "per_stat": 32,
+      "total": 66
+    },
+    "tera_allowed": false,
+    "natures": [
+      {
+        "name": "Hardy",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Docile",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Serious",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Bashful",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Quirky",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Lonely",
+        "plus": "Atk",
+        "minus": "Def"
+      },
+      {
+        "name": "Brave",
+        "plus": "Atk",
+        "minus": "Spe"
+      },
+      {
+        "name": "Adamant",
+        "plus": "Atk",
+        "minus": "SpA"
+      },
+      {
+        "name": "Naughty",
+        "plus": "Atk",
+        "minus": "SpD"
+      },
+      {
+        "name": "Bold",
+        "plus": "Def",
+        "minus": "Atk"
+      },
+      {
+        "name": "Relaxed",
+        "plus": "Def",
+        "minus": "Spe"
+      },
+      {
+        "name": "Impish",
+        "plus": "Def",
+        "minus": "SpA"
+      },
+      {
+        "name": "Lax",
+        "plus": "Def",
+        "minus": "SpD"
+      },
+      {
+        "name": "Modest",
+        "plus": "SpA",
+        "minus": "Atk"
+      },
+      {
+        "name": "Mild",
+        "plus": "SpA",
+        "minus": "Def"
+      },
+      {
+        "name": "Quiet",
+        "plus": "SpA",
+        "minus": "Spe"
+      },
+      {
+        "name": "Rash",
+        "plus": "SpA",
+        "minus": "SpD"
+      },
+      {
+        "name": "Calm",
+        "plus": "SpD",
+        "minus": "Atk"
+      },
+      {
+        "name": "Gentle",
+        "plus": "SpD",
+        "minus": "Def"
+      },
+      {
+        "name": "Sassy",
+        "plus": "SpD",
+        "minus": "Spe"
+      },
+      {
+        "name": "Careful",
+        "plus": "SpD",
+        "minus": "SpA"
+      },
+      {
+        "name": "Timid",
+        "plus": "Spe",
+        "minus": "Atk"
+      },
+      {
+        "name": "Hasty",
+        "plus": "Spe",
+        "minus": "Def"
+      },
+      {
+        "name": "Jolly",
+        "plus": "Spe",
+        "minus": "SpA"
+      },
+      {
+        "name": "Naive",
+        "plus": "Spe",
+        "minus": "SpD"
+      }
+    ],
+    "move_options": [
+      "Flare Blitz"
+    ],
+    "item_options": {
+      "attacker": [
+        "Choice Scarf",
+        "Choice Band",
+        "Choice Specs",
+        "Life Orb",
+        "Focus Sash",
+        "Sitrus Berry",
+        "Assault Vest",
+        "Leftovers",
+        "Safety Goggles",
+        "Covert Cloak",
+        "Clear Amulet",
+        "Booster Energy",
+        "Expert Belt",
+        "Rocky Helmet",
+        "Weakness Policy",
+        "Mirror Herb",
+        "Light Clay",
+        "Mystic Water",
+        "Charcoal",
+        "Miracle Seed",
+        "Magnet",
+        "Never-Melt Ice",
+        "Black Belt",
+        "Poison Barb",
+        "Soft Sand",
+        "Sharp Beak",
+        "Twisted Spoon",
+        "Silver Powder",
+        "Hard Stone",
+        "Spell Tag",
+        "Dragon Fang",
+        "Black Glasses",
+        "Metal Coat",
+        "Silk Scarf",
+        "Fairy Feather"
+      ],
+      "defender": [
+        "Choice Scarf",
+        "Choice Band",
+        "Choice Specs",
+        "Life Orb",
+        "Focus Sash",
+        "Sitrus Berry",
+        "Assault Vest",
+        "Leftovers",
+        "Safety Goggles",
+        "Covert Cloak",
+        "Clear Amulet",
+        "Booster Energy",
+        "Expert Belt",
+        "Rocky Helmet",
+        "Weakness Policy",
+        "Mirror Herb",
+        "Light Clay",
+        "Mystic Water",
+        "Charcoal",
+        "Miracle Seed",
+        "Magnet",
+        "Never-Melt Ice",
+        "Black Belt",
+        "Poison Barb",
+        "Soft Sand",
+        "Sharp Beak",
+        "Twisted Spoon",
+        "Silver Powder",
+        "Hard Stone",
+        "Spell Tag",
+        "Dragon Fang",
+        "Black Glasses",
+        "Metal Coat",
+        "Silk Scarf",
+        "Fairy Feather"
+      ]
+    },
+    "ability_options": {
+      "attacker": [
+        "Blaze",
+        "Intimidate"
+      ],
+      "defender": [
+        "Overgrow",
+        "Grassy Surge"
+      ]
+    },
+    "pickers": {
+      "move": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "Flare Blitz",
+              "label": "Flare Blitz"
+            }
+          ]
+        },
+        {
+          "key": "all_moves",
+          "options": []
+        }
+      ],
+      "items_all": [
+        {
+          "value": "Ability Shield",
+          "label": "Ability Shield"
+        },
+        {
+          "value": "Abomasite",
+          "label": "Abomasite"
+        },
+        {
+          "value": "Absolite",
+          "label": "Absolite"
+        },
+        {
+          "value": "Absolite Z",
+          "label": "Absolite Z"
+        },
+        {
+          "value": "Absorb Bulb",
+          "label": "Absorb Bulb"
+        },
+        {
+          "value": "Adamant Crystal",
+          "label": "Adamant Crystal"
+        },
+        {
+          "value": "Adamant Orb",
+          "label": "Adamant Orb"
+        },
+        {
+          "value": "Adrenaline Orb",
+          "label": "Adrenaline Orb"
+        },
+        {
+          "value": "Aerodactylite",
+          "label": "Aerodactylite"
+        },
+        {
+          "value": "Aggronite",
+          "label": "Aggronite"
+        },
+        {
+          "value": "Aguav Berry",
+          "label": "Aguav Berry"
+        },
+        {
+          "value": "Air Balloon",
+          "label": "Air Balloon"
+        },
+        {
+          "value": "Alakazite",
+          "label": "Alakazite"
+        },
+        {
+          "value": "Altarianite",
+          "label": "Altarianite"
+        },
+        {
+          "value": "Ampharosite",
+          "label": "Ampharosite"
+        },
+        {
+          "value": "Apicot Berry",
+          "label": "Apicot Berry"
+        },
+        {
+          "value": "Aspear Berry",
+          "label": "Aspear Berry"
+        },
+        {
+          "value": "Assault Vest",
+          "label": "Assault Vest"
+        },
+        {
+          "value": "Audinite",
+          "label": "Audinite"
+        },
+        {
+          "value": "Babiri Berry",
+          "label": "Babiri Berry"
+        },
+        {
+          "value": "Banettite",
+          "label": "Banettite"
+        },
+        {
+          "value": "Barbaracite",
+          "label": "Barbaracite"
+        },
+        {
+          "value": "Baxcalibrite",
+          "label": "Baxcalibrite"
+        },
+        {
+          "value": "Beedrillite",
+          "label": "Beedrillite"
+        },
+        {
+          "value": "Big Root",
+          "label": "Big Root"
+        },
+        {
+          "value": "Binding Band",
+          "label": "Binding Band"
+        },
+        {
+          "value": "Black Belt",
+          "label": "Black Belt"
+        },
+        {
+          "value": "Black Glasses",
+          "label": "Black Glasses"
+        },
+        {
+          "value": "Black Sludge",
+          "label": "Black Sludge"
+        },
+        {
+          "value": "Blank Plate",
+          "label": "Blank Plate"
+        },
+        {
+          "value": "Blastoisinite",
+          "label": "Blastoisinite"
+        },
+        {
+          "value": "Blazikenite",
+          "label": "Blazikenite"
+        },
+        {
+          "value": "Blunder Policy",
+          "label": "Blunder Policy"
+        },
+        {
+          "value": "Booster Energy",
+          "label": "Booster Energy"
+        },
+        {
+          "value": "Bright Powder",
+          "label": "Bright Powder"
+        },
+        {
+          "value": "Bug Memory",
+          "label": "Bug Memory"
+        },
+        {
+          "value": "Burn Drive",
+          "label": "Burn Drive"
+        },
+        {
+          "value": "Cameruptite",
+          "label": "Cameruptite"
+        },
+        {
+          "value": "Cell Battery",
+          "label": "Cell Battery"
+        },
+        {
+          "value": "Chandelurite",
+          "label": "Chandelurite"
+        },
+        {
+          "value": "Charcoal",
+          "label": "Charcoal"
+        },
+        {
+          "value": "Charizardite X",
+          "label": "Charizardite X"
+        },
+        {
+          "value": "Charizardite Y",
+          "label": "Charizardite Y"
+        },
+        {
+          "value": "Charti Berry",
+          "label": "Charti Berry"
+        },
+        {
+          "value": "Cheri Berry",
+          "label": "Cheri Berry"
+        },
+        {
+          "value": "Chesnaughtite",
+          "label": "Chesnaughtite"
+        },
+        {
+          "value": "Chesto Berry",
+          "label": "Chesto Berry"
+        },
+        {
+          "value": "Chilan Berry",
+          "label": "Chilan Berry"
+        },
+        {
+          "value": "Chill Drive",
+          "label": "Chill Drive"
+        },
+        {
+          "value": "Chimechite",
+          "label": "Chimechite"
+        },
+        {
+          "value": "Choice Band",
+          "label": "Choice Band"
+        },
+        {
+          "value": "Choice Scarf",
+          "label": "Choice Scarf"
+        },
+        {
+          "value": "Choice Specs",
+          "label": "Choice Specs"
+        },
+        {
+          "value": "Chople Berry",
+          "label": "Chople Berry"
+        },
+        {
+          "value": "Clear Amulet",
+          "label": "Clear Amulet"
+        },
+        {
+          "value": "Clefablite",
+          "label": "Clefablite"
+        },
+        {
+          "value": "Coba Berry",
+          "label": "Coba Berry"
+        },
+        {
+          "value": "Colbur Berry",
+          "label": "Colbur Berry"
+        },
+        {
+          "value": "Cornerstone Mask",
+          "label": "Cornerstone Mask"
+        },
+        {
+          "value": "Covert Cloak",
+          "label": "Covert Cloak"
+        },
+        {
+          "value": "Crabominite",
+          "label": "Crabominite"
+        },
+        {
+          "value": "Custap Berry",
+          "label": "Custap Berry"
+        },
+        {
+          "value": "Damp Rock",
+          "label": "Damp Rock"
+        },
+        {
+          "value": "Dark Memory",
+          "label": "Dark Memory"
+        },
+        {
+          "value": "Deep Sea Scale",
+          "label": "Deep Sea Scale"
+        },
+        {
+          "value": "Deep Sea Tooth",
+          "label": "Deep Sea Tooth"
+        },
+        {
+          "value": "Delphoxite",
+          "label": "Delphoxite"
+        },
+        {
+          "value": "Destiny Knot",
+          "label": "Destiny Knot"
+        },
+        {
+          "value": "Douse Drive",
+          "label": "Douse Drive"
+        },
+        {
+          "value": "Draco Plate",
+          "label": "Draco Plate"
+        },
+        {
+          "value": "Dragalgite",
+          "label": "Dragalgite"
+        },
+        {
+          "value": "Dragon Fang",
+          "label": "Dragon Fang"
+        },
+        {
+          "value": "Dragon Memory",
+          "label": "Dragon Memory"
+        },
+        {
+          "value": "Dragoninite",
+          "label": "Dragoninite"
+        },
+        {
+          "value": "Drampanite",
+          "label": "Drampanite"
+        },
+        {
+          "value": "Dread Plate",
+          "label": "Dread Plate"
+        },
+        {
+          "value": "Earth Plate",
+          "label": "Earth Plate"
+        },
+        {
+          "value": "Eelektrossite",
+          "label": "Eelektrossite"
+        },
+        {
+          "value": "Eject Button",
+          "label": "Eject Button"
+        },
+        {
+          "value": "Eject Pack",
+          "label": "Eject Pack"
+        },
+        {
+          "value": "Electric Memory",
+          "label": "Electric Memory"
+        },
+        {
+          "value": "Electric Seed",
+          "label": "Electric Seed"
+        },
+        {
+          "value": "Emboarite",
+          "label": "Emboarite"
+        },
+        {
+          "value": "Eviolite",
+          "label": "Eviolite"
+        },
+        {
+          "value": "Excadrite",
+          "label": "Excadrite"
+        },
+        {
+          "value": "Expert Belt",
+          "label": "Expert Belt"
+        },
+        {
+          "value": "Fairy Feather",
+          "label": "Fairy Feather"
+        },
+        {
+          "value": "Fairy Memory",
+          "label": "Fairy Memory"
+        },
+        {
+          "value": "Falinksite",
+          "label": "Falinksite"
+        },
+        {
+          "value": "Feraligite",
+          "label": "Feraligite"
+        },
+        {
+          "value": "Fighting Memory",
+          "label": "Fighting Memory"
+        },
+        {
+          "value": "Figy Berry",
+          "label": "Figy Berry"
+        },
+        {
+          "value": "Fire Memory",
+          "label": "Fire Memory"
+        },
+        {
+          "value": "Fist Plate",
+          "label": "Fist Plate"
+        },
+        {
+          "value": "Flame Orb",
+          "label": "Flame Orb"
+        },
+        {
+          "value": "Flame Plate",
+          "label": "Flame Plate"
+        },
+        {
+          "value": "Float Stone",
+          "label": "Float Stone"
+        },
+        {
+          "value": "Floettite",
+          "label": "Floettite"
+        },
+        {
+          "value": "Flying Memory",
+          "label": "Flying Memory"
+        },
+        {
+          "value": "Focus Band",
+          "label": "Focus Band"
+        },
+        {
+          "value": "Focus Sash",
+          "label": "Focus Sash"
+        },
+        {
+          "value": "Froslassite",
+          "label": "Froslassite"
+        },
+        {
+          "value": "Full Incense",
+          "label": "Full Incense"
+        },
+        {
+          "value": "Galladite",
+          "label": "Galladite"
+        },
+        {
+          "value": "Ganlon Berry",
+          "label": "Ganlon Berry"
+        },
+        {
+          "value": "Garchompite",
+          "label": "Garchompite"
+        },
+        {
+          "value": "Garchompite Z",
+          "label": "Garchompite Z"
+        },
+        {
+          "value": "Gardevoirite",
+          "label": "Gardevoirite"
+        },
+        {
+          "value": "Gengarite",
+          "label": "Gengarite"
+        },
+        {
+          "value": "Ghost Memory",
+          "label": "Ghost Memory"
+        },
+        {
+          "value": "Glalitite",
+          "label": "Glalitite"
+        },
+        {
+          "value": "Glimmoranite",
+          "label": "Glimmoranite"
+        },
+        {
+          "value": "Golisopite",
+          "label": "Golisopite"
+        },
+        {
+          "value": "Golurkite",
+          "label": "Golurkite"
+        },
+        {
+          "value": "Grass Memory",
+          "label": "Grass Memory"
+        },
+        {
+          "value": "Grassy Seed",
+          "label": "Grassy Seed"
+        },
+        {
+          "value": "Greninjite",
+          "label": "Greninjite"
+        },
+        {
+          "value": "Grip Claw",
+          "label": "Grip Claw"
+        },
+        {
+          "value": "Griseous Core",
+          "label": "Griseous Core"
+        },
+        {
+          "value": "Griseous Orb",
+          "label": "Griseous Orb"
+        },
+        {
+          "value": "Ground Memory",
+          "label": "Ground Memory"
+        },
+        {
+          "value": "Gyaradosite",
+          "label": "Gyaradosite"
+        },
+        {
+          "value": "Haban Berry",
+          "label": "Haban Berry"
+        },
+        {
+          "value": "Hard Stone",
+          "label": "Hard Stone"
+        },
+        {
+          "value": "Hawluchanite",
+          "label": "Hawluchanite"
+        },
+        {
+          "value": "Hearthflame Mask",
+          "label": "Hearthflame Mask"
+        },
+        {
+          "value": "Heat Rock",
+          "label": "Heat Rock"
+        },
+        {
+          "value": "Heatranite",
+          "label": "Heatranite"
+        },
+        {
+          "value": "Heavy-Duty Boots",
+          "label": "Heavy-Duty Boots"
+        },
+        {
+          "value": "Heracronite",
+          "label": "Heracronite"
+        },
+        {
+          "value": "Houndoominite",
+          "label": "Houndoominite"
+        },
+        {
+          "value": "Iapapa Berry",
+          "label": "Iapapa Berry"
+        },
+        {
+          "value": "Ice Memory",
+          "label": "Ice Memory"
+        },
+        {
+          "value": "Icicle Plate",
+          "label": "Icicle Plate"
+        },
+        {
+          "value": "Icy Rock",
+          "label": "Icy Rock"
+        },
+        {
+          "value": "Insect Plate",
+          "label": "Insect Plate"
+        },
+        {
+          "value": "Iron Ball",
+          "label": "Iron Ball"
+        },
+        {
+          "value": "Iron Plate",
+          "label": "Iron Plate"
+        },
+        {
+          "value": "Kangaskhanite",
+          "label": "Kangaskhanite"
+        },
+        {
+          "value": "Kasib Berry",
+          "label": "Kasib Berry"
+        },
+        {
+          "value": "Kebia Berry",
+          "label": "Kebia Berry"
+        },
+        {
+          "value": "Kee Berry",
+          "label": "Kee Berry"
+        },
+        {
+          "value": "King\u2019s Rock",
+          "label": "King\u2019s Rock"
+        },
+        {
+          "value": "Lagging Tail",
+          "label": "Lagging Tail"
+        },
+        {
+          "value": "Lansat Berry",
+          "label": "Lansat Berry"
+        },
+        {
+          "value": "Latiasite",
+          "label": "Latiasite"
+        },
+        {
+          "value": "Latiosite",
+          "label": "Latiosite"
+        },
+        {
+          "value": "Lax Incense",
+          "label": "Lax Incense"
+        },
+        {
+          "value": "Leek",
+          "label": "Leek"
+        },
+        {
+          "value": "Leftovers",
+          "label": "Leftovers"
+        },
+        {
+          "value": "Legend Plate",
+          "label": "Legend Plate"
+        },
+        {
+          "value": "Leppa Berry",
+          "label": "Leppa Berry"
+        },
+        {
+          "value": "Liechi Berry",
+          "label": "Liechi Berry"
+        },
+        {
+          "value": "Life Orb",
+          "label": "Life Orb"
+        },
+        {
+          "value": "Light Ball",
+          "label": "Light Ball"
+        },
+        {
+          "value": "Light Clay",
+          "label": "Light Clay"
+        },
+        {
+          "value": "Loaded Dice",
+          "label": "Loaded Dice"
+        },
+        {
+          "value": "Lopunnite",
+          "label": "Lopunnite"
+        },
+        {
+          "value": "Lucarionite",
+          "label": "Lucarionite"
+        },
+        {
+          "value": "Lucarionite Z",
+          "label": "Lucarionite Z"
+        },
+        {
+          "value": "Lucky Punch",
+          "label": "Lucky Punch"
+        },
+        {
+          "value": "Lum Berry",
+          "label": "Lum Berry"
+        },
+        {
+          "value": "Luminous Moss",
+          "label": "Luminous Moss"
+        },
+        {
+          "value": "Lustrous Globe",
+          "label": "Lustrous Globe"
+        },
+        {
+          "value": "Lustrous Orb",
+          "label": "Lustrous Orb"
+        },
+        {
+          "value": "Magnet",
+          "label": "Magnet"
+        },
+        {
+          "value": "Mago Berry",
+          "label": "Mago Berry"
+        },
+        {
+          "value": "Malamarite",
+          "label": "Malamarite"
+        },
+        {
+          "value": "Manectite",
+          "label": "Manectite"
+        },
+        {
+          "value": "Maranga Berry",
+          "label": "Maranga Berry"
+        },
+        {
+          "value": "Mawilite",
+          "label": "Mawilite"
+        },
+        {
+          "value": "Meadow Plate",
+          "label": "Meadow Plate"
+        },
+        {
+          "value": "Medichamite",
+          "label": "Medichamite"
+        },
+        {
+          "value": "Meganiumite",
+          "label": "Meganiumite"
+        },
+        {
+          "value": "Mental Herb",
+          "label": "Mental Herb"
+        },
+        {
+          "value": "Meowsticite",
+          "label": "Meowsticite"
+        },
+        {
+          "value": "Metagrossite",
+          "label": "Metagrossite"
+        },
+        {
+          "value": "Metal Coat",
+          "label": "Metal Coat"
+        },
+        {
+          "value": "Metal Powder",
+          "label": "Metal Powder"
+        },
+        {
+          "value": "Metronome",
+          "label": "Metronome"
+        },
+        {
+          "value": "Micle Berry",
+          "label": "Micle Berry"
+        },
+        {
+          "value": "Mind Plate",
+          "label": "Mind Plate"
+        },
+        {
+          "value": "Miracle Seed",
+          "label": "Miracle Seed"
+        },
+        {
+          "value": "Mirror Herb",
+          "label": "Mirror Herb"
+        },
+        {
+          "value": "Misty Seed",
+          "label": "Misty Seed"
+        },
+        {
+          "value": "Muscle Band",
+          "label": "Muscle Band"
+        },
+        {
+          "value": "Mystic Water",
+          "label": "Mystic Water"
+        },
+        {
+          "value": "Never-Melt Ice",
+          "label": "Never-Melt Ice"
+        },
+        {
+          "value": "Occa Berry",
+          "label": "Occa Berry"
+        },
+        {
+          "value": "Odd Incense",
+          "label": "Odd Incense"
+        },
+        {
+          "value": "Oran Berry",
+          "label": "Oran Berry"
+        },
+        {
+          "value": "Pass Orb",
+          "label": "Pass Orb"
+        },
+        {
+          "value": "Passho Berry",
+          "label": "Passho Berry"
+        },
+        {
+          "value": "Payapa Berry",
+          "label": "Payapa Berry"
+        },
+        {
+          "value": "Pecha Berry",
+          "label": "Pecha Berry"
+        },
+        {
+          "value": "Persim Berry",
+          "label": "Persim Berry"
+        },
+        {
+          "value": "Petaya Berry",
+          "label": "Petaya Berry"
+        },
+        {
+          "value": "Pidgeotite",
+          "label": "Pidgeotite"
+        },
+        {
+          "value": "Pink Nectar",
+          "label": "Pink Nectar"
+        },
+        {
+          "value": "Pinsirite",
+          "label": "Pinsirite"
+        },
+        {
+          "value": "Pixie Plate",
+          "label": "Pixie Plate"
+        },
+        {
+          "value": "Poison Barb",
+          "label": "Poison Barb"
+        },
+        {
+          "value": "Poison Memory",
+          "label": "Poison Memory"
+        },
+        {
+          "value": "Power Herb",
+          "label": "Power Herb"
+        },
+        {
+          "value": "Protective Pads",
+          "label": "Protective Pads"
+        },
+        {
+          "value": "Psychic Memory",
+          "label": "Psychic Memory"
+        },
+        {
+          "value": "Psychic Seed",
+          "label": "Psychic Seed"
+        },
+        {
+          "value": "Punching Glove",
+          "label": "Punching Glove"
+        },
+        {
+          "value": "Purple Nectar",
+          "label": "Purple Nectar"
+        },
+        {
+          "value": "Pyroarite",
+          "label": "Pyroarite"
+        },
+        {
+          "value": "Quick Claw",
+          "label": "Quick Claw"
+        },
+        {
+          "value": "Quick Powder",
+          "label": "Quick Powder"
+        },
+        {
+          "value": "Raichunite X",
+          "label": "Raichunite X"
+        },
+        {
+          "value": "Raichunite Y",
+          "label": "Raichunite Y"
+        },
+        {
+          "value": "Rawst Berry",
+          "label": "Rawst Berry"
+        },
+        {
+          "value": "Razor Claw",
+          "label": "Razor Claw"
+        },
+        {
+          "value": "Razor Fang",
+          "label": "Razor Fang"
+        },
+        {
+          "value": "Red Card",
+          "label": "Red Card"
+        },
+        {
+          "value": "Red Nectar",
+          "label": "Red Nectar"
+        },
+        {
+          "value": "Rindo Berry",
+          "label": "Rindo Berry"
+        },
+        {
+          "value": "Ring Target",
+          "label": "Ring Target"
+        },
+        {
+          "value": "Rock Incense",
+          "label": "Rock Incense"
+        },
+        {
+          "value": "Rock Memory",
+          "label": "Rock Memory"
+        },
+        {
+          "value": "Rocky Helmet",
+          "label": "Rocky Helmet"
+        },
+        {
+          "value": "Room Service",
+          "label": "Room Service"
+        },
+        {
+          "value": "Rose Incense",
+          "label": "Rose Incense"
+        },
+        {
+          "value": "Roseli Berry",
+          "label": "Roseli Berry"
+        },
+        {
+          "value": "Rusted Shield",
+          "label": "Rusted Shield"
+        },
+        {
+          "value": "Rusted Sword",
+          "label": "Rusted Sword"
+        },
+        {
+          "value": "Sablenite",
+          "label": "Sablenite"
+        },
+        {
+          "value": "Safety Goggles",
+          "label": "Safety Goggles"
+        },
+        {
+          "value": "Salac Berry",
+          "label": "Salac Berry"
+        },
+        {
+          "value": "Salamencite",
+          "label": "Salamencite"
+        },
+        {
+          "value": "Sceptilite",
+          "label": "Sceptilite"
+        },
+        {
+          "value": "Scizorite",
+          "label": "Scizorite"
+        },
+        {
+          "value": "Scolipite",
+          "label": "Scolipite"
+        },
+        {
+          "value": "Scope Lens",
+          "label": "Scope Lens"
+        },
+        {
+          "value": "Scovillainite",
+          "label": "Scovillainite"
+        },
+        {
+          "value": "Scraftinite",
+          "label": "Scraftinite"
+        },
+        {
+          "value": "Sea Incense",
+          "label": "Sea Incense"
+        },
+        {
+          "value": "Sharp Beak",
+          "label": "Sharp Beak"
+        },
+        {
+          "value": "Sharpedonite",
+          "label": "Sharpedonite"
+        },
+        {
+          "value": "Shed Shell",
+          "label": "Shed Shell"
+        },
+        {
+          "value": "Shell Bell",
+          "label": "Shell Bell"
+        },
+        {
+          "value": "Shock Drive",
+          "label": "Shock Drive"
+        },
+        {
+          "value": "Shuca Berry",
+          "label": "Shuca Berry"
+        },
+        {
+          "value": "Silk Scarf",
+          "label": "Silk Scarf"
+        },
+        {
+          "value": "Silver Powder",
+          "label": "Silver Powder"
+        },
+        {
+          "value": "Sitrus Berry",
+          "label": "Sitrus Berry"
+        },
+        {
+          "value": "Skarmorite",
+          "label": "Skarmorite"
+        },
+        {
+          "value": "Sky Plate",
+          "label": "Sky Plate"
+        },
+        {
+          "value": "Slowbronite",
+          "label": "Slowbronite"
+        },
+        {
+          "value": "Smoke Ball",
+          "label": "Smoke Ball"
+        },
+        {
+          "value": "Smooth Rock",
+          "label": "Smooth Rock"
+        },
+        {
+          "value": "Snowball",
+          "label": "Snowball"
+        },
+        {
+          "value": "Soft Sand",
+          "label": "Soft Sand"
+        },
+        {
+          "value": "Soul Dew",
+          "label": "Soul Dew"
+        },
+        {
+          "value": "Spell Tag",
+          "label": "Spell Tag"
+        },
+        {
+          "value": "Splash Plate",
+          "label": "Splash Plate"
+        },
+        {
+          "value": "Spooky Plate",
+          "label": "Spooky Plate"
+        },
+        {
+          "value": "Staraptite",
+          "label": "Staraptite"
+        },
+        {
+          "value": "Starf Berry",
+          "label": "Starf Berry"
+        },
+        {
+          "value": "Starminite",
+          "label": "Starminite"
+        },
+        {
+          "value": "Steel Memory",
+          "label": "Steel Memory"
+        },
+        {
+          "value": "Steelixite",
+          "label": "Steelixite"
+        },
+        {
+          "value": "Sticky Barb",
+          "label": "Sticky Barb"
+        },
+        {
+          "value": "Stone Plate",
+          "label": "Stone Plate"
+        },
+        {
+          "value": "Swampertite",
+          "label": "Swampertite"
+        },
+        {
+          "value": "Tanga Berry",
+          "label": "Tanga Berry"
+        },
+        {
+          "value": "Tatsugirinite",
+          "label": "Tatsugirinite"
+        },
+        {
+          "value": "Terrain Extender",
+          "label": "Terrain Extender"
+        },
+        {
+          "value": "Thick Club",
+          "label": "Thick Club"
+        },
+        {
+          "value": "Throat Spray",
+          "label": "Throat Spray"
+        },
+        {
+          "value": "Toxic Orb",
+          "label": "Toxic Orb"
+        },
+        {
+          "value": "Toxic Plate",
+          "label": "Toxic Plate"
+        },
+        {
+          "value": "Twisted Spoon",
+          "label": "Twisted Spoon"
+        },
+        {
+          "value": "Tyranitarite",
+          "label": "Tyranitarite"
+        },
+        {
+          "value": "Utility Umbrella",
+          "label": "Utility Umbrella"
+        },
+        {
+          "value": "Venusaurite",
+          "label": "Venusaurite"
+        },
+        {
+          "value": "Victreebelite",
+          "label": "Victreebelite"
+        },
+        {
+          "value": "Wacan Berry",
+          "label": "Wacan Berry"
+        },
+        {
+          "value": "Water Memory",
+          "label": "Water Memory"
+        },
+        {
+          "value": "Wave Incense",
+          "label": "Wave Incense"
+        },
+        {
+          "value": "Weakness Policy",
+          "label": "Weakness Policy"
+        },
+        {
+          "value": "Wellspring Mask",
+          "label": "Wellspring Mask"
+        },
+        {
+          "value": "White Herb",
+          "label": "White Herb"
+        },
+        {
+          "value": "Wide Lens",
+          "label": "Wide Lens"
+        },
+        {
+          "value": "Wiki Berry",
+          "label": "Wiki Berry"
+        },
+        {
+          "value": "Wise Glasses",
+          "label": "Wise Glasses"
+        },
+        {
+          "value": "Yache Berry",
+          "label": "Yache Berry"
+        },
+        {
+          "value": "Yellow Nectar",
+          "label": "Yellow Nectar"
+        },
+        {
+          "value": "Zap Plate",
+          "label": "Zap Plate"
+        },
+        {
+          "value": "Zoom Lens",
+          "label": "Zoom Lens"
+        }
+      ],
+      "attacker_item": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "None",
+              "label": "None"
+            }
+          ]
+        }
+      ],
+      "attacker_ability": [
+        {
+          "key": "legal_abilities",
+          "options": [
+            {
+              "value": "Blaze",
+              "label": "Blaze"
+            },
+            {
+              "value": "Intimidate",
+              "label": "Intimidate"
+            }
+          ]
+        }
+      ],
+      "attacker_ability_known": true,
+      "defender_item": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "None",
+              "label": "None"
+            }
+          ]
+        }
+      ],
+      "defender_ability": [
+        {
+          "key": "legal_abilities",
+          "options": [
+            {
+              "value": "Overgrow",
+              "label": "Overgrow"
+            },
+            {
+              "value": "Grassy Surge",
+              "label": "Grassy Surge"
+            }
+          ]
+        }
+      ],
+      "defender_ability_known": true
+    },
+    "pokepaste": {
+      "attacker": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz",
+      "defender": "Rillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 SpD / 2 Spe\nCareful Nature",
+      "both": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz\n\nRillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 SpD / 2 Spe\nCareful Nature"
+    },
+    "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Careful 32/0/0/0/32/2 SP Rillaboom (Overgrow): 224-266 (108.2% - 128.5%) -- Guaranteed OHKO",
+    "speed_benchmarks": {
+      "pokemon": [],
+      "percentiles": [
+        50,
+        75,
+        90,
+        100
+      ]
+    }
+  },
+  "after": {
+    "card": "damage_calc",
+    "lang": "en",
+    "headline": "Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom",
+    "attacker": {
+      "name": "incineroar",
+      "display": "incineroar",
+      "display_en": "Incineroar",
+      "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+      "sprite_urls": [
+        "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+        "https://play.pokemonshowdown.com/sprites/gen5/incineroar.png",
+        "https://play.pokemonshowdown.com/sprites/dex/incineroar.png"
+      ],
+      "types": [
+        "Fire",
+        "Dark"
+      ],
+      "nature": "Adamant",
+      "spread": "0/32/0/0/2/32 SP",
+      "item": null,
+      "ability": "Blaze",
+      "tera_type": null,
+      "labels": {
+        "item": null,
+        "ability": "Blaze",
+        "nature": "Adamant",
+        "tera_type": null,
+        "types": [
+          "Fire",
+          "Dark"
+        ]
+      },
+      "spread_unit": "SP",
+      "ability_legal": true
+    },
+    "defender": {
+      "name": "rillaboom",
+      "display": "rillaboom",
+      "display_en": "Rillaboom",
+      "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+      "sprite_urls": [
+        "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+        "https://play.pokemonshowdown.com/sprites/gen5/rillaboom.png",
+        "https://play.pokemonshowdown.com/sprites/dex/rillaboom.png"
+      ],
+      "types": [
+        "Grass"
+      ],
+      "nature": "Impish",
+      "spread": "32/0/32/0/2/0 SP",
+      "item": null,
+      "ability": "Overgrow",
+      "tera_type": null,
+      "labels": {
+        "item": null,
+        "ability": "Overgrow",
+        "nature": "Impish",
+        "tera_type": null,
+        "types": [
+          "Grass"
+        ]
+      },
+      "hp": 207,
+      "spread_unit": "SP",
+      "ability_legal": true
+    },
+    "move": {
+      "name": "Flare Blitz",
+      "display": "Flare Blitz",
+      "display_en": "Flare Blitz",
+      "type": "Fire",
+      "type_local": "Fire",
+      "category": "Physical",
+      "base_power": 120,
+      "is_spread": false,
+      "defending_stat": "Def"
+    },
+    "effectiveness": {
+      "multiplier": 2.0,
+      "label": "super effective",
+      "text": "Super effective (2x)"
+    },
+    "field": {
+      "weather": null,
+      "terrain": null
+    },
+    "screen_label": "Reflect",
+    "toggles": {
+      "crit": false,
+      "helping_hand": false,
+      "screen": false
+    },
+    "active_variant": "crit0_hh0_screen0",
+    "variants": [
+      {
+        "key": "crit0_hh0_screen0",
+        "label": "None",
+        "label_local": "None",
+        "crit": false,
+        "helping_hand": false,
+        "screen": false,
+        "rolls": [
+          158,
+          162,
+          162,
+          164,
+          168,
+          168,
+          170,
+          170,
+          174,
+          176,
+          176,
+          180,
+          182,
+          182,
+          186,
+          188
+        ],
+        "min_damage": 158,
+        "max_damage": 188,
+        "min_percent": 76.3,
+        "max_percent": 90.8,
+        "range_label": "76.3%-90.8%",
+        "ohko_chance": 0.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed 2HKO",
+        "ko_local": "Guaranteed 2HKO",
+        "headline": "Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 9.2,
+        "hp_left_max_percent": 23.7,
+        "hp_left_label": "HP left: 9.2%-23.7%",
+        "damage_label": "Damage: 76.3%-90.8%",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow): 158-188 (76.3% - 90.8%) -- Guaranteed 2HKO"
+      },
+      {
+        "key": "crit0_hh0_screen1",
+        "label": "Reflect",
+        "label_local": "Reflect",
+        "crit": false,
+        "helping_hand": false,
+        "screen": true,
+        "rolls": [
+          105,
+          108,
+          108,
+          109,
+          112,
+          112,
+          113,
+          113,
+          116,
+          117,
+          117,
+          120,
+          121,
+          121,
+          124,
+          125
+        ],
+        "min_damage": 105,
+        "max_damage": 125,
+        "min_percent": 50.7,
+        "max_percent": 60.3,
+        "range_label": "50.7%-60.3%",
+        "ohko_chance": 0.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed 2HKO",
+        "ko_local": "Guaranteed 2HKO",
+        "headline": "Guaranteed 2HKO: Flare Blitz does 50.7%-60.3% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 39.7,
+        "hp_left_max_percent": 49.3,
+        "hp_left_label": "HP left: 39.7%-49.3%",
+        "damage_label": "Damage: 50.7%-60.3%",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (50.7%-60.3%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Reflect]: 105-125 (50.7% - 60.3%) -- Guaranteed 2HKO"
+      },
+      {
+        "key": "crit0_hh1_screen0",
+        "label": "HH",
+        "label_local": "Helping Hand",
+        "crit": false,
+        "helping_hand": true,
+        "screen": false,
+        "rolls": [
+          236,
+          240,
+          242,
+          246,
+          248,
+          252,
+          254,
+          258,
+          260,
+          264,
+          266,
+          270,
+          272,
+          276,
+          278,
+          282
+        ],
+        "min_damage": 236,
+        "max_damage": 282,
+        "min_percent": 114.0,
+        "max_percent": 136.2,
+        "range_label": "114.0%-136.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 114.0%-136.2% (overkill)",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Helping Hand]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit0_hh1_screen1",
+        "label": "HH + Reflect",
+        "label_local": "Helping Hand + Reflect",
+        "crit": false,
+        "helping_hand": true,
+        "screen": true,
+        "rolls": [
+          157,
+          160,
+          161,
+          164,
+          165,
+          168,
+          169,
+          172,
+          173,
+          176,
+          177,
+          180,
+          181,
+          184,
+          185,
+          188
+        ],
+        "min_damage": 157,
+        "max_damage": 188,
+        "min_percent": 75.8,
+        "max_percent": 90.8,
+        "range_label": "75.8%-90.8%",
+        "ohko_chance": 0.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed 2HKO",
+        "ko_local": "Guaranteed 2HKO",
+        "headline": "Guaranteed 2HKO: Flare Blitz does 75.8%-90.8% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 9.2,
+        "hp_left_max_percent": 24.2,
+        "hp_left_label": "HP left: 9.2%-24.2%",
+        "damage_label": "Damage: 75.8%-90.8%",
+        "modifiers": [
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (75.8%-90.8%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Helping Hand, Reflect]: 157-188 (75.8% - 90.8%) -- Guaranteed 2HKO"
+      },
+      {
+        "key": "crit1_hh0_screen0",
+        "label": "Crit",
+        "label_local": "Crit",
+        "crit": true,
+        "helping_hand": false,
+        "screen": false,
+        "rolls": [
+          236,
+          240,
+          242,
+          246,
+          248,
+          252,
+          254,
+          258,
+          260,
+          264,
+          266,
+          270,
+          272,
+          276,
+          278,
+          282
+        ],
+        "min_damage": 236,
+        "max_damage": 282,
+        "min_percent": 114.0,
+        "max_percent": 136.2,
+        "range_label": "114.0%-136.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 114.0%-136.2% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh0_screen1",
+        "label": "Crit + Reflect",
+        "label_local": "Crit + Reflect",
+        "crit": true,
+        "helping_hand": false,
+        "screen": true,
+        "rolls": [
+          236,
+          240,
+          242,
+          246,
+          248,
+          252,
+          254,
+          258,
+          260,
+          264,
+          266,
+          270,
+          272,
+          276,
+          278,
+          282
+        ],
+        "min_damage": 236,
+        "max_damage": 282,
+        "min_percent": 114.0,
+        "max_percent": 136.2,
+        "range_label": "114.0%-136.2%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 114.0%-136.2% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Reflect]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh1_screen0",
+        "label": "Crit + HH",
+        "label_local": "Crit + Helping Hand",
+        "crit": true,
+        "helping_hand": true,
+        "screen": false,
+        "rolls": [
+          356,
+          362,
+          366,
+          372,
+          374,
+          378,
+          384,
+          386,
+          392,
+          396,
+          398,
+          404,
+          408,
+          414,
+          416,
+          422
+        ],
+        "min_damage": 356,
+        "max_damage": 422,
+        "min_percent": 171.9,
+        "max_percent": 203.8,
+        "range_label": "171.9%-203.8%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 171.9%-203.8% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Helping Hand]: 356-422 (171.9% - 203.8%) -- Guaranteed OHKO"
+      },
+      {
+        "key": "crit1_hh1_screen1",
+        "label": "Crit + HH + Reflect",
+        "label_local": "Crit + Helping Hand + Reflect",
+        "crit": true,
+        "helping_hand": true,
+        "screen": true,
+        "rolls": [
+          356,
+          362,
+          366,
+          372,
+          374,
+          378,
+          384,
+          386,
+          392,
+          396,
+          398,
+          404,
+          408,
+          414,
+          416,
+          422
+        ],
+        "min_damage": 356,
+        "max_damage": 422,
+        "min_percent": 171.9,
+        "max_percent": 203.8,
+        "range_label": "171.9%-203.8%",
+        "ohko_chance": 100.0,
+        "two_hko_chance": 100.0,
+        "ko_label": "Guaranteed OHKO",
+        "ko_local": "Guaranteed OHKO",
+        "headline": "Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom",
+        "headline_local": null,
+        "hp_left_min_percent": 0.0,
+        "hp_left_max_percent": 0.0,
+        "hp_left_label": "HP left: 0.0%-0.0%",
+        "damage_label": "Damage: 171.9%-203.8% (overkill)",
+        "modifiers": [
+          "Critical (1.5x)",
+          "STAB (1.5x)",
+          "Super Effective (2x)"
+        ],
+        "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%).",
+        "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Helping Hand, Reflect]: 356-422 (171.9% - 203.8%) -- Guaranteed OHKO"
+      }
+    ],
+    "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).",
+    "takeaway_source": "server",
+    "showdown_paste": {
+      "attacker": "Incineroar\nAbility: Blaze\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature",
+      "defender": "Rillaboom\nAbility: Overgrow\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature"
+    },
+    "data_source": null,
+    "intimidate": null,
+    "spread_unit": "SP",
+    "regulation": {
+      "code": "reg_md_champs",
+      "name": "Champions Regulation MD",
+      "format_system": "champions"
+    },
+    "inputs": {
+      "attacker_name": "incineroar",
+      "defender_name": "rillaboom",
+      "move_name": "Flare Blitz",
+      "attacker_nature": "Adamant",
+      "attacker_spread": "0/32/0/0/2/32 SP",
+      "attacker_item": null,
+      "attacker_ability": "Blaze",
+      "attacker_tera_type": null,
+      "defender_nature": "Impish",
+      "defender_spread": "32/0/32/0/2/0 SP",
+      "defender_item": null,
+      "defender_ability": "Overgrow",
+      "defender_tera_type": null,
+      "weather": null,
+      "terrain": null,
+      "is_spread": false,
+      "attacker_stage": null,
+      "apply_intimidate": true,
+      "intimidate_after_mega": false,
+      "canonical_inputs": true,
+      "defender_stage": 0,
+      "critical_hit": false,
+      "helping_hand": false,
+      "screen": false,
+      "use_smogon_spreads": false,
+      "lang": "en"
+    },
+    "spread_caps": {
+      "unit": "SP",
+      "per_stat": 32,
+      "total": 66
+    },
+    "tera_allowed": false,
+    "natures": [
+      {
+        "name": "Hardy",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Docile",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Serious",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Bashful",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Quirky",
+        "plus": null,
+        "minus": null
+      },
+      {
+        "name": "Lonely",
+        "plus": "Atk",
+        "minus": "Def"
+      },
+      {
+        "name": "Brave",
+        "plus": "Atk",
+        "minus": "Spe"
+      },
+      {
+        "name": "Adamant",
+        "plus": "Atk",
+        "minus": "SpA"
+      },
+      {
+        "name": "Naughty",
+        "plus": "Atk",
+        "minus": "SpD"
+      },
+      {
+        "name": "Bold",
+        "plus": "Def",
+        "minus": "Atk"
+      },
+      {
+        "name": "Relaxed",
+        "plus": "Def",
+        "minus": "Spe"
+      },
+      {
+        "name": "Impish",
+        "plus": "Def",
+        "minus": "SpA"
+      },
+      {
+        "name": "Lax",
+        "plus": "Def",
+        "minus": "SpD"
+      },
+      {
+        "name": "Modest",
+        "plus": "SpA",
+        "minus": "Atk"
+      },
+      {
+        "name": "Mild",
+        "plus": "SpA",
+        "minus": "Def"
+      },
+      {
+        "name": "Quiet",
+        "plus": "SpA",
+        "minus": "Spe"
+      },
+      {
+        "name": "Rash",
+        "plus": "SpA",
+        "minus": "SpD"
+      },
+      {
+        "name": "Calm",
+        "plus": "SpD",
+        "minus": "Atk"
+      },
+      {
+        "name": "Gentle",
+        "plus": "SpD",
+        "minus": "Def"
+      },
+      {
+        "name": "Sassy",
+        "plus": "SpD",
+        "minus": "Spe"
+      },
+      {
+        "name": "Careful",
+        "plus": "SpD",
+        "minus": "SpA"
+      },
+      {
+        "name": "Timid",
+        "plus": "Spe",
+        "minus": "Atk"
+      },
+      {
+        "name": "Hasty",
+        "plus": "Spe",
+        "minus": "Def"
+      },
+      {
+        "name": "Jolly",
+        "plus": "Spe",
+        "minus": "SpA"
+      },
+      {
+        "name": "Naive",
+        "plus": "Spe",
+        "minus": "SpD"
+      }
+    ],
+    "move_options": [
+      "Flare Blitz"
+    ],
+    "item_options": {
+      "attacker": [
+        "Choice Scarf",
+        "Choice Band",
+        "Choice Specs",
+        "Life Orb",
+        "Focus Sash",
+        "Sitrus Berry",
+        "Assault Vest",
+        "Leftovers",
+        "Safety Goggles",
+        "Covert Cloak",
+        "Clear Amulet",
+        "Booster Energy",
+        "Expert Belt",
+        "Rocky Helmet",
+        "Weakness Policy",
+        "Mirror Herb",
+        "Light Clay",
+        "Mystic Water",
+        "Charcoal",
+        "Miracle Seed",
+        "Magnet",
+        "Never-Melt Ice",
+        "Black Belt",
+        "Poison Barb",
+        "Soft Sand",
+        "Sharp Beak",
+        "Twisted Spoon",
+        "Silver Powder",
+        "Hard Stone",
+        "Spell Tag",
+        "Dragon Fang",
+        "Black Glasses",
+        "Metal Coat",
+        "Silk Scarf",
+        "Fairy Feather"
+      ],
+      "defender": [
+        "Choice Scarf",
+        "Choice Band",
+        "Choice Specs",
+        "Life Orb",
+        "Focus Sash",
+        "Sitrus Berry",
+        "Assault Vest",
+        "Leftovers",
+        "Safety Goggles",
+        "Covert Cloak",
+        "Clear Amulet",
+        "Booster Energy",
+        "Expert Belt",
+        "Rocky Helmet",
+        "Weakness Policy",
+        "Mirror Herb",
+        "Light Clay",
+        "Mystic Water",
+        "Charcoal",
+        "Miracle Seed",
+        "Magnet",
+        "Never-Melt Ice",
+        "Black Belt",
+        "Poison Barb",
+        "Soft Sand",
+        "Sharp Beak",
+        "Twisted Spoon",
+        "Silver Powder",
+        "Hard Stone",
+        "Spell Tag",
+        "Dragon Fang",
+        "Black Glasses",
+        "Metal Coat",
+        "Silk Scarf",
+        "Fairy Feather"
+      ]
+    },
+    "ability_options": {
+      "attacker": [
+        "Blaze",
+        "Intimidate"
+      ],
+      "defender": [
+        "Overgrow",
+        "Grassy Surge"
+      ]
+    },
+    "pickers": {
+      "move": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "Flare Blitz",
+              "label": "Flare Blitz"
+            }
+          ]
+        },
+        {
+          "key": "all_moves",
+          "options": []
+        }
+      ],
+      "items_all": [
+        {
+          "value": "Ability Shield",
+          "label": "Ability Shield"
+        },
+        {
+          "value": "Abomasite",
+          "label": "Abomasite"
+        },
+        {
+          "value": "Absolite",
+          "label": "Absolite"
+        },
+        {
+          "value": "Absolite Z",
+          "label": "Absolite Z"
+        },
+        {
+          "value": "Absorb Bulb",
+          "label": "Absorb Bulb"
+        },
+        {
+          "value": "Adamant Crystal",
+          "label": "Adamant Crystal"
+        },
+        {
+          "value": "Adamant Orb",
+          "label": "Adamant Orb"
+        },
+        {
+          "value": "Adrenaline Orb",
+          "label": "Adrenaline Orb"
+        },
+        {
+          "value": "Aerodactylite",
+          "label": "Aerodactylite"
+        },
+        {
+          "value": "Aggronite",
+          "label": "Aggronite"
+        },
+        {
+          "value": "Aguav Berry",
+          "label": "Aguav Berry"
+        },
+        {
+          "value": "Air Balloon",
+          "label": "Air Balloon"
+        },
+        {
+          "value": "Alakazite",
+          "label": "Alakazite"
+        },
+        {
+          "value": "Altarianite",
+          "label": "Altarianite"
+        },
+        {
+          "value": "Ampharosite",
+          "label": "Ampharosite"
+        },
+        {
+          "value": "Apicot Berry",
+          "label": "Apicot Berry"
+        },
+        {
+          "value": "Aspear Berry",
+          "label": "Aspear Berry"
+        },
+        {
+          "value": "Assault Vest",
+          "label": "Assault Vest"
+        },
+        {
+          "value": "Audinite",
+          "label": "Audinite"
+        },
+        {
+          "value": "Babiri Berry",
+          "label": "Babiri Berry"
+        },
+        {
+          "value": "Banettite",
+          "label": "Banettite"
+        },
+        {
+          "value": "Barbaracite",
+          "label": "Barbaracite"
+        },
+        {
+          "value": "Baxcalibrite",
+          "label": "Baxcalibrite"
+        },
+        {
+          "value": "Beedrillite",
+          "label": "Beedrillite"
+        },
+        {
+          "value": "Big Root",
+          "label": "Big Root"
+        },
+        {
+          "value": "Binding Band",
+          "label": "Binding Band"
+        },
+        {
+          "value": "Black Belt",
+          "label": "Black Belt"
+        },
+        {
+          "value": "Black Glasses",
+          "label": "Black Glasses"
+        },
+        {
+          "value": "Black Sludge",
+          "label": "Black Sludge"
+        },
+        {
+          "value": "Blank Plate",
+          "label": "Blank Plate"
+        },
+        {
+          "value": "Blastoisinite",
+          "label": "Blastoisinite"
+        },
+        {
+          "value": "Blazikenite",
+          "label": "Blazikenite"
+        },
+        {
+          "value": "Blunder Policy",
+          "label": "Blunder Policy"
+        },
+        {
+          "value": "Booster Energy",
+          "label": "Booster Energy"
+        },
+        {
+          "value": "Bright Powder",
+          "label": "Bright Powder"
+        },
+        {
+          "value": "Bug Memory",
+          "label": "Bug Memory"
+        },
+        {
+          "value": "Burn Drive",
+          "label": "Burn Drive"
+        },
+        {
+          "value": "Cameruptite",
+          "label": "Cameruptite"
+        },
+        {
+          "value": "Cell Battery",
+          "label": "Cell Battery"
+        },
+        {
+          "value": "Chandelurite",
+          "label": "Chandelurite"
+        },
+        {
+          "value": "Charcoal",
+          "label": "Charcoal"
+        },
+        {
+          "value": "Charizardite X",
+          "label": "Charizardite X"
+        },
+        {
+          "value": "Charizardite Y",
+          "label": "Charizardite Y"
+        },
+        {
+          "value": "Charti Berry",
+          "label": "Charti Berry"
+        },
+        {
+          "value": "Cheri Berry",
+          "label": "Cheri Berry"
+        },
+        {
+          "value": "Chesnaughtite",
+          "label": "Chesnaughtite"
+        },
+        {
+          "value": "Chesto Berry",
+          "label": "Chesto Berry"
+        },
+        {
+          "value": "Chilan Berry",
+          "label": "Chilan Berry"
+        },
+        {
+          "value": "Chill Drive",
+          "label": "Chill Drive"
+        },
+        {
+          "value": "Chimechite",
+          "label": "Chimechite"
+        },
+        {
+          "value": "Choice Band",
+          "label": "Choice Band"
+        },
+        {
+          "value": "Choice Scarf",
+          "label": "Choice Scarf"
+        },
+        {
+          "value": "Choice Specs",
+          "label": "Choice Specs"
+        },
+        {
+          "value": "Chople Berry",
+          "label": "Chople Berry"
+        },
+        {
+          "value": "Clear Amulet",
+          "label": "Clear Amulet"
+        },
+        {
+          "value": "Clefablite",
+          "label": "Clefablite"
+        },
+        {
+          "value": "Coba Berry",
+          "label": "Coba Berry"
+        },
+        {
+          "value": "Colbur Berry",
+          "label": "Colbur Berry"
+        },
+        {
+          "value": "Cornerstone Mask",
+          "label": "Cornerstone Mask"
+        },
+        {
+          "value": "Covert Cloak",
+          "label": "Covert Cloak"
+        },
+        {
+          "value": "Crabominite",
+          "label": "Crabominite"
+        },
+        {
+          "value": "Custap Berry",
+          "label": "Custap Berry"
+        },
+        {
+          "value": "Damp Rock",
+          "label": "Damp Rock"
+        },
+        {
+          "value": "Dark Memory",
+          "label": "Dark Memory"
+        },
+        {
+          "value": "Deep Sea Scale",
+          "label": "Deep Sea Scale"
+        },
+        {
+          "value": "Deep Sea Tooth",
+          "label": "Deep Sea Tooth"
+        },
+        {
+          "value": "Delphoxite",
+          "label": "Delphoxite"
+        },
+        {
+          "value": "Destiny Knot",
+          "label": "Destiny Knot"
+        },
+        {
+          "value": "Douse Drive",
+          "label": "Douse Drive"
+        },
+        {
+          "value": "Draco Plate",
+          "label": "Draco Plate"
+        },
+        {
+          "value": "Dragalgite",
+          "label": "Dragalgite"
+        },
+        {
+          "value": "Dragon Fang",
+          "label": "Dragon Fang"
+        },
+        {
+          "value": "Dragon Memory",
+          "label": "Dragon Memory"
+        },
+        {
+          "value": "Dragoninite",
+          "label": "Dragoninite"
+        },
+        {
+          "value": "Drampanite",
+          "label": "Drampanite"
+        },
+        {
+          "value": "Dread Plate",
+          "label": "Dread Plate"
+        },
+        {
+          "value": "Earth Plate",
+          "label": "Earth Plate"
+        },
+        {
+          "value": "Eelektrossite",
+          "label": "Eelektrossite"
+        },
+        {
+          "value": "Eject Button",
+          "label": "Eject Button"
+        },
+        {
+          "value": "Eject Pack",
+          "label": "Eject Pack"
+        },
+        {
+          "value": "Electric Memory",
+          "label": "Electric Memory"
+        },
+        {
+          "value": "Electric Seed",
+          "label": "Electric Seed"
+        },
+        {
+          "value": "Emboarite",
+          "label": "Emboarite"
+        },
+        {
+          "value": "Eviolite",
+          "label": "Eviolite"
+        },
+        {
+          "value": "Excadrite",
+          "label": "Excadrite"
+        },
+        {
+          "value": "Expert Belt",
+          "label": "Expert Belt"
+        },
+        {
+          "value": "Fairy Feather",
+          "label": "Fairy Feather"
+        },
+        {
+          "value": "Fairy Memory",
+          "label": "Fairy Memory"
+        },
+        {
+          "value": "Falinksite",
+          "label": "Falinksite"
+        },
+        {
+          "value": "Feraligite",
+          "label": "Feraligite"
+        },
+        {
+          "value": "Fighting Memory",
+          "label": "Fighting Memory"
+        },
+        {
+          "value": "Figy Berry",
+          "label": "Figy Berry"
+        },
+        {
+          "value": "Fire Memory",
+          "label": "Fire Memory"
+        },
+        {
+          "value": "Fist Plate",
+          "label": "Fist Plate"
+        },
+        {
+          "value": "Flame Orb",
+          "label": "Flame Orb"
+        },
+        {
+          "value": "Flame Plate",
+          "label": "Flame Plate"
+        },
+        {
+          "value": "Float Stone",
+          "label": "Float Stone"
+        },
+        {
+          "value": "Floettite",
+          "label": "Floettite"
+        },
+        {
+          "value": "Flying Memory",
+          "label": "Flying Memory"
+        },
+        {
+          "value": "Focus Band",
+          "label": "Focus Band"
+        },
+        {
+          "value": "Focus Sash",
+          "label": "Focus Sash"
+        },
+        {
+          "value": "Froslassite",
+          "label": "Froslassite"
+        },
+        {
+          "value": "Full Incense",
+          "label": "Full Incense"
+        },
+        {
+          "value": "Galladite",
+          "label": "Galladite"
+        },
+        {
+          "value": "Ganlon Berry",
+          "label": "Ganlon Berry"
+        },
+        {
+          "value": "Garchompite",
+          "label": "Garchompite"
+        },
+        {
+          "value": "Garchompite Z",
+          "label": "Garchompite Z"
+        },
+        {
+          "value": "Gardevoirite",
+          "label": "Gardevoirite"
+        },
+        {
+          "value": "Gengarite",
+          "label": "Gengarite"
+        },
+        {
+          "value": "Ghost Memory",
+          "label": "Ghost Memory"
+        },
+        {
+          "value": "Glalitite",
+          "label": "Glalitite"
+        },
+        {
+          "value": "Glimmoranite",
+          "label": "Glimmoranite"
+        },
+        {
+          "value": "Golisopite",
+          "label": "Golisopite"
+        },
+        {
+          "value": "Golurkite",
+          "label": "Golurkite"
+        },
+        {
+          "value": "Grass Memory",
+          "label": "Grass Memory"
+        },
+        {
+          "value": "Grassy Seed",
+          "label": "Grassy Seed"
+        },
+        {
+          "value": "Greninjite",
+          "label": "Greninjite"
+        },
+        {
+          "value": "Grip Claw",
+          "label": "Grip Claw"
+        },
+        {
+          "value": "Griseous Core",
+          "label": "Griseous Core"
+        },
+        {
+          "value": "Griseous Orb",
+          "label": "Griseous Orb"
+        },
+        {
+          "value": "Ground Memory",
+          "label": "Ground Memory"
+        },
+        {
+          "value": "Gyaradosite",
+          "label": "Gyaradosite"
+        },
+        {
+          "value": "Haban Berry",
+          "label": "Haban Berry"
+        },
+        {
+          "value": "Hard Stone",
+          "label": "Hard Stone"
+        },
+        {
+          "value": "Hawluchanite",
+          "label": "Hawluchanite"
+        },
+        {
+          "value": "Hearthflame Mask",
+          "label": "Hearthflame Mask"
+        },
+        {
+          "value": "Heat Rock",
+          "label": "Heat Rock"
+        },
+        {
+          "value": "Heatranite",
+          "label": "Heatranite"
+        },
+        {
+          "value": "Heavy-Duty Boots",
+          "label": "Heavy-Duty Boots"
+        },
+        {
+          "value": "Heracronite",
+          "label": "Heracronite"
+        },
+        {
+          "value": "Houndoominite",
+          "label": "Houndoominite"
+        },
+        {
+          "value": "Iapapa Berry",
+          "label": "Iapapa Berry"
+        },
+        {
+          "value": "Ice Memory",
+          "label": "Ice Memory"
+        },
+        {
+          "value": "Icicle Plate",
+          "label": "Icicle Plate"
+        },
+        {
+          "value": "Icy Rock",
+          "label": "Icy Rock"
+        },
+        {
+          "value": "Insect Plate",
+          "label": "Insect Plate"
+        },
+        {
+          "value": "Iron Ball",
+          "label": "Iron Ball"
+        },
+        {
+          "value": "Iron Plate",
+          "label": "Iron Plate"
+        },
+        {
+          "value": "Kangaskhanite",
+          "label": "Kangaskhanite"
+        },
+        {
+          "value": "Kasib Berry",
+          "label": "Kasib Berry"
+        },
+        {
+          "value": "Kebia Berry",
+          "label": "Kebia Berry"
+        },
+        {
+          "value": "Kee Berry",
+          "label": "Kee Berry"
+        },
+        {
+          "value": "King\u2019s Rock",
+          "label": "King\u2019s Rock"
+        },
+        {
+          "value": "Lagging Tail",
+          "label": "Lagging Tail"
+        },
+        {
+          "value": "Lansat Berry",
+          "label": "Lansat Berry"
+        },
+        {
+          "value": "Latiasite",
+          "label": "Latiasite"
+        },
+        {
+          "value": "Latiosite",
+          "label": "Latiosite"
+        },
+        {
+          "value": "Lax Incense",
+          "label": "Lax Incense"
+        },
+        {
+          "value": "Leek",
+          "label": "Leek"
+        },
+        {
+          "value": "Leftovers",
+          "label": "Leftovers"
+        },
+        {
+          "value": "Legend Plate",
+          "label": "Legend Plate"
+        },
+        {
+          "value": "Leppa Berry",
+          "label": "Leppa Berry"
+        },
+        {
+          "value": "Liechi Berry",
+          "label": "Liechi Berry"
+        },
+        {
+          "value": "Life Orb",
+          "label": "Life Orb"
+        },
+        {
+          "value": "Light Ball",
+          "label": "Light Ball"
+        },
+        {
+          "value": "Light Clay",
+          "label": "Light Clay"
+        },
+        {
+          "value": "Loaded Dice",
+          "label": "Loaded Dice"
+        },
+        {
+          "value": "Lopunnite",
+          "label": "Lopunnite"
+        },
+        {
+          "value": "Lucarionite",
+          "label": "Lucarionite"
+        },
+        {
+          "value": "Lucarionite Z",
+          "label": "Lucarionite Z"
+        },
+        {
+          "value": "Lucky Punch",
+          "label": "Lucky Punch"
+        },
+        {
+          "value": "Lum Berry",
+          "label": "Lum Berry"
+        },
+        {
+          "value": "Luminous Moss",
+          "label": "Luminous Moss"
+        },
+        {
+          "value": "Lustrous Globe",
+          "label": "Lustrous Globe"
+        },
+        {
+          "value": "Lustrous Orb",
+          "label": "Lustrous Orb"
+        },
+        {
+          "value": "Magnet",
+          "label": "Magnet"
+        },
+        {
+          "value": "Mago Berry",
+          "label": "Mago Berry"
+        },
+        {
+          "value": "Malamarite",
+          "label": "Malamarite"
+        },
+        {
+          "value": "Manectite",
+          "label": "Manectite"
+        },
+        {
+          "value": "Maranga Berry",
+          "label": "Maranga Berry"
+        },
+        {
+          "value": "Mawilite",
+          "label": "Mawilite"
+        },
+        {
+          "value": "Meadow Plate",
+          "label": "Meadow Plate"
+        },
+        {
+          "value": "Medichamite",
+          "label": "Medichamite"
+        },
+        {
+          "value": "Meganiumite",
+          "label": "Meganiumite"
+        },
+        {
+          "value": "Mental Herb",
+          "label": "Mental Herb"
+        },
+        {
+          "value": "Meowsticite",
+          "label": "Meowsticite"
+        },
+        {
+          "value": "Metagrossite",
+          "label": "Metagrossite"
+        },
+        {
+          "value": "Metal Coat",
+          "label": "Metal Coat"
+        },
+        {
+          "value": "Metal Powder",
+          "label": "Metal Powder"
+        },
+        {
+          "value": "Metronome",
+          "label": "Metronome"
+        },
+        {
+          "value": "Micle Berry",
+          "label": "Micle Berry"
+        },
+        {
+          "value": "Mind Plate",
+          "label": "Mind Plate"
+        },
+        {
+          "value": "Miracle Seed",
+          "label": "Miracle Seed"
+        },
+        {
+          "value": "Mirror Herb",
+          "label": "Mirror Herb"
+        },
+        {
+          "value": "Misty Seed",
+          "label": "Misty Seed"
+        },
+        {
+          "value": "Muscle Band",
+          "label": "Muscle Band"
+        },
+        {
+          "value": "Mystic Water",
+          "label": "Mystic Water"
+        },
+        {
+          "value": "Never-Melt Ice",
+          "label": "Never-Melt Ice"
+        },
+        {
+          "value": "Occa Berry",
+          "label": "Occa Berry"
+        },
+        {
+          "value": "Odd Incense",
+          "label": "Odd Incense"
+        },
+        {
+          "value": "Oran Berry",
+          "label": "Oran Berry"
+        },
+        {
+          "value": "Pass Orb",
+          "label": "Pass Orb"
+        },
+        {
+          "value": "Passho Berry",
+          "label": "Passho Berry"
+        },
+        {
+          "value": "Payapa Berry",
+          "label": "Payapa Berry"
+        },
+        {
+          "value": "Pecha Berry",
+          "label": "Pecha Berry"
+        },
+        {
+          "value": "Persim Berry",
+          "label": "Persim Berry"
+        },
+        {
+          "value": "Petaya Berry",
+          "label": "Petaya Berry"
+        },
+        {
+          "value": "Pidgeotite",
+          "label": "Pidgeotite"
+        },
+        {
+          "value": "Pink Nectar",
+          "label": "Pink Nectar"
+        },
+        {
+          "value": "Pinsirite",
+          "label": "Pinsirite"
+        },
+        {
+          "value": "Pixie Plate",
+          "label": "Pixie Plate"
+        },
+        {
+          "value": "Poison Barb",
+          "label": "Poison Barb"
+        },
+        {
+          "value": "Poison Memory",
+          "label": "Poison Memory"
+        },
+        {
+          "value": "Power Herb",
+          "label": "Power Herb"
+        },
+        {
+          "value": "Protective Pads",
+          "label": "Protective Pads"
+        },
+        {
+          "value": "Psychic Memory",
+          "label": "Psychic Memory"
+        },
+        {
+          "value": "Psychic Seed",
+          "label": "Psychic Seed"
+        },
+        {
+          "value": "Punching Glove",
+          "label": "Punching Glove"
+        },
+        {
+          "value": "Purple Nectar",
+          "label": "Purple Nectar"
+        },
+        {
+          "value": "Pyroarite",
+          "label": "Pyroarite"
+        },
+        {
+          "value": "Quick Claw",
+          "label": "Quick Claw"
+        },
+        {
+          "value": "Quick Powder",
+          "label": "Quick Powder"
+        },
+        {
+          "value": "Raichunite X",
+          "label": "Raichunite X"
+        },
+        {
+          "value": "Raichunite Y",
+          "label": "Raichunite Y"
+        },
+        {
+          "value": "Rawst Berry",
+          "label": "Rawst Berry"
+        },
+        {
+          "value": "Razor Claw",
+          "label": "Razor Claw"
+        },
+        {
+          "value": "Razor Fang",
+          "label": "Razor Fang"
+        },
+        {
+          "value": "Red Card",
+          "label": "Red Card"
+        },
+        {
+          "value": "Red Nectar",
+          "label": "Red Nectar"
+        },
+        {
+          "value": "Rindo Berry",
+          "label": "Rindo Berry"
+        },
+        {
+          "value": "Ring Target",
+          "label": "Ring Target"
+        },
+        {
+          "value": "Rock Incense",
+          "label": "Rock Incense"
+        },
+        {
+          "value": "Rock Memory",
+          "label": "Rock Memory"
+        },
+        {
+          "value": "Rocky Helmet",
+          "label": "Rocky Helmet"
+        },
+        {
+          "value": "Room Service",
+          "label": "Room Service"
+        },
+        {
+          "value": "Rose Incense",
+          "label": "Rose Incense"
+        },
+        {
+          "value": "Roseli Berry",
+          "label": "Roseli Berry"
+        },
+        {
+          "value": "Rusted Shield",
+          "label": "Rusted Shield"
+        },
+        {
+          "value": "Rusted Sword",
+          "label": "Rusted Sword"
+        },
+        {
+          "value": "Sablenite",
+          "label": "Sablenite"
+        },
+        {
+          "value": "Safety Goggles",
+          "label": "Safety Goggles"
+        },
+        {
+          "value": "Salac Berry",
+          "label": "Salac Berry"
+        },
+        {
+          "value": "Salamencite",
+          "label": "Salamencite"
+        },
+        {
+          "value": "Sceptilite",
+          "label": "Sceptilite"
+        },
+        {
+          "value": "Scizorite",
+          "label": "Scizorite"
+        },
+        {
+          "value": "Scolipite",
+          "label": "Scolipite"
+        },
+        {
+          "value": "Scope Lens",
+          "label": "Scope Lens"
+        },
+        {
+          "value": "Scovillainite",
+          "label": "Scovillainite"
+        },
+        {
+          "value": "Scraftinite",
+          "label": "Scraftinite"
+        },
+        {
+          "value": "Sea Incense",
+          "label": "Sea Incense"
+        },
+        {
+          "value": "Sharp Beak",
+          "label": "Sharp Beak"
+        },
+        {
+          "value": "Sharpedonite",
+          "label": "Sharpedonite"
+        },
+        {
+          "value": "Shed Shell",
+          "label": "Shed Shell"
+        },
+        {
+          "value": "Shell Bell",
+          "label": "Shell Bell"
+        },
+        {
+          "value": "Shock Drive",
+          "label": "Shock Drive"
+        },
+        {
+          "value": "Shuca Berry",
+          "label": "Shuca Berry"
+        },
+        {
+          "value": "Silk Scarf",
+          "label": "Silk Scarf"
+        },
+        {
+          "value": "Silver Powder",
+          "label": "Silver Powder"
+        },
+        {
+          "value": "Sitrus Berry",
+          "label": "Sitrus Berry"
+        },
+        {
+          "value": "Skarmorite",
+          "label": "Skarmorite"
+        },
+        {
+          "value": "Sky Plate",
+          "label": "Sky Plate"
+        },
+        {
+          "value": "Slowbronite",
+          "label": "Slowbronite"
+        },
+        {
+          "value": "Smoke Ball",
+          "label": "Smoke Ball"
+        },
+        {
+          "value": "Smooth Rock",
+          "label": "Smooth Rock"
+        },
+        {
+          "value": "Snowball",
+          "label": "Snowball"
+        },
+        {
+          "value": "Soft Sand",
+          "label": "Soft Sand"
+        },
+        {
+          "value": "Soul Dew",
+          "label": "Soul Dew"
+        },
+        {
+          "value": "Spell Tag",
+          "label": "Spell Tag"
+        },
+        {
+          "value": "Splash Plate",
+          "label": "Splash Plate"
+        },
+        {
+          "value": "Spooky Plate",
+          "label": "Spooky Plate"
+        },
+        {
+          "value": "Staraptite",
+          "label": "Staraptite"
+        },
+        {
+          "value": "Starf Berry",
+          "label": "Starf Berry"
+        },
+        {
+          "value": "Starminite",
+          "label": "Starminite"
+        },
+        {
+          "value": "Steel Memory",
+          "label": "Steel Memory"
+        },
+        {
+          "value": "Steelixite",
+          "label": "Steelixite"
+        },
+        {
+          "value": "Sticky Barb",
+          "label": "Sticky Barb"
+        },
+        {
+          "value": "Stone Plate",
+          "label": "Stone Plate"
+        },
+        {
+          "value": "Swampertite",
+          "label": "Swampertite"
+        },
+        {
+          "value": "Tanga Berry",
+          "label": "Tanga Berry"
+        },
+        {
+          "value": "Tatsugirinite",
+          "label": "Tatsugirinite"
+        },
+        {
+          "value": "Terrain Extender",
+          "label": "Terrain Extender"
+        },
+        {
+          "value": "Thick Club",
+          "label": "Thick Club"
+        },
+        {
+          "value": "Throat Spray",
+          "label": "Throat Spray"
+        },
+        {
+          "value": "Toxic Orb",
+          "label": "Toxic Orb"
+        },
+        {
+          "value": "Toxic Plate",
+          "label": "Toxic Plate"
+        },
+        {
+          "value": "Twisted Spoon",
+          "label": "Twisted Spoon"
+        },
+        {
+          "value": "Tyranitarite",
+          "label": "Tyranitarite"
+        },
+        {
+          "value": "Utility Umbrella",
+          "label": "Utility Umbrella"
+        },
+        {
+          "value": "Venusaurite",
+          "label": "Venusaurite"
+        },
+        {
+          "value": "Victreebelite",
+          "label": "Victreebelite"
+        },
+        {
+          "value": "Wacan Berry",
+          "label": "Wacan Berry"
+        },
+        {
+          "value": "Water Memory",
+          "label": "Water Memory"
+        },
+        {
+          "value": "Wave Incense",
+          "label": "Wave Incense"
+        },
+        {
+          "value": "Weakness Policy",
+          "label": "Weakness Policy"
+        },
+        {
+          "value": "Wellspring Mask",
+          "label": "Wellspring Mask"
+        },
+        {
+          "value": "White Herb",
+          "label": "White Herb"
+        },
+        {
+          "value": "Wide Lens",
+          "label": "Wide Lens"
+        },
+        {
+          "value": "Wiki Berry",
+          "label": "Wiki Berry"
+        },
+        {
+          "value": "Wise Glasses",
+          "label": "Wise Glasses"
+        },
+        {
+          "value": "Yache Berry",
+          "label": "Yache Berry"
+        },
+        {
+          "value": "Yellow Nectar",
+          "label": "Yellow Nectar"
+        },
+        {
+          "value": "Zap Plate",
+          "label": "Zap Plate"
+        },
+        {
+          "value": "Zoom Lens",
+          "label": "Zoom Lens"
+        }
+      ],
+      "attacker_item": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "None",
+              "label": "None"
+            }
+          ]
+        }
+      ],
+      "attacker_ability": [
+        {
+          "key": "legal_abilities",
+          "options": [
+            {
+              "value": "Blaze",
+              "label": "Blaze"
+            },
+            {
+              "value": "Intimidate",
+              "label": "Intimidate"
+            }
+          ]
+        }
+      ],
+      "attacker_ability_known": true,
+      "defender_item": [
+        {
+          "key": "common",
+          "options": [
+            {
+              "value": "None",
+              "label": "None"
+            }
+          ]
+        }
+      ],
+      "defender_ability": [
+        {
+          "key": "legal_abilities",
+          "options": [
+            {
+              "value": "Overgrow",
+              "label": "Overgrow"
+            },
+            {
+              "value": "Grassy Surge",
+              "label": "Grassy Surge"
+            }
+          ]
+        }
+      ],
+      "defender_ability_known": true
+    },
+    "pokepaste": {
+      "attacker": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz",
+      "defender": "Rillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature",
+      "both": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz\n\nRillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature"
+    },
+    "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow): 158-188 (76.3% - 90.8%) -- Guaranteed 2HKO",
+    "speed_benchmarks": {
+      "pokemon": [],
+      "percentiles": [
+        50,
+        75,
+        90,
+        100
+      ]
+    }
+  },
+  "browser_calls": [
+    {
+      "request": {
+        "name": "render_damage_calc",
+        "arguments": {
+          "attacker_name": "incineroar",
+          "defender_name": "rillaboom",
+          "move_name": "Flare Blitz",
+          "is_spread": false,
+          "critical_hit": false,
+          "helping_hand": false,
+          "screen": false,
+          "use_smogon_spreads": false,
+          "takeaway": "",
+          "lang": "en",
+          "apply_intimidate": true,
+          "intimidate_after_mega": false,
+          "canonical_inputs": true,
+          "attacker_nature": "Adamant",
+          "attacker_spread": "0/32/0/0/2/32 SP",
+          "attacker_item": "None",
+          "attacker_ability": "Blaze",
+          "defender_nature": "Impish",
+          "defender_spread": "32/0/32/0/2/0 SP",
+          "defender_item": "None",
+          "defender_ability": "Overgrow",
+          "defender_stage": 0
+        }
+      },
+      "response": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom\n\n**Attacker:** Incineroar [Fire/Dark] \u2014 Blaze \u2014 Adamant 0/32/0/0/2/32 SP\n**Defender:** Rillaboom [Grass] \u2014 Overgrow \u2014 Impish 32/0/32/0/2/0 SP (207 HP)\n**Move:** Flare Blitz (Fire, Physical, 120 BP)\n**Effectiveness:** Super effective (2x)\n**Regulation:** Champions Regulation MD; spreads are Stat Points (SP)\n**Takeaway:** Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).\n**Matchup:** Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow): 158-188 (76.3% - 90.8%) -- Guaranteed 2HKO\n**Pokepaste (Copy button):**\n```\nIncineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz\n\nRillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature\n```\nEditor options (moves, items, abilities, Speed targets) are in structuredContent.\n\nShown first: None\n\n| Toggles | Damage | % HP | KO |\n|---|---|---|---|\n| None | 158-188 | 76.3%-90.8% | Guaranteed 2HKO |\n| Reflect | 105-125 | 50.7%-60.3% | Guaranteed 2HKO |\n| HH | 236-282 | 114.0%-136.2% | Guaranteed OHKO |\n| HH + Reflect | 157-188 | 75.8%-90.8% | Guaranteed 2HKO |\n| Crit | 236-282 | 114.0%-136.2% | Guaranteed OHKO |\n| Crit + Reflect | 236-282 | 114.0%-136.2% | Guaranteed OHKO |\n| Crit + HH | 356-422 | 171.9%-203.8% | Guaranteed OHKO |\n| Crit + HH + Reflect | 356-422 | 171.9%-203.8% | Guaranteed OHKO |\n\n**Per toggle set:** 16 rolls, OHKO% / 2HKO%, HP left, damage, applied modifiers\n- None: Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom. Rolls 158 (76.3%), 162 (78.2%), 162 (78.2%), 164 (79.2%), 168 (81.1%), 168 (81.1%), 170 (82.1%), 170 (82.1%), 174 (84.0%), 176 (85.0%), 176 (85.0%), 180 (86.9%), 182 (87.9%), 182 (87.9%), 186 (89.8%), 188 (90.8%) (0.0% / 100.0%); HP left: 9.2%-23.7%; Damage: 76.3%-90.8%; applied modifiers: STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).\n- Reflect: Guaranteed 2HKO: Flare Blitz does 50.7%-60.3% to Rillaboom. Rolls 105 (50.7%), 108 (52.1%), 108 (52.1%), 109 (52.6%), 112 (54.1%), 112 (54.1%), 113 (54.5%), 113 (54.5%), 116 (56.0%), 117 (56.5%), 117 (56.5%), 120 (57.9%), 121 (58.4%), 121 (58.4%), 124 (59.9%), 125 (60.3%) (0.0% / 100.0%); HP left: 39.7%-49.3%; Damage: 50.7%-60.3%; applied modifiers: STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (50.7%-60.3%).\n- HH: Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom. Rolls 236 (114.0%), 240 (115.9%), 242 (116.9%), 246 (118.8%), 248 (119.8%), 252 (121.7%), 254 (122.7%), 258 (124.6%), 260 (125.6%), 264 (127.5%), 266 (128.5%), 270 (130.4%), 272 (131.4%), 276 (133.3%), 278 (134.2%), 282 (136.2%) (100.0% / 100.0%); HP left: 0.0%-0.0%; Damage: 114.0%-136.2% (overkill); applied modifiers: STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).\n- HH + Reflect: Guaranteed 2HKO: Flare Blitz does 75.8%-90.8% to Rillaboom. Rolls 157 (75.8%), 160 (77.2%), 161 (77.7%), 164 (79.2%), 165 (79.7%), 168 (81.1%), 169 (81.6%), 172 (83.0%), 173 (83.5%), 176 (85.0%), 177 (85.5%), 180 (86.9%), 181 (87.4%), 184 (88.8%), 185 (89.3%), 188 (90.8%) (0.0% / 100.0%); HP left: 9.2%-24.2%; Damage: 75.8%-90.8%; applied modifiers: STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (75.8%-90.8%).\n- Crit: Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom. Rolls 236 (114.0%), 240 (115.9%), 242 (116.9%), 246 (118.8%), 248 (119.8%), 252 (121.7%), 254 (122.7%), 258 (124.6%), 260 (125.6%), 264 (127.5%), 266 (128.5%), 270 (130.4%), 272 (131.4%), 276 (133.3%), 278 (134.2%), 282 (136.2%) (100.0% / 100.0%); HP left: 0.0%-0.0%; Damage: 114.0%-136.2% (overkill); applied modifiers: Critical (1.5x), STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).\n- Crit + Reflect: Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom. Rolls 236 (114.0%), 240 (115.9%), 242 (116.9%), 246 (118.8%), 248 (119.8%), 252 (121.7%), 254 (122.7%), 258 (124.6%), 260 (125.6%), 264 (127.5%), 266 (128.5%), 270 (130.4%), 272 (131.4%), 276 (133.3%), 278 (134.2%), 282 (136.2%) (100.0% / 100.0%); HP left: 0.0%-0.0%; Damage: 114.0%-136.2% (overkill); applied modifiers: Critical (1.5x), STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).\n- Crit + HH: Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom. Rolls 356 (171.9%), 362 (174.8%), 366 (176.8%), 372 (179.7%), 374 (180.6%), 378 (182.6%), 384 (185.5%), 386 (186.4%), 392 (189.3%), 396 (191.3%), 398 (192.2%), 404 (195.1%), 408 (197.1%), 414 (200.0%), 416 (200.9%), 422 (203.8%) (100.0% / 100.0%); HP left: 0.0%-0.0%; Damage: 171.9%-203.8% (overkill); applied modifiers: Critical (1.5x), STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%).\n- Crit + HH + Reflect: Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom. Rolls 356 (171.9%), 362 (174.8%), 366 (176.8%), 372 (179.7%), 374 (180.6%), 378 (182.6%), 384 (185.5%), 386 (186.4%), 392 (189.3%), 396 (191.3%), 398 (192.2%), 404 (195.1%), 408 (197.1%), 414 (200.0%), 416 (200.9%), 422 (203.8%) (100.0% / 100.0%); HP left: 0.0%-0.0%; Damage: 171.9%-203.8% (overkill); applied modifiers: Critical (1.5x), STAB (1.5x), Super Effective (2x); takeaway: Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%)."
+          }
+        ],
+        "structuredContent": {
+          "card": "damage_calc",
+          "lang": "en",
+          "headline": "Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom",
+          "attacker": {
+            "name": "incineroar",
+            "display": "incineroar",
+            "display_en": "Incineroar",
+            "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+            "sprite_urls": [
+              "https://play.pokemonshowdown.com/sprites/ani/incineroar.gif",
+              "https://play.pokemonshowdown.com/sprites/gen5/incineroar.png",
+              "https://play.pokemonshowdown.com/sprites/dex/incineroar.png"
+            ],
+            "types": [
+              "Fire",
+              "Dark"
+            ],
+            "nature": "Adamant",
+            "spread": "0/32/0/0/2/32 SP",
+            "item": null,
+            "ability": "Blaze",
+            "tera_type": null,
+            "labels": {
+              "item": null,
+              "ability": "Blaze",
+              "nature": "Adamant",
+              "tera_type": null,
+              "types": [
+                "Fire",
+                "Dark"
+              ]
+            },
+            "spread_unit": "SP",
+            "ability_legal": true
+          },
+          "defender": {
+            "name": "rillaboom",
+            "display": "rillaboom",
+            "display_en": "Rillaboom",
+            "sprite_url": "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+            "sprite_urls": [
+              "https://play.pokemonshowdown.com/sprites/ani/rillaboom.gif",
+              "https://play.pokemonshowdown.com/sprites/gen5/rillaboom.png",
+              "https://play.pokemonshowdown.com/sprites/dex/rillaboom.png"
+            ],
+            "types": [
+              "Grass"
+            ],
+            "nature": "Impish",
+            "spread": "32/0/32/0/2/0 SP",
+            "item": null,
+            "ability": "Overgrow",
+            "tera_type": null,
+            "labels": {
+              "item": null,
+              "ability": "Overgrow",
+              "nature": "Impish",
+              "tera_type": null,
+              "types": [
+                "Grass"
+              ]
+            },
+            "hp": 207,
+            "spread_unit": "SP",
+            "ability_legal": true
+          },
+          "move": {
+            "name": "Flare Blitz",
+            "display": "Flare Blitz",
+            "display_en": "Flare Blitz",
+            "type": "Fire",
+            "type_local": "Fire",
+            "category": "Physical",
+            "base_power": 120,
+            "is_spread": false,
+            "defending_stat": "Def"
+          },
+          "effectiveness": {
+            "multiplier": 2.0,
+            "label": "super effective",
+            "text": "Super effective (2x)"
+          },
+          "field": {
+            "weather": null,
+            "terrain": null
+          },
+          "screen_label": "Reflect",
+          "toggles": {
+            "crit": false,
+            "helping_hand": false,
+            "screen": false
+          },
+          "active_variant": "crit0_hh0_screen0",
+          "variants": [
+            {
+              "key": "crit0_hh0_screen0",
+              "label": "None",
+              "label_local": "None",
+              "crit": false,
+              "helping_hand": false,
+              "screen": false,
+              "rolls": [
+                158,
+                162,
+                162,
+                164,
+                168,
+                168,
+                170,
+                170,
+                174,
+                176,
+                176,
+                180,
+                182,
+                182,
+                186,
+                188
+              ],
+              "min_damage": 158,
+              "max_damage": 188,
+              "min_percent": 76.3,
+              "max_percent": 90.8,
+              "range_label": "76.3%-90.8%",
+              "ohko_chance": 0.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed 2HKO",
+              "ko_local": "Guaranteed 2HKO",
+              "headline": "Guaranteed 2HKO: Flare Blitz does 76.3%-90.8% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 9.2,
+              "hp_left_max_percent": 23.7,
+              "hp_left_label": "HP left: 9.2%-23.7%",
+              "damage_label": "Damage: 76.3%-90.8%",
+              "modifiers": [
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow): 158-188 (76.3% - 90.8%) -- Guaranteed 2HKO"
+            },
+            {
+              "key": "crit0_hh0_screen1",
+              "label": "Reflect",
+              "label_local": "Reflect",
+              "crit": false,
+              "helping_hand": false,
+              "screen": true,
+              "rolls": [
+                105,
+                108,
+                108,
+                109,
+                112,
+                112,
+                113,
+                113,
+                116,
+                117,
+                117,
+                120,
+                121,
+                121,
+                124,
+                125
+              ],
+              "min_damage": 105,
+              "max_damage": 125,
+              "min_percent": 50.7,
+              "max_percent": 60.3,
+              "range_label": "50.7%-60.3%",
+              "ohko_chance": 0.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed 2HKO",
+              "ko_local": "Guaranteed 2HKO",
+              "headline": "Guaranteed 2HKO: Flare Blitz does 50.7%-60.3% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 39.7,
+              "hp_left_max_percent": 49.3,
+              "hp_left_label": "HP left: 39.7%-49.3%",
+              "damage_label": "Damage: 50.7%-60.3%",
+              "modifiers": [
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (50.7%-60.3%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Reflect]: 105-125 (50.7% - 60.3%) -- Guaranteed 2HKO"
+            },
+            {
+              "key": "crit0_hh1_screen0",
+              "label": "HH",
+              "label_local": "Helping Hand",
+              "crit": false,
+              "helping_hand": true,
+              "screen": false,
+              "rolls": [
+                236,
+                240,
+                242,
+                246,
+                248,
+                252,
+                254,
+                258,
+                260,
+                264,
+                266,
+                270,
+                272,
+                276,
+                278,
+                282
+              ],
+              "min_damage": 236,
+              "max_damage": 282,
+              "min_percent": 114.0,
+              "max_percent": 136.2,
+              "range_label": "114.0%-136.2%",
+              "ohko_chance": 100.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed OHKO",
+              "ko_local": "Guaranteed OHKO",
+              "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 0.0,
+              "hp_left_max_percent": 0.0,
+              "hp_left_label": "HP left: 0.0%-0.0%",
+              "damage_label": "Damage: 114.0%-136.2% (overkill)",
+              "modifiers": [
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Helping Hand]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+            },
+            {
+              "key": "crit0_hh1_screen1",
+              "label": "HH + Reflect",
+              "label_local": "Helping Hand + Reflect",
+              "crit": false,
+              "helping_hand": true,
+              "screen": true,
+              "rolls": [
+                157,
+                160,
+                161,
+                164,
+                165,
+                168,
+                169,
+                172,
+                173,
+                176,
+                177,
+                180,
+                181,
+                184,
+                185,
+                188
+              ],
+              "min_damage": 157,
+              "max_damage": 188,
+              "min_percent": 75.8,
+              "max_percent": 90.8,
+              "range_label": "75.8%-90.8%",
+              "ohko_chance": 0.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed 2HKO",
+              "ko_local": "Guaranteed 2HKO",
+              "headline": "Guaranteed 2HKO: Flare Blitz does 75.8%-90.8% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 9.2,
+              "hp_left_max_percent": 24.2,
+              "hp_left_label": "HP left: 9.2%-24.2%",
+              "damage_label": "Damage: 75.8%-90.8%",
+              "modifiers": [
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (75.8%-90.8%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [Helping Hand, Reflect]: 157-188 (75.8% - 90.8%) -- Guaranteed 2HKO"
+            },
+            {
+              "key": "crit1_hh0_screen0",
+              "label": "Crit",
+              "label_local": "Crit",
+              "crit": true,
+              "helping_hand": false,
+              "screen": false,
+              "rolls": [
+                236,
+                240,
+                242,
+                246,
+                248,
+                252,
+                254,
+                258,
+                260,
+                264,
+                266,
+                270,
+                272,
+                276,
+                278,
+                282
+              ],
+              "min_damage": 236,
+              "max_damage": 282,
+              "min_percent": 114.0,
+              "max_percent": 136.2,
+              "range_label": "114.0%-136.2%",
+              "ohko_chance": 100.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed OHKO",
+              "ko_local": "Guaranteed OHKO",
+              "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 0.0,
+              "hp_left_max_percent": 0.0,
+              "hp_left_label": "HP left: 0.0%-0.0%",
+              "damage_label": "Damage: 114.0%-136.2% (overkill)",
+              "modifiers": [
+                "Critical (1.5x)",
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+            },
+            {
+              "key": "crit1_hh0_screen1",
+              "label": "Crit + Reflect",
+              "label_local": "Crit + Reflect",
+              "crit": true,
+              "helping_hand": false,
+              "screen": true,
+              "rolls": [
+                236,
+                240,
+                242,
+                246,
+                248,
+                252,
+                254,
+                258,
+                260,
+                264,
+                266,
+                270,
+                272,
+                276,
+                278,
+                282
+              ],
+              "min_damage": 236,
+              "max_damage": 282,
+              "min_percent": 114.0,
+              "max_percent": 136.2,
+              "range_label": "114.0%-136.2%",
+              "ohko_chance": 100.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed OHKO",
+              "ko_local": "Guaranteed OHKO",
+              "headline": "Guaranteed OHKO: Flare Blitz does 114.0%-136.2% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 0.0,
+              "hp_left_max_percent": 0.0,
+              "hp_left_label": "HP left: 0.0%-0.0%",
+              "damage_label": "Damage: 114.0%-136.2% (overkill)",
+              "modifiers": [
+                "Critical (1.5x)",
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (114.0%-136.2%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Reflect]: 236-282 (114.0% - 136.2%) -- Guaranteed OHKO"
+            },
+            {
+              "key": "crit1_hh1_screen0",
+              "label": "Crit + HH",
+              "label_local": "Crit + Helping Hand",
+              "crit": true,
+              "helping_hand": true,
+              "screen": false,
+              "rolls": [
+                356,
+                362,
+                366,
+                372,
+                374,
+                378,
+                384,
+                386,
+                392,
+                396,
+                398,
+                404,
+                408,
+                414,
+                416,
+                422
+              ],
+              "min_damage": 356,
+              "max_damage": 422,
+              "min_percent": 171.9,
+              "max_percent": 203.8,
+              "range_label": "171.9%-203.8%",
+              "ohko_chance": 100.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed OHKO",
+              "ko_local": "Guaranteed OHKO",
+              "headline": "Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 0.0,
+              "hp_left_max_percent": 0.0,
+              "hp_left_label": "HP left: 0.0%-0.0%",
+              "damage_label": "Damage: 171.9%-203.8% (overkill)",
+              "modifiers": [
+                "Critical (1.5x)",
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Helping Hand]: 356-422 (171.9% - 203.8%) -- Guaranteed OHKO"
+            },
+            {
+              "key": "crit1_hh1_screen1",
+              "label": "Crit + HH + Reflect",
+              "label_local": "Crit + Helping Hand + Reflect",
+              "crit": true,
+              "helping_hand": true,
+              "screen": true,
+              "rolls": [
+                356,
+                362,
+                366,
+                372,
+                374,
+                378,
+                384,
+                386,
+                392,
+                396,
+                398,
+                404,
+                408,
+                414,
+                416,
+                422
+              ],
+              "min_damage": 356,
+              "max_damage": 422,
+              "min_percent": 171.9,
+              "max_percent": 203.8,
+              "range_label": "171.9%-203.8%",
+              "ohko_chance": 100.0,
+              "two_hko_chance": 100.0,
+              "ko_label": "Guaranteed OHKO",
+              "ko_local": "Guaranteed OHKO",
+              "headline": "Guaranteed OHKO: Flare Blitz does 171.9%-203.8% to Rillaboom",
+              "headline_local": null,
+              "hp_left_min_percent": 0.0,
+              "hp_left_max_percent": 0.0,
+              "hp_left_label": "HP left: 0.0%-0.0%",
+              "damage_label": "Damage: 171.9%-203.8% (overkill)",
+              "modifiers": [
+                "Critical (1.5x)",
+                "STAB (1.5x)",
+                "Super Effective (2x)"
+              ],
+              "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed OHKO (171.9%-203.8%).",
+              "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow) [crit, Helping Hand, Reflect]: 356-422 (171.9% - 203.8%) -- Guaranteed OHKO"
+            }
+          ],
+          "takeaway": "Flare Blitz is super effective (2x) against Rillaboom: Guaranteed 2HKO (76.3%-90.8%).",
+          "takeaway_source": "server",
+          "showdown_paste": {
+            "attacker": "Incineroar\nAbility: Blaze\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature",
+            "defender": "Rillaboom\nAbility: Overgrow\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature"
+          },
+          "data_source": null,
+          "intimidate": null,
+          "spread_unit": "SP",
+          "regulation": {
+            "code": "reg_md_champs",
+            "name": "Champions Regulation MD",
+            "format_system": "champions"
+          },
+          "inputs": {
+            "attacker_name": "incineroar",
+            "defender_name": "rillaboom",
+            "move_name": "Flare Blitz",
+            "attacker_nature": "Adamant",
+            "attacker_spread": "0/32/0/0/2/32 SP",
+            "attacker_item": null,
+            "attacker_ability": "Blaze",
+            "attacker_tera_type": null,
+            "defender_nature": "Impish",
+            "defender_spread": "32/0/32/0/2/0 SP",
+            "defender_item": null,
+            "defender_ability": "Overgrow",
+            "defender_tera_type": null,
+            "weather": null,
+            "terrain": null,
+            "is_spread": false,
+            "attacker_stage": null,
+            "apply_intimidate": true,
+            "intimidate_after_mega": false,
+            "canonical_inputs": true,
+            "defender_stage": 0,
+            "critical_hit": false,
+            "helping_hand": false,
+            "screen": false,
+            "use_smogon_spreads": false,
+            "lang": "en"
+          },
+          "spread_caps": {
+            "unit": "SP",
+            "per_stat": 32,
+            "total": 66
+          },
+          "tera_allowed": false,
+          "natures": [
+            {
+              "name": "Hardy",
+              "plus": null,
+              "minus": null
+            },
+            {
+              "name": "Docile",
+              "plus": null,
+              "minus": null
+            },
+            {
+              "name": "Serious",
+              "plus": null,
+              "minus": null
+            },
+            {
+              "name": "Bashful",
+              "plus": null,
+              "minus": null
+            },
+            {
+              "name": "Quirky",
+              "plus": null,
+              "minus": null
+            },
+            {
+              "name": "Lonely",
+              "plus": "Atk",
+              "minus": "Def"
+            },
+            {
+              "name": "Brave",
+              "plus": "Atk",
+              "minus": "Spe"
+            },
+            {
+              "name": "Adamant",
+              "plus": "Atk",
+              "minus": "SpA"
+            },
+            {
+              "name": "Naughty",
+              "plus": "Atk",
+              "minus": "SpD"
+            },
+            {
+              "name": "Bold",
+              "plus": "Def",
+              "minus": "Atk"
+            },
+            {
+              "name": "Relaxed",
+              "plus": "Def",
+              "minus": "Spe"
+            },
+            {
+              "name": "Impish",
+              "plus": "Def",
+              "minus": "SpA"
+            },
+            {
+              "name": "Lax",
+              "plus": "Def",
+              "minus": "SpD"
+            },
+            {
+              "name": "Modest",
+              "plus": "SpA",
+              "minus": "Atk"
+            },
+            {
+              "name": "Mild",
+              "plus": "SpA",
+              "minus": "Def"
+            },
+            {
+              "name": "Quiet",
+              "plus": "SpA",
+              "minus": "Spe"
+            },
+            {
+              "name": "Rash",
+              "plus": "SpA",
+              "minus": "SpD"
+            },
+            {
+              "name": "Calm",
+              "plus": "SpD",
+              "minus": "Atk"
+            },
+            {
+              "name": "Gentle",
+              "plus": "SpD",
+              "minus": "Def"
+            },
+            {
+              "name": "Sassy",
+              "plus": "SpD",
+              "minus": "Spe"
+            },
+            {
+              "name": "Careful",
+              "plus": "SpD",
+              "minus": "SpA"
+            },
+            {
+              "name": "Timid",
+              "plus": "Spe",
+              "minus": "Atk"
+            },
+            {
+              "name": "Hasty",
+              "plus": "Spe",
+              "minus": "Def"
+            },
+            {
+              "name": "Jolly",
+              "plus": "Spe",
+              "minus": "SpA"
+            },
+            {
+              "name": "Naive",
+              "plus": "Spe",
+              "minus": "SpD"
+            }
+          ],
+          "move_options": [
+            "Flare Blitz"
+          ],
+          "item_options": {
+            "attacker": [
+              "Choice Scarf",
+              "Choice Band",
+              "Choice Specs",
+              "Life Orb",
+              "Focus Sash",
+              "Sitrus Berry",
+              "Assault Vest",
+              "Leftovers",
+              "Safety Goggles",
+              "Covert Cloak",
+              "Clear Amulet",
+              "Booster Energy",
+              "Expert Belt",
+              "Rocky Helmet",
+              "Weakness Policy",
+              "Mirror Herb",
+              "Light Clay",
+              "Mystic Water",
+              "Charcoal",
+              "Miracle Seed",
+              "Magnet",
+              "Never-Melt Ice",
+              "Black Belt",
+              "Poison Barb",
+              "Soft Sand",
+              "Sharp Beak",
+              "Twisted Spoon",
+              "Silver Powder",
+              "Hard Stone",
+              "Spell Tag",
+              "Dragon Fang",
+              "Black Glasses",
+              "Metal Coat",
+              "Silk Scarf",
+              "Fairy Feather"
+            ],
+            "defender": [
+              "Choice Scarf",
+              "Choice Band",
+              "Choice Specs",
+              "Life Orb",
+              "Focus Sash",
+              "Sitrus Berry",
+              "Assault Vest",
+              "Leftovers",
+              "Safety Goggles",
+              "Covert Cloak",
+              "Clear Amulet",
+              "Booster Energy",
+              "Expert Belt",
+              "Rocky Helmet",
+              "Weakness Policy",
+              "Mirror Herb",
+              "Light Clay",
+              "Mystic Water",
+              "Charcoal",
+              "Miracle Seed",
+              "Magnet",
+              "Never-Melt Ice",
+              "Black Belt",
+              "Poison Barb",
+              "Soft Sand",
+              "Sharp Beak",
+              "Twisted Spoon",
+              "Silver Powder",
+              "Hard Stone",
+              "Spell Tag",
+              "Dragon Fang",
+              "Black Glasses",
+              "Metal Coat",
+              "Silk Scarf",
+              "Fairy Feather"
+            ]
+          },
+          "ability_options": {
+            "attacker": [
+              "Blaze",
+              "Intimidate"
+            ],
+            "defender": [
+              "Overgrow",
+              "Grassy Surge"
+            ]
+          },
+          "pickers": {
+            "move": [
+              {
+                "key": "common",
+                "options": [
+                  {
+                    "value": "Flare Blitz",
+                    "label": "Flare Blitz"
+                  }
+                ]
+              },
+              {
+                "key": "all_moves",
+                "options": []
+              }
+            ],
+            "items_all": [
+              {
+                "value": "Ability Shield",
+                "label": "Ability Shield"
+              },
+              {
+                "value": "Abomasite",
+                "label": "Abomasite"
+              },
+              {
+                "value": "Absolite",
+                "label": "Absolite"
+              },
+              {
+                "value": "Absolite Z",
+                "label": "Absolite Z"
+              },
+              {
+                "value": "Absorb Bulb",
+                "label": "Absorb Bulb"
+              },
+              {
+                "value": "Adamant Crystal",
+                "label": "Adamant Crystal"
+              },
+              {
+                "value": "Adamant Orb",
+                "label": "Adamant Orb"
+              },
+              {
+                "value": "Adrenaline Orb",
+                "label": "Adrenaline Orb"
+              },
+              {
+                "value": "Aerodactylite",
+                "label": "Aerodactylite"
+              },
+              {
+                "value": "Aggronite",
+                "label": "Aggronite"
+              },
+              {
+                "value": "Aguav Berry",
+                "label": "Aguav Berry"
+              },
+              {
+                "value": "Air Balloon",
+                "label": "Air Balloon"
+              },
+              {
+                "value": "Alakazite",
+                "label": "Alakazite"
+              },
+              {
+                "value": "Altarianite",
+                "label": "Altarianite"
+              },
+              {
+                "value": "Ampharosite",
+                "label": "Ampharosite"
+              },
+              {
+                "value": "Apicot Berry",
+                "label": "Apicot Berry"
+              },
+              {
+                "value": "Aspear Berry",
+                "label": "Aspear Berry"
+              },
+              {
+                "value": "Assault Vest",
+                "label": "Assault Vest"
+              },
+              {
+                "value": "Audinite",
+                "label": "Audinite"
+              },
+              {
+                "value": "Babiri Berry",
+                "label": "Babiri Berry"
+              },
+              {
+                "value": "Banettite",
+                "label": "Banettite"
+              },
+              {
+                "value": "Barbaracite",
+                "label": "Barbaracite"
+              },
+              {
+                "value": "Baxcalibrite",
+                "label": "Baxcalibrite"
+              },
+              {
+                "value": "Beedrillite",
+                "label": "Beedrillite"
+              },
+              {
+                "value": "Big Root",
+                "label": "Big Root"
+              },
+              {
+                "value": "Binding Band",
+                "label": "Binding Band"
+              },
+              {
+                "value": "Black Belt",
+                "label": "Black Belt"
+              },
+              {
+                "value": "Black Glasses",
+                "label": "Black Glasses"
+              },
+              {
+                "value": "Black Sludge",
+                "label": "Black Sludge"
+              },
+              {
+                "value": "Blank Plate",
+                "label": "Blank Plate"
+              },
+              {
+                "value": "Blastoisinite",
+                "label": "Blastoisinite"
+              },
+              {
+                "value": "Blazikenite",
+                "label": "Blazikenite"
+              },
+              {
+                "value": "Blunder Policy",
+                "label": "Blunder Policy"
+              },
+              {
+                "value": "Booster Energy",
+                "label": "Booster Energy"
+              },
+              {
+                "value": "Bright Powder",
+                "label": "Bright Powder"
+              },
+              {
+                "value": "Bug Memory",
+                "label": "Bug Memory"
+              },
+              {
+                "value": "Burn Drive",
+                "label": "Burn Drive"
+              },
+              {
+                "value": "Cameruptite",
+                "label": "Cameruptite"
+              },
+              {
+                "value": "Cell Battery",
+                "label": "Cell Battery"
+              },
+              {
+                "value": "Chandelurite",
+                "label": "Chandelurite"
+              },
+              {
+                "value": "Charcoal",
+                "label": "Charcoal"
+              },
+              {
+                "value": "Charizardite X",
+                "label": "Charizardite X"
+              },
+              {
+                "value": "Charizardite Y",
+                "label": "Charizardite Y"
+              },
+              {
+                "value": "Charti Berry",
+                "label": "Charti Berry"
+              },
+              {
+                "value": "Cheri Berry",
+                "label": "Cheri Berry"
+              },
+              {
+                "value": "Chesnaughtite",
+                "label": "Chesnaughtite"
+              },
+              {
+                "value": "Chesto Berry",
+                "label": "Chesto Berry"
+              },
+              {
+                "value": "Chilan Berry",
+                "label": "Chilan Berry"
+              },
+              {
+                "value": "Chill Drive",
+                "label": "Chill Drive"
+              },
+              {
+                "value": "Chimechite",
+                "label": "Chimechite"
+              },
+              {
+                "value": "Choice Band",
+                "label": "Choice Band"
+              },
+              {
+                "value": "Choice Scarf",
+                "label": "Choice Scarf"
+              },
+              {
+                "value": "Choice Specs",
+                "label": "Choice Specs"
+              },
+              {
+                "value": "Chople Berry",
+                "label": "Chople Berry"
+              },
+              {
+                "value": "Clear Amulet",
+                "label": "Clear Amulet"
+              },
+              {
+                "value": "Clefablite",
+                "label": "Clefablite"
+              },
+              {
+                "value": "Coba Berry",
+                "label": "Coba Berry"
+              },
+              {
+                "value": "Colbur Berry",
+                "label": "Colbur Berry"
+              },
+              {
+                "value": "Cornerstone Mask",
+                "label": "Cornerstone Mask"
+              },
+              {
+                "value": "Covert Cloak",
+                "label": "Covert Cloak"
+              },
+              {
+                "value": "Crabominite",
+                "label": "Crabominite"
+              },
+              {
+                "value": "Custap Berry",
+                "label": "Custap Berry"
+              },
+              {
+                "value": "Damp Rock",
+                "label": "Damp Rock"
+              },
+              {
+                "value": "Dark Memory",
+                "label": "Dark Memory"
+              },
+              {
+                "value": "Deep Sea Scale",
+                "label": "Deep Sea Scale"
+              },
+              {
+                "value": "Deep Sea Tooth",
+                "label": "Deep Sea Tooth"
+              },
+              {
+                "value": "Delphoxite",
+                "label": "Delphoxite"
+              },
+              {
+                "value": "Destiny Knot",
+                "label": "Destiny Knot"
+              },
+              {
+                "value": "Douse Drive",
+                "label": "Douse Drive"
+              },
+              {
+                "value": "Draco Plate",
+                "label": "Draco Plate"
+              },
+              {
+                "value": "Dragalgite",
+                "label": "Dragalgite"
+              },
+              {
+                "value": "Dragon Fang",
+                "label": "Dragon Fang"
+              },
+              {
+                "value": "Dragon Memory",
+                "label": "Dragon Memory"
+              },
+              {
+                "value": "Dragoninite",
+                "label": "Dragoninite"
+              },
+              {
+                "value": "Drampanite",
+                "label": "Drampanite"
+              },
+              {
+                "value": "Dread Plate",
+                "label": "Dread Plate"
+              },
+              {
+                "value": "Earth Plate",
+                "label": "Earth Plate"
+              },
+              {
+                "value": "Eelektrossite",
+                "label": "Eelektrossite"
+              },
+              {
+                "value": "Eject Button",
+                "label": "Eject Button"
+              },
+              {
+                "value": "Eject Pack",
+                "label": "Eject Pack"
+              },
+              {
+                "value": "Electric Memory",
+                "label": "Electric Memory"
+              },
+              {
+                "value": "Electric Seed",
+                "label": "Electric Seed"
+              },
+              {
+                "value": "Emboarite",
+                "label": "Emboarite"
+              },
+              {
+                "value": "Eviolite",
+                "label": "Eviolite"
+              },
+              {
+                "value": "Excadrite",
+                "label": "Excadrite"
+              },
+              {
+                "value": "Expert Belt",
+                "label": "Expert Belt"
+              },
+              {
+                "value": "Fairy Feather",
+                "label": "Fairy Feather"
+              },
+              {
+                "value": "Fairy Memory",
+                "label": "Fairy Memory"
+              },
+              {
+                "value": "Falinksite",
+                "label": "Falinksite"
+              },
+              {
+                "value": "Feraligite",
+                "label": "Feraligite"
+              },
+              {
+                "value": "Fighting Memory",
+                "label": "Fighting Memory"
+              },
+              {
+                "value": "Figy Berry",
+                "label": "Figy Berry"
+              },
+              {
+                "value": "Fire Memory",
+                "label": "Fire Memory"
+              },
+              {
+                "value": "Fist Plate",
+                "label": "Fist Plate"
+              },
+              {
+                "value": "Flame Orb",
+                "label": "Flame Orb"
+              },
+              {
+                "value": "Flame Plate",
+                "label": "Flame Plate"
+              },
+              {
+                "value": "Float Stone",
+                "label": "Float Stone"
+              },
+              {
+                "value": "Floettite",
+                "label": "Floettite"
+              },
+              {
+                "value": "Flying Memory",
+                "label": "Flying Memory"
+              },
+              {
+                "value": "Focus Band",
+                "label": "Focus Band"
+              },
+              {
+                "value": "Focus Sash",
+                "label": "Focus Sash"
+              },
+              {
+                "value": "Froslassite",
+                "label": "Froslassite"
+              },
+              {
+                "value": "Full Incense",
+                "label": "Full Incense"
+              },
+              {
+                "value": "Galladite",
+                "label": "Galladite"
+              },
+              {
+                "value": "Ganlon Berry",
+                "label": "Ganlon Berry"
+              },
+              {
+                "value": "Garchompite",
+                "label": "Garchompite"
+              },
+              {
+                "value": "Garchompite Z",
+                "label": "Garchompite Z"
+              },
+              {
+                "value": "Gardevoirite",
+                "label": "Gardevoirite"
+              },
+              {
+                "value": "Gengarite",
+                "label": "Gengarite"
+              },
+              {
+                "value": "Ghost Memory",
+                "label": "Ghost Memory"
+              },
+              {
+                "value": "Glalitite",
+                "label": "Glalitite"
+              },
+              {
+                "value": "Glimmoranite",
+                "label": "Glimmoranite"
+              },
+              {
+                "value": "Golisopite",
+                "label": "Golisopite"
+              },
+              {
+                "value": "Golurkite",
+                "label": "Golurkite"
+              },
+              {
+                "value": "Grass Memory",
+                "label": "Grass Memory"
+              },
+              {
+                "value": "Grassy Seed",
+                "label": "Grassy Seed"
+              },
+              {
+                "value": "Greninjite",
+                "label": "Greninjite"
+              },
+              {
+                "value": "Grip Claw",
+                "label": "Grip Claw"
+              },
+              {
+                "value": "Griseous Core",
+                "label": "Griseous Core"
+              },
+              {
+                "value": "Griseous Orb",
+                "label": "Griseous Orb"
+              },
+              {
+                "value": "Ground Memory",
+                "label": "Ground Memory"
+              },
+              {
+                "value": "Gyaradosite",
+                "label": "Gyaradosite"
+              },
+              {
+                "value": "Haban Berry",
+                "label": "Haban Berry"
+              },
+              {
+                "value": "Hard Stone",
+                "label": "Hard Stone"
+              },
+              {
+                "value": "Hawluchanite",
+                "label": "Hawluchanite"
+              },
+              {
+                "value": "Hearthflame Mask",
+                "label": "Hearthflame Mask"
+              },
+              {
+                "value": "Heat Rock",
+                "label": "Heat Rock"
+              },
+              {
+                "value": "Heatranite",
+                "label": "Heatranite"
+              },
+              {
+                "value": "Heavy-Duty Boots",
+                "label": "Heavy-Duty Boots"
+              },
+              {
+                "value": "Heracronite",
+                "label": "Heracronite"
+              },
+              {
+                "value": "Houndoominite",
+                "label": "Houndoominite"
+              },
+              {
+                "value": "Iapapa Berry",
+                "label": "Iapapa Berry"
+              },
+              {
+                "value": "Ice Memory",
+                "label": "Ice Memory"
+              },
+              {
+                "value": "Icicle Plate",
+                "label": "Icicle Plate"
+              },
+              {
+                "value": "Icy Rock",
+                "label": "Icy Rock"
+              },
+              {
+                "value": "Insect Plate",
+                "label": "Insect Plate"
+              },
+              {
+                "value": "Iron Ball",
+                "label": "Iron Ball"
+              },
+              {
+                "value": "Iron Plate",
+                "label": "Iron Plate"
+              },
+              {
+                "value": "Kangaskhanite",
+                "label": "Kangaskhanite"
+              },
+              {
+                "value": "Kasib Berry",
+                "label": "Kasib Berry"
+              },
+              {
+                "value": "Kebia Berry",
+                "label": "Kebia Berry"
+              },
+              {
+                "value": "Kee Berry",
+                "label": "Kee Berry"
+              },
+              {
+                "value": "King\u2019s Rock",
+                "label": "King\u2019s Rock"
+              },
+              {
+                "value": "Lagging Tail",
+                "label": "Lagging Tail"
+              },
+              {
+                "value": "Lansat Berry",
+                "label": "Lansat Berry"
+              },
+              {
+                "value": "Latiasite",
+                "label": "Latiasite"
+              },
+              {
+                "value": "Latiosite",
+                "label": "Latiosite"
+              },
+              {
+                "value": "Lax Incense",
+                "label": "Lax Incense"
+              },
+              {
+                "value": "Leek",
+                "label": "Leek"
+              },
+              {
+                "value": "Leftovers",
+                "label": "Leftovers"
+              },
+              {
+                "value": "Legend Plate",
+                "label": "Legend Plate"
+              },
+              {
+                "value": "Leppa Berry",
+                "label": "Leppa Berry"
+              },
+              {
+                "value": "Liechi Berry",
+                "label": "Liechi Berry"
+              },
+              {
+                "value": "Life Orb",
+                "label": "Life Orb"
+              },
+              {
+                "value": "Light Ball",
+                "label": "Light Ball"
+              },
+              {
+                "value": "Light Clay",
+                "label": "Light Clay"
+              },
+              {
+                "value": "Loaded Dice",
+                "label": "Loaded Dice"
+              },
+              {
+                "value": "Lopunnite",
+                "label": "Lopunnite"
+              },
+              {
+                "value": "Lucarionite",
+                "label": "Lucarionite"
+              },
+              {
+                "value": "Lucarionite Z",
+                "label": "Lucarionite Z"
+              },
+              {
+                "value": "Lucky Punch",
+                "label": "Lucky Punch"
+              },
+              {
+                "value": "Lum Berry",
+                "label": "Lum Berry"
+              },
+              {
+                "value": "Luminous Moss",
+                "label": "Luminous Moss"
+              },
+              {
+                "value": "Lustrous Globe",
+                "label": "Lustrous Globe"
+              },
+              {
+                "value": "Lustrous Orb",
+                "label": "Lustrous Orb"
+              },
+              {
+                "value": "Magnet",
+                "label": "Magnet"
+              },
+              {
+                "value": "Mago Berry",
+                "label": "Mago Berry"
+              },
+              {
+                "value": "Malamarite",
+                "label": "Malamarite"
+              },
+              {
+                "value": "Manectite",
+                "label": "Manectite"
+              },
+              {
+                "value": "Maranga Berry",
+                "label": "Maranga Berry"
+              },
+              {
+                "value": "Mawilite",
+                "label": "Mawilite"
+              },
+              {
+                "value": "Meadow Plate",
+                "label": "Meadow Plate"
+              },
+              {
+                "value": "Medichamite",
+                "label": "Medichamite"
+              },
+              {
+                "value": "Meganiumite",
+                "label": "Meganiumite"
+              },
+              {
+                "value": "Mental Herb",
+                "label": "Mental Herb"
+              },
+              {
+                "value": "Meowsticite",
+                "label": "Meowsticite"
+              },
+              {
+                "value": "Metagrossite",
+                "label": "Metagrossite"
+              },
+              {
+                "value": "Metal Coat",
+                "label": "Metal Coat"
+              },
+              {
+                "value": "Metal Powder",
+                "label": "Metal Powder"
+              },
+              {
+                "value": "Metronome",
+                "label": "Metronome"
+              },
+              {
+                "value": "Micle Berry",
+                "label": "Micle Berry"
+              },
+              {
+                "value": "Mind Plate",
+                "label": "Mind Plate"
+              },
+              {
+                "value": "Miracle Seed",
+                "label": "Miracle Seed"
+              },
+              {
+                "value": "Mirror Herb",
+                "label": "Mirror Herb"
+              },
+              {
+                "value": "Misty Seed",
+                "label": "Misty Seed"
+              },
+              {
+                "value": "Muscle Band",
+                "label": "Muscle Band"
+              },
+              {
+                "value": "Mystic Water",
+                "label": "Mystic Water"
+              },
+              {
+                "value": "Never-Melt Ice",
+                "label": "Never-Melt Ice"
+              },
+              {
+                "value": "Occa Berry",
+                "label": "Occa Berry"
+              },
+              {
+                "value": "Odd Incense",
+                "label": "Odd Incense"
+              },
+              {
+                "value": "Oran Berry",
+                "label": "Oran Berry"
+              },
+              {
+                "value": "Pass Orb",
+                "label": "Pass Orb"
+              },
+              {
+                "value": "Passho Berry",
+                "label": "Passho Berry"
+              },
+              {
+                "value": "Payapa Berry",
+                "label": "Payapa Berry"
+              },
+              {
+                "value": "Pecha Berry",
+                "label": "Pecha Berry"
+              },
+              {
+                "value": "Persim Berry",
+                "label": "Persim Berry"
+              },
+              {
+                "value": "Petaya Berry",
+                "label": "Petaya Berry"
+              },
+              {
+                "value": "Pidgeotite",
+                "label": "Pidgeotite"
+              },
+              {
+                "value": "Pink Nectar",
+                "label": "Pink Nectar"
+              },
+              {
+                "value": "Pinsirite",
+                "label": "Pinsirite"
+              },
+              {
+                "value": "Pixie Plate",
+                "label": "Pixie Plate"
+              },
+              {
+                "value": "Poison Barb",
+                "label": "Poison Barb"
+              },
+              {
+                "value": "Poison Memory",
+                "label": "Poison Memory"
+              },
+              {
+                "value": "Power Herb",
+                "label": "Power Herb"
+              },
+              {
+                "value": "Protective Pads",
+                "label": "Protective Pads"
+              },
+              {
+                "value": "Psychic Memory",
+                "label": "Psychic Memory"
+              },
+              {
+                "value": "Psychic Seed",
+                "label": "Psychic Seed"
+              },
+              {
+                "value": "Punching Glove",
+                "label": "Punching Glove"
+              },
+              {
+                "value": "Purple Nectar",
+                "label": "Purple Nectar"
+              },
+              {
+                "value": "Pyroarite",
+                "label": "Pyroarite"
+              },
+              {
+                "value": "Quick Claw",
+                "label": "Quick Claw"
+              },
+              {
+                "value": "Quick Powder",
+                "label": "Quick Powder"
+              },
+              {
+                "value": "Raichunite X",
+                "label": "Raichunite X"
+              },
+              {
+                "value": "Raichunite Y",
+                "label": "Raichunite Y"
+              },
+              {
+                "value": "Rawst Berry",
+                "label": "Rawst Berry"
+              },
+              {
+                "value": "Razor Claw",
+                "label": "Razor Claw"
+              },
+              {
+                "value": "Razor Fang",
+                "label": "Razor Fang"
+              },
+              {
+                "value": "Red Card",
+                "label": "Red Card"
+              },
+              {
+                "value": "Red Nectar",
+                "label": "Red Nectar"
+              },
+              {
+                "value": "Rindo Berry",
+                "label": "Rindo Berry"
+              },
+              {
+                "value": "Ring Target",
+                "label": "Ring Target"
+              },
+              {
+                "value": "Rock Incense",
+                "label": "Rock Incense"
+              },
+              {
+                "value": "Rock Memory",
+                "label": "Rock Memory"
+              },
+              {
+                "value": "Rocky Helmet",
+                "label": "Rocky Helmet"
+              },
+              {
+                "value": "Room Service",
+                "label": "Room Service"
+              },
+              {
+                "value": "Rose Incense",
+                "label": "Rose Incense"
+              },
+              {
+                "value": "Roseli Berry",
+                "label": "Roseli Berry"
+              },
+              {
+                "value": "Rusted Shield",
+                "label": "Rusted Shield"
+              },
+              {
+                "value": "Rusted Sword",
+                "label": "Rusted Sword"
+              },
+              {
+                "value": "Sablenite",
+                "label": "Sablenite"
+              },
+              {
+                "value": "Safety Goggles",
+                "label": "Safety Goggles"
+              },
+              {
+                "value": "Salac Berry",
+                "label": "Salac Berry"
+              },
+              {
+                "value": "Salamencite",
+                "label": "Salamencite"
+              },
+              {
+                "value": "Sceptilite",
+                "label": "Sceptilite"
+              },
+              {
+                "value": "Scizorite",
+                "label": "Scizorite"
+              },
+              {
+                "value": "Scolipite",
+                "label": "Scolipite"
+              },
+              {
+                "value": "Scope Lens",
+                "label": "Scope Lens"
+              },
+              {
+                "value": "Scovillainite",
+                "label": "Scovillainite"
+              },
+              {
+                "value": "Scraftinite",
+                "label": "Scraftinite"
+              },
+              {
+                "value": "Sea Incense",
+                "label": "Sea Incense"
+              },
+              {
+                "value": "Sharp Beak",
+                "label": "Sharp Beak"
+              },
+              {
+                "value": "Sharpedonite",
+                "label": "Sharpedonite"
+              },
+              {
+                "value": "Shed Shell",
+                "label": "Shed Shell"
+              },
+              {
+                "value": "Shell Bell",
+                "label": "Shell Bell"
+              },
+              {
+                "value": "Shock Drive",
+                "label": "Shock Drive"
+              },
+              {
+                "value": "Shuca Berry",
+                "label": "Shuca Berry"
+              },
+              {
+                "value": "Silk Scarf",
+                "label": "Silk Scarf"
+              },
+              {
+                "value": "Silver Powder",
+                "label": "Silver Powder"
+              },
+              {
+                "value": "Sitrus Berry",
+                "label": "Sitrus Berry"
+              },
+              {
+                "value": "Skarmorite",
+                "label": "Skarmorite"
+              },
+              {
+                "value": "Sky Plate",
+                "label": "Sky Plate"
+              },
+              {
+                "value": "Slowbronite",
+                "label": "Slowbronite"
+              },
+              {
+                "value": "Smoke Ball",
+                "label": "Smoke Ball"
+              },
+              {
+                "value": "Smooth Rock",
+                "label": "Smooth Rock"
+              },
+              {
+                "value": "Snowball",
+                "label": "Snowball"
+              },
+              {
+                "value": "Soft Sand",
+                "label": "Soft Sand"
+              },
+              {
+                "value": "Soul Dew",
+                "label": "Soul Dew"
+              },
+              {
+                "value": "Spell Tag",
+                "label": "Spell Tag"
+              },
+              {
+                "value": "Splash Plate",
+                "label": "Splash Plate"
+              },
+              {
+                "value": "Spooky Plate",
+                "label": "Spooky Plate"
+              },
+              {
+                "value": "Staraptite",
+                "label": "Staraptite"
+              },
+              {
+                "value": "Starf Berry",
+                "label": "Starf Berry"
+              },
+              {
+                "value": "Starminite",
+                "label": "Starminite"
+              },
+              {
+                "value": "Steel Memory",
+                "label": "Steel Memory"
+              },
+              {
+                "value": "Steelixite",
+                "label": "Steelixite"
+              },
+              {
+                "value": "Sticky Barb",
+                "label": "Sticky Barb"
+              },
+              {
+                "value": "Stone Plate",
+                "label": "Stone Plate"
+              },
+              {
+                "value": "Swampertite",
+                "label": "Swampertite"
+              },
+              {
+                "value": "Tanga Berry",
+                "label": "Tanga Berry"
+              },
+              {
+                "value": "Tatsugirinite",
+                "label": "Tatsugirinite"
+              },
+              {
+                "value": "Terrain Extender",
+                "label": "Terrain Extender"
+              },
+              {
+                "value": "Thick Club",
+                "label": "Thick Club"
+              },
+              {
+                "value": "Throat Spray",
+                "label": "Throat Spray"
+              },
+              {
+                "value": "Toxic Orb",
+                "label": "Toxic Orb"
+              },
+              {
+                "value": "Toxic Plate",
+                "label": "Toxic Plate"
+              },
+              {
+                "value": "Twisted Spoon",
+                "label": "Twisted Spoon"
+              },
+              {
+                "value": "Tyranitarite",
+                "label": "Tyranitarite"
+              },
+              {
+                "value": "Utility Umbrella",
+                "label": "Utility Umbrella"
+              },
+              {
+                "value": "Venusaurite",
+                "label": "Venusaurite"
+              },
+              {
+                "value": "Victreebelite",
+                "label": "Victreebelite"
+              },
+              {
+                "value": "Wacan Berry",
+                "label": "Wacan Berry"
+              },
+              {
+                "value": "Water Memory",
+                "label": "Water Memory"
+              },
+              {
+                "value": "Wave Incense",
+                "label": "Wave Incense"
+              },
+              {
+                "value": "Weakness Policy",
+                "label": "Weakness Policy"
+              },
+              {
+                "value": "Wellspring Mask",
+                "label": "Wellspring Mask"
+              },
+              {
+                "value": "White Herb",
+                "label": "White Herb"
+              },
+              {
+                "value": "Wide Lens",
+                "label": "Wide Lens"
+              },
+              {
+                "value": "Wiki Berry",
+                "label": "Wiki Berry"
+              },
+              {
+                "value": "Wise Glasses",
+                "label": "Wise Glasses"
+              },
+              {
+                "value": "Yache Berry",
+                "label": "Yache Berry"
+              },
+              {
+                "value": "Yellow Nectar",
+                "label": "Yellow Nectar"
+              },
+              {
+                "value": "Zap Plate",
+                "label": "Zap Plate"
+              },
+              {
+                "value": "Zoom Lens",
+                "label": "Zoom Lens"
+              }
+            ],
+            "attacker_item": [
+              {
+                "key": "common",
+                "options": [
+                  {
+                    "value": "None",
+                    "label": "None"
+                  }
+                ]
+              }
+            ],
+            "attacker_ability": [
+              {
+                "key": "legal_abilities",
+                "options": [
+                  {
+                    "value": "Blaze",
+                    "label": "Blaze"
+                  },
+                  {
+                    "value": "Intimidate",
+                    "label": "Intimidate"
+                  }
+                ]
+              }
+            ],
+            "attacker_ability_known": true,
+            "defender_item": [
+              {
+                "key": "common",
+                "options": [
+                  {
+                    "value": "None",
+                    "label": "None"
+                  }
+                ]
+              }
+            ],
+            "defender_ability": [
+              {
+                "key": "legal_abilities",
+                "options": [
+                  {
+                    "value": "Overgrow",
+                    "label": "Overgrow"
+                  },
+                  {
+                    "value": "Grassy Surge",
+                    "label": "Grassy Surge"
+                  }
+                ]
+              }
+            ],
+            "defender_ability_known": true
+          },
+          "pokepaste": {
+            "attacker": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz",
+            "defender": "Rillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature",
+            "both": "Incineroar\nAbility: Blaze\nLevel: 50\nSPs: 32 Atk / 2 SpD / 32 Spe\nAdamant Nature\n- Flare Blitz\n\nRillaboom\nAbility: Overgrow\nLevel: 50\nSPs: 32 HP / 32 Def / 2 SpD\nImpish Nature"
+          },
+          "matchup_text": "Adamant 0/32/0/0/2/32 SP Incineroar (Blaze) Flare Blitz vs. Impish 32/0/32/0/2/0 SP Rillaboom (Overgrow): 158-188 (76.3% - 90.8%) -- Guaranteed 2HKO",
+          "speed_benchmarks": {
+            "pokemon": [],
+            "percentiles": [
+              50,
+              75,
+              90,
+              100
+            ]
+          }
+        },
+        "isError": false
+      }
+    }
+  ]
+}

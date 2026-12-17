@@ -24,11 +24,11 @@ wheel and all three cards), and live data (`scripts/verify_production.py`, again
 
 `$V launch --run <ID>`
 
-Needs `.venv` (see "Local gate" in AGENTS.md). It seeds an empty API cache with four species and two moves, starts the
+Needs `.venv` (see "Local gate" in AGENTS.md). It seeds an empty API cache with five species and two moves, starts the
 real HTTP entry point on a free 127.0.0.1 port and opens an MCP session. Ready is the line
 `READY http://127.0.0.1:<port>/mcp  40 tools`, usually within 20 seconds.
 
-- **Seed:** incineroar, flutter-mane, amoonguss, koraidon; moonblast, flare-blitz. The numbers come from
+- **Seed:** incineroar, flutter-mane, amoonguss, koraidon, rillaboom; moonblast, flare-blitz. The numbers come from
   `tests/test_mcp_apps.py`, the abilities from `verify.py`. To test another species or move, add it there.
 - **Offline:** the server's outbound proxy points at a closed port, so PokeAPI, Smogon, Limitless and Pikalytics cannot
   be reached. An unseeded name gives `api_error` after about 10 seconds, and usage tools have no data. That is the

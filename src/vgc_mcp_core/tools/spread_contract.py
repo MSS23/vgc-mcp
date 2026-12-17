@@ -48,6 +48,8 @@ def benchmark_parts(benchmarks: Any) -> list[str]:
     if "survives" in survival:
         damage = survival.get("damage_percent") or (
             f"max {survival['max_percent']:.1f}%" if "max_percent" in survival else None)
+        if "target_survival_pct" in survival:
+            damage = f"{survival['survival_pct']:g}% survival, {damage}"
         parts.append(hit_part(survival["attacker"], survival["move"], survival["survives"], damage))
     speed = benchmarks.get("speed") or {}
     if "outspeeds" in speed:

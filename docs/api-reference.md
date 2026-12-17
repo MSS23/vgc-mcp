@@ -580,7 +580,7 @@ Pokemon Champions only. Finds a Stat Point spread (32/stat, 66 total) that
 survives the strongest common move of, and/or outspeeds, the top `top_n`
 (1-6) meta threats from Limitless.
 
-**Parameters:** `pokemon`, `nature`, `item`, `ability` (each defaults to the
+**Parameters:** `pokemon`, `nature` (omit to compare useful natures), `item`, `ability` (the latter two default to the
 Pokemon's most common tournament choice), `top_n` (6), `survive` (true),
 `outspeed` (true), `regulation`.
 
@@ -704,3 +704,29 @@ Or see the [VGC_MCP_Guide.md](vgc-guide.md) for categorized examples.
 ---
 
 **Need Help?** See [FAQ.md](faq.md) or [USER_GUIDE.md](user-guide.md)!
+
+
+### Optimizer guarantees in 1.2.0
+
+Champions optimizers apply nature modifiers to SP stats, with integer
+rounding, 32 SP per stat and 66 SP total. Explicit natures are kept. The meta
+optimizer compares useful natures when omitted and returns `nature_comparison`,
+`nature_selection_reasoning`, `benchmark_coverage_count` and
+`minimum_investment`. Final coverage wins, followed by coverage at the minimum and then lower point cost.
+Speed is reserved before bulk; the final spread is recalculated and its
+coverage is reported separately as `covered_count`.
+
+The meta search drops expensive survival targets when needed: it is a
+heuristic recommendation, not an exhaustive optimum over all target subsets.
+Automatic comparisons share one snapshot and select each opponent's
+strongest common move against a neutral baseline. Explicit natures use
+their own baseline. Coverage applies only to the selected move with
+assumed opponent SPs. A 93.75% target means at least 15 of 16 rolls.
+Single-hit Champions benchmarks report survival_pct and guaranteed_survival.
+Use explicit dual/multi survival tools with `target_survival=100` for guaranteed
+survival against specified attacks.
+
+Full attacker spreads are preserved (native SPs or legacy EV-scale inputs).
+Body Press uses Defense investment. Fully specified threats skip meta lookups.
+Nature-savings tools preserve all six stats, including unused attacking stats; mainline suggestions also preserve defenses without a hidden
+two-point tolerance.
