@@ -128,3 +128,20 @@ async def test_sp_nature_search_matches_independent_integer_oracle(champions):
     assert result["optimization_found"]
     assert result["suggested_total_sps"] == min(costs)
     assert all(result["suggested_stats"][stat] >= value for stat, value in targets.items())
+
+
+async def test_champions_threat_hyphenates_smogon_item_and_ability(champions, monkeypatch):
+    from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
+    from vgc_mcp_core.tools import spread_common
+
+    async def sourced(*args, **kwargs):
+        return {"nature": "adamant", "sps": None, "evs": None, "item": "choicescarf", "ability": "roughskin"}
+
+    monkeypatch.setattr(spread_common, "_get_common_spread", sourced)
+    api = _pokeapi()
+    api.get_move = AsyncMock(return_value=Move(
+        name="earthquake", type="ground", category="physical", power=100, accuracy=100))
+    spec = await _prepare_single_threat_build(api, None, "garchomp", "earthquake", None, None, None, None, None)
+    assert (spec["item"], spec["ability"]) == ("choice-scarf", "rough-skin")
+    paste = pokemon_build_to_showdown(spec["attacker"])
+    assert "@ Choice Scarf" in paste and "Ability: Rough Skin" in paste

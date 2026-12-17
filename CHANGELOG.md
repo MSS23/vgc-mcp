@@ -5,6 +5,7 @@
 - Spread recommendations and Spread Lab say why each build was offered and what it gives up: stats lost against the original, goals no longer met and optional goals still missed.
 - Starter questions use Pokémon legal in the live regulation, so a first answer no longer lands in an older format.
 - Mega Meowstic and Mega Tatsugiri show their sprites instead of a type icon.
+- Champions spread design shows the attacker's item and ability properly ("Choice Scarf", "Rough Skin") and applies them when the set comes from usage data.
 - `/stats` counts failures by error code and answers built on outdated usage data, per tool. `scripts/check_sprites.py` checks every legal Pokémon's sprite, weekly in the wake workflow.
 
 ## 1.8.2

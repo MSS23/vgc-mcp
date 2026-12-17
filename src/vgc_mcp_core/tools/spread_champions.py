@@ -45,7 +45,7 @@ from vgc_mcp_core.tools.spread_common import (
     offensive_investment,
 )
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
-from vgc_mcp_core.utils.normalize import normalize_ability, normalize_move
+from vgc_mcp_core.utils.normalize import normalize_ability, normalize_item, normalize_move
 
 
 async def _suggest_spread_champions(
@@ -438,6 +438,9 @@ async def _prepare_single_threat_build(
         d_item, d_ability = META_SYNERGIES[key]
         item = item or d_item
         ability = ability or d_ability
+    # Smogon writes "choicescarf" / "roughskin": hyphenate so the calc and the paste read them.
+    item = normalize_item(item) or None if item else None
+    ability = normalize_ability(ability) or None if ability else None
 
     nature_str = nature_str or ("adamant" if is_physical else "modest")
     if explicit_allocation is not None:
