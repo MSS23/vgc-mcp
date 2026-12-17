@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0
 
 - Low Kick, Grass Knot, Heavy Slam and Heat Crash now get their power from the Pokémon's weights (the target's weight, or the weight ratio) in the damage, bulk calc, coverage and survival/KO spread tools; `base_power` shows the worked-out value. If a weight is missing the verdict is "N/A (weight unavailable)" with a warning, never a made-up number.
 - `calculate_bulk_offensive_calcs` and `export_damage_report` take each defender's spread from the same lookup as `get_common_sets` (Pikalytics same-regulation ladder, then Smogon). Each row carries `spread_source`, and `spread_warning` when no spread was found. The new `defender_spreads` parameter of `calculate_bulk_offensive_calcs` sets a custom spread per defender. A defender whose spread names no item or ability (a custom or Pikalytics spread) keeps its most used item and ability from the usage data.
