@@ -38,6 +38,7 @@ ABILITIES = {
     "flutter-mane": ["protosynthesis"],
     "amoonguss": ["effect-spore", "regenerator"],
     "koraidon": ["orichalcum-pulse"],
+    "rillaboom": ["overgrow", "grassy-surge"],
 }
 BOOT_TIMEOUT_S = 90
 # gate_smoke's card host answers every request with {}; this one sends tools/call to the server.
@@ -99,9 +100,15 @@ def serve(run: Run, port: int) -> None:
     """Child process (.venv Python): seed the API cache, then run the real HTTP entry point."""
     from tests.test_mcp_apps import BASES, MOVES
     from vgc_mcp_core.api.cache import APICache
+    from vgc_mcp_core.models.pokemon import BaseStats
+
+    bases = {**BASES, "rillaboom": (
+        BaseStats(hp=100, attack=125, defense=90, special_attack=60, special_defense=70, speed=85),
+        ["Grass"],
+    )}
 
     with APICache() as cache:  # PokeAPI's own JSON shape, under the key PokeAPIClient reads
-        for name, (stats, types) in BASES.items():
+        for name, (stats, types) in bases.items():
             cache.set("pokeapi", f"pokemon/{name}", value={
                 "name": name,
                 "stats": [{"base_stat": v, "stat": {"name": k.replace("_", "-")}}

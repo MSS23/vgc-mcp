@@ -80,7 +80,7 @@ def register_spread_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optional
         spa_evs: Annotated[int, Field(ge=0, le=252, description="Current Special Attack EVs (0-252); Stat Points 0-32 in Champions sessions")] = 0,
         spd_evs: Annotated[int, Field(ge=0, le=252, description="Current Special Defense EVs (0-252); Stat Points 0-32 in Champions sessions")] = 0,
         spe_evs: Annotated[int, Field(ge=0, le=252, description="Current Speed EVs (0-252); Stat Points 0-32 in Champions sessions")] = 0,
-        moves: Annotated[Optional[list[str]], Field(description="Optional list of moves used to determine physical/special preference")] = None,
+        moves: Annotated[Optional[list[str]], Field(description="Optional moves (compatibility parameter); all six stat floors are preserved")] = None,
         spread: Annotated[Optional[str], Field(description="Whole allocation as an 'HP/Atk/Def/SpA/SpD/Spe' slash string (e.g. '4/0/0/252/0/252'; Stat Points in Champions); overrides the per-stat values")] = None,
     ) -> dict:
         """Suggest a nature change that achieves the same stats with fewer EVs.

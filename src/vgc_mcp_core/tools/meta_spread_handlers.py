@@ -20,7 +20,7 @@ from ..calc.stats import calculate_all_stats
 from ..calc.stats_champions import calculate_speed_sp
 from ..data_source import limitless_source
 from ..formats.showdown import pokemon_build_to_showdown
-from ..models.move import MoveCategory
+from ..models.move import GEN9_SPECIAL_MOVES, MoveCategory
 from ..models.pokemon import Nature, StatPointSpread
 from ..rules.regulation_loader import get_regulation_config
 from ..utils.errors import ErrorCodes, error_response, pokemon_not_found_error
@@ -28,9 +28,10 @@ from ..utils.normalize import normalize_item, normalize_move, reorder_mega_prefi
 from .build_helpers import build_pokemon
 from .meta_handlers import MetaSource, resolve_regulation_arg, unknown_regulation
 from .spread_champions import _find_champions_survival_allocation, _prepare_single_threat_build
+from .spread_common import useful_natures
 
 ASSUMPTION = "Limitless team lists do not include Stat Points; opponent spreads are ASSUMED."
-SURVIVAL_TARGET = 93.75  # survive the max roll only, the server-wide default
+SURVIVAL_TARGET = 93.75  # survive at least 15 of the 16 damage rolls
 _STATS = ("hp", "attack", "defense", "special_attack", "special_defense", "speed")
 _BOOSTS = {"attack": ("adamant", "lonely", "naughty", "brave"), "special_attack": ("modest", "mild", "rash", "quiet")}
 
@@ -63,6 +64,11 @@ async def _threat(pokeapi: Any, row: dict[str, Any], snap: dict[str, Any], me_ba
                 pokeapi, None, row["id"], normalize_move(move_name), nature, SP_PER_STAT_MAX, item, ability, None,
                 defender_ability=me_base_build.ability,
             )
+            off_stat = "attack" if built["is_physical"] else "special_attack"
+            if GEN9_SPECIAL_MOVES.get(normalize_move(built["move"].name), {}).get("uses_user_defense"):
+                off_stat = "defense"
+            built["attacker"].sps = StatPointSpread(**{off_stat: 32, "speed": 32})
+            built["offensive_stat"] = off_stat
         except Exception:  # noqa: BLE001 - unknown move/species: try the next move
             continue
         if built["move"].category == MoveCategory.STATUS or not built["move"].power:
@@ -73,7 +79,8 @@ async def _threat(pokeapi: Any, row: dict[str, Any], snap: dict[str, Any], me_ba
     if best is None:
         raise ValueError("no damaging move in its common set")
     built = best[0]
-    off = "attack" if built["is_physical"] else "special_attack"
+    off = built["offensive_stat"]
+    off_label = {"attack": "Atk", "special_attack": "SpA", "defense": "Def"}[off]
     base_speed = built["attacker"].base_stats.speed
     speed = math.floor(calculate_speed_sp(base_speed, 31, SP_PER_STAT_MAX, 50, Nature(nature)) * _speed_mult(item))
     return {
@@ -83,7 +90,7 @@ async def _threat(pokeapi: Any, row: dict[str, Any], snap: dict[str, Any], me_ba
         "speed": speed,
         "spread_label": "ASSUMED",
         "spread_assumption": (
-            f"{nature.title()} 32 SP {'Atk' if off == 'attack' else 'SpA'} / 32 SP Spe"
+            f"{nature.title()} 32 SP {off_label} / 32 SP Spe"
             + (" (Choice Scarf x1.5 Speed)" if _speed_mult(item) > 1 else "")
         ),
     }
@@ -132,6 +139,24 @@ async def optimise_spread_vs_meta(
     except Exception:  # noqa: BLE001
         return pokemon_not_found_error(pokemon)
     mine = lt.species_summary(snap, pokemon) or {}
+    if nature is None:
+        candidates = useful_natures(my_base)
+        results = [await optimise_spread_vs_meta(
+            pokeapi, smogon, pokemon, candidate, item, ability, top_n, survive, outspeed, regulation,
+        ) for candidate in candidates]
+        valid = [r for r in results if "error" not in r]
+        if not valid:
+            return results[0]
+        best = max(valid, key=lambda r: (r["benchmark_coverage_count"], -r["minimum_investment"]["total"]))
+        best["nature_comparison"] = [{
+            "nature": r["nature"], "covered_count": r["benchmark_coverage_count"],
+            "minimum_points": r["minimum_investment"]["total"],
+        } for r in valid]
+        best["nature_selection_reasoning"] = (
+            "Compared useful natures: most threats covered, then fewest points needed. "
+            "The target-selection search is heuristic, not a global optimum."
+        )
+        return best
     item = item or _top(mine.get("items", {}))
     if item and cfg.is_item_banned(item, code):
         item = None
@@ -164,7 +189,7 @@ async def optimise_spread_vs_meta(
             return {"hp_sp": 0, "def_sp": 0, "spd_sp": 0, "total_sp": speed_sps}
         return _find_champions_survival_allocation(
             pokemon, my_base, my_types, my_nature, targets, item, ability, None,
-            SP_TOTAL_MAX, target_survival=SURVIVAL_TARGET, speed_sps=speed_sps,
+            SP_TOTAL_MAX - speed_sps, target_survival=SURVIVAL_TARGET, speed_sps=speed_sps,
         )
 
     my_mult = _speed_mult(item)
@@ -202,6 +227,14 @@ async def optimise_spread_vs_meta(
     found = found or {"hp_sp": 0, "def_sp": 0, "spd_sp": 0}
 
     alloc = {"hp": found["hp_sp"], "defense": found["def_sp"], "special_defense": found["spd_sp"], "speed": speed_sps}
+    minimum = {**alloc, "total": sum(alloc.values())}
+    minimum_build = my_build(alloc)
+    minimum_speed = math.floor(calculate_all_stats(minimum_build)["speed"] * my_mult)
+    benchmark_coverage = sum(
+        (not survive or calculate_damage(t["attacker"], minimum_build, t["move"], t["modifiers"]).survival_percent >= SURVIVAL_TARGET)
+        and (not outspeed or minimum_speed > t["speed"])
+        for t in threats
+    )
     boosted = next((s for s, ns in _BOOSTS.items() if nature_name in ns), None)
     off_stat = boosted or ("attack" if my_base.attack >= my_base.special_attack else "special_attack")
     left = SP_TOTAL_MAX - sum(alloc.values())
@@ -238,6 +271,9 @@ async def optimise_spread_vs_meta(
         "ability": ability,
         "recommended_sps": {s: alloc.get(s, 0) for s in _STATS},
         "sp_total": sum(alloc.values()),
+        "minimum_investment": minimum,
+        "covered_count": covered,
+        "benchmark_coverage_count": benchmark_coverage,
         "final_stats": stats,
         "showdown_paste": paste,
         "headline": f"{covered}/{len(opponents)} top meta threats covered ({sum(alloc.values())}/66 SP).",
@@ -245,7 +281,7 @@ async def optimise_spread_vs_meta(
         "uncovered": uncovered,
         "assumptions": ASSUMPTION,
         "method": (
-            f"Survive = live the max roll ({SURVIVAL_TARGET}% of rolls) of each threat's strongest common move; "
+            f"Survive = survive at least {SURVIVAL_TARGET}% of damage rolls (not guaranteed) of the selected common move; "
             "outspeed = beat its assumed 32 SP Speed. Spare points go to offense, then bulk."
         ),
     }

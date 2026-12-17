@@ -822,7 +822,7 @@ result = await optimize_multi_survival_spread(
         {"attacker": "chi-yu", "move": "heat-wave", "tera_type": "fire"}
     ],
     outspeed_pokemon="tornadus",  # Optional speed benchmark
-    target_survival=93.75  # Default: survive max roll only
+    target_survival=93.75  # Default: survive all but the highest roll
 )
 ```
 
@@ -935,12 +935,23 @@ These tools support intelligent nature selection when `nature=None`:
 All tools return `nature_selection_reasoning` field when nature is auto-selected,
 explaining why the chosen nature is optimal.
 
+### Optimizer audit (1.2.0)
+
+`optimise_spread_vs_meta` compares the four useful natures when omitted;
+explicit nature wins. It ranks verified benchmark coverage first, minimum
+investment second, and reserves Speed SPs before bulk. Target selection is
+heuristic, not a claim of global optimality. Limitless threat spreads are
+assumed. Champions survival tools preserve full attacker SP spreads and
+legacy EV-scale spreads; Body Press invests in Defense. Nature-savings tools
+preserve all six stats and never trade defensive stats
+for nominal savings.
+
 ### Survival Rate Interpretation
 
 When users ask about survival, interpret their intent correctly:
 
 **Default (no qualifier specified):**
-- "Can X survive Y?" → 93.75% survival (survive max roll only)
+- "Can X survive Y?" → 93.75% survival (survive all but the highest roll)
 - "What EVs to survive Z?" → 93.75% survival (minimal EV investment)
 - This is OPTIMAL - leaves more EVs for offense, speed, or other stats
 
@@ -966,7 +977,7 @@ Pokemon damage has **16 possible rolls** based on RNG (85% to 100% of base damag
 
 | Survival % | Rolls Survived | Meaning |
 |------------|----------------|---------|
-| **93.75%** | 15/16 | Survive max roll only - **DEFAULT & RECOMMENDED** |
+| **93.75%** | 15/16 | Survive all but the highest roll - **DEFAULT & RECOMMENDED** |
 | 87.5% | 14/16 | Can die to 2 highest rolls |
 | 81.25% | 13/16 | Can die to 3 highest rolls |
 | 75% | 12/16 | Can die to 4 highest rolls |

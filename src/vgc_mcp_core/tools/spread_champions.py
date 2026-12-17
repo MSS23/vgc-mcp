@@ -37,7 +37,7 @@ from vgc_mcp_core.models.pokemon import (
 from vgc_mcp_core.tools import spread_common
 from vgc_mcp_core.tools import spread_contract as sc
 from vgc_mcp_core.tools.ability_helpers import compute_intimidate_attack_stage, resolve_ability
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import build_pokemon, parse_ev_dict, parse_ev_string
 from vgc_mcp_core.tools.spread_common import (
     META_SYNERGIES,
     _build_champions_pokemon,
@@ -290,6 +290,10 @@ async def _suggest_nature_optimization_champions(
     moves: Optional[list[str]],
 ) -> dict[str, Any]:
     """SP-scale version of suggest_nature_optimization (cap 32/stat, 66 total)."""
+    current_spread = StatPointSpread(hp=hp_sps, attack=atk_sps, defense=def_sps,
+                                    special_attack=spa_sps, special_defense=spd_sps, speed=spe_sps)
+    if not current_spread.is_valid():
+        return error_response(ErrorCodes.INVALID_PARAMETER, "Stat Points must total at most 66")
     current_stats = {
         "hp": calculate_hp_sp(base_stats.hp, 31, hp_sps, 50),
         "attack": calculate_stat_sp(base_stats.attack, 31, atk_sps, 50, get_nature_modifier(current_nature_enum, "attack")),
@@ -300,19 +304,6 @@ async def _suggest_nature_optimization_champions(
     }
     current_total = hp_sps + atk_sps + def_sps + spa_sps + spd_sps + spe_sps
 
-    is_physical = False
-    is_special = False
-    if moves:
-        for move_name in moves:
-            try:
-                move = await pokeapi.get_move(move_name)
-                if move.category == MoveCategory.PHYSICAL:
-                    is_physical = True
-                elif move.category == MoveCategory.SPECIAL:
-                    is_special = True
-            except Exception:
-                continue
-
     best_nature = None
     best_sps = None
     best_total = current_total
@@ -320,10 +311,6 @@ async def _suggest_nature_optimization_champions(
 
     for nature in Nature:
         if nature == current_nature_enum:
-            continue
-        if is_physical and get_nature_modifier(nature, "attack") < 1.0:
-            continue
-        if is_special and get_nature_modifier(nature, "special_attack") < 1.0:
             continue
 
         new = {
@@ -348,9 +335,9 @@ async def _suggest_nature_optimization_champions(
         stats_match = True
         if new_stats["hp"] < current_stats["hp"]:
             stats_match = False
-        if is_physical and new_stats["attack"] < current_stats["attack"]:
+        if new_stats["attack"] < current_stats["attack"]:
             stats_match = False
-        if is_special and new_stats["special_attack"] < current_stats["special_attack"]:
+        if new_stats["special_attack"] < current_stats["special_attack"]:
             stats_match = False
         if new_stats["speed"] < current_stats["speed"]:
             stats_match = False
@@ -380,7 +367,7 @@ async def _suggest_nature_optimization_champions(
             "format_system": "champions",
             "optimization_found": False,
             "current_showdown_paste": current_showdown,
-            "message": "Your nature is already optimal! No Stat Point savings possible.",
+            "message": "No different nature preserves all six stats with fewer Stat Points.",
         }
 
     sp_savings = current_total - best_total
@@ -437,10 +424,23 @@ async def _prepare_single_threat_build(
     is_physical = move.category == MoveCategory.PHYSICAL
 
     off_stat = "attack" if is_physical else "special_attack"
+    if GEN9_SPECIAL_MOVES.get(normalize_move(move.name), {}).get("uses_user_defense"):
+        off_stat = "defense"
     needs_source = None in (nature_str, evs, item, ability)
-    evs = offensive_investment(evs, is_physical)
+    explicit_allocation = None
+    if isinstance(evs, dict) or (isinstance(evs, str) and "/" in evs):
+        raw = parse_ev_string(evs) if isinstance(evs, str) else evs
+        parsed = parse_ev_dict(raw).model_dump()
+        if any(value > SP_PER_STAT_MAX for value in parsed.values()):
+            parsed = {stat: ev_to_sp(value) for stat, value in parsed.items()}
+        explicit_allocation = StatPointSpread(**parsed)
+        if not explicit_allocation.is_valid():
+            raise ValueError("Attacker Stat Points must total at most 66")
+        evs = getattr(explicit_allocation, off_stat)
+    else:
+        evs = offensive_investment(evs, is_physical)
     allocation: dict[str, int] = {}
-    sourced = await spread_common._get_common_spread(smogon, attacker_name)
+    sourced = await spread_common._get_common_spread(smogon, attacker_name) if needs_source else None
     if sourced:
         if nature_str is None:
             nature_str = sourced.get("nature")
@@ -460,6 +460,8 @@ async def _prepare_single_threat_build(
         ability = ability or d_ability
 
     nature_str = nature_str or ("adamant" if is_physical else "modest")
+    if explicit_allocation is not None:
+        allocation = explicit_allocation.model_dump()
     if evs is not None:
         if not 0 <= evs <= 252:
             raise ValueError("Offensive investment must be 0-32 SP or legacy EVs up to 252")

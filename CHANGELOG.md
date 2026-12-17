@@ -13,6 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- Meta spread optimization compares useful natures when no nature is supplied,
+  ranking verified benchmark coverage then minimum point investment.
+  Results expose the comparison and explain that target selection is heuristic.
+
+### Fixed
+- Reserve Speed SPs before searching bulk in the meta optimizer so combined
+  recommendations stay within 66 total and never allocate negative spare points.
+- Preserve explicitly supplied Champions attacker spreads, including Defense
+  for Body Press, instead of discarding all but Attack or Special Attack.
+- Nature savings preserve both attacking stats even when moves are supplied, and
+  mainline nature suggestions no longer silently sacrifice defensive stats.
+- Explain 93.75% survival as at least 15 of 16 rolls, not guaranteed survival.
+- Fully specified survival threats no longer wait for unnecessary meta lookups.
+
+
 ### Changed
 - Checks run through a local gate (`scripts/check.ps1`: ruff, mypy ratchet,
   regulations and docs, pytest, wheel build, HTTP/MCP smoke, card screenshots).
