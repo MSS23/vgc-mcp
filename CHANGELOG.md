@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+
+- Accept regulation aliases such as Reg MD in Spread Lab and team preparation.
+
 ## 1.5.1
 
 - Spread Lab now shows opponent sprites alongside each goal. Cards use local icons when sprite requests fail or are blocked.

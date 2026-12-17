@@ -456,7 +456,7 @@ async def test_spread_lab_compares_one_opponent_across_builds(tools):
         pokemon_paste=paste, compare_pastes=[paste.replace("Adamant", "Jolly")],
         benchmarks=[BenchmarkSpec(kind="outspeed", opponent_paste=target),
                     BenchmarkSpec(kind="ko", opponent_paste=target, move="flare-blitz", required_probability=1)],
-        regulation="reg_md_champs",
+        regulation="Reg MD",
     )
     assert not result.isError, result.content
     builds = result.structuredContent["builds"]

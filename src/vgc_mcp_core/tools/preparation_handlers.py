@@ -31,6 +31,7 @@ from ..models.pokemon import (
 from ..models.preparation import BenchmarkSpec, ResolvedBenchmark, SourcedSet, validated_conditions
 from ..models.team import Team, TeamSlot
 from ..rules.regulation_loader import get_regulation_config
+from ..rules.regulation_router import resolve_regulation as regulation_code
 from ..rules.vgc_rules import validate_team_rules
 from ..team.analysis import TeamAnalyzer
 from ..team.manager import TeamManager
@@ -52,9 +53,9 @@ from .meta_handlers import (
 
 def resolve_regulation(regulation: str | None) -> tuple[str, FormatSystem]:
     config = get_regulation_config()
-    code = regulation or config.current_regulation
-    if code not in config.list_regulation_codes():
-        raise ValueError(f"Unknown regulation: {code}")
+    code = regulation_code(regulation, config) if regulation else config.current_regulation
+    if not code:
+        raise ValueError(f"Unknown regulation: {regulation}")
     return code, cast(FormatSystem, config.get_format_system(code))
 
 
