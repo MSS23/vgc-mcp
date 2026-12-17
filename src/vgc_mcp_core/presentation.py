@@ -29,6 +29,9 @@ COHESIVE MCP WORKFLOWS
   When the player changes one goal, keep the selected paste, format and all
   other goals from follow_up, rerun and explain changed margins or failed goals.
   For a requested share link use share_build (one-based) only for that result.
+  Select share_checks by one-based check number, counting a pair only once.
+  Keep hide_opponent_sets=true unless the user wants their opponents' sets
+  included. The chosen build, species, moves and results remain visible.
   Anyone with the link can read the shared matchup. Never post it automatically.
   For recommendations mark mandatory goals required, existing benchmarks to
   preserve protect, and optional goals preferred in order. Report misses even

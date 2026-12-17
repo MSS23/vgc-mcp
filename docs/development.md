@@ -4,6 +4,8 @@ Guide for contributors and maintainers working on the VGC MCP Server codebase.
 
 For Spread Lab changes, run the paired benchmark, follow-up, double-up and
 share tests. The wheel smoke test requests both the viewer and the example.
+Run `python scripts/check_sharing.py --base-url http://127.0.0.1:8000`
+against a running server with Playwright Chromium and network access.
 The public example contains only the published Reg M-C demo sets. Never
 substitute a player's private team in that fixture.
 

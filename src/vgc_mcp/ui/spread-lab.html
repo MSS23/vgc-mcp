@@ -21,7 +21,20 @@ th .sprite.sm {display:block;width:32px;height:32px;margin:3px 0}
 #focus .badge {white-space:normal}
 #focus strong {font-size:18px}
 #focus small,#note {overflow-wrap:anywhere}
-#share-actions .btn {flex:1 1 125px;min-height:44px}
+#share-panel {margin-top:12px;padding:0 12px}
+#share-panel summary {min-height:44px;padding:12px 0}
+#share-build {text-transform:capitalize}
+#share-checks {min-width:0;margin:12px 0 0;padding:0;border:0}
+#share-panel label {display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+#share-panel input {width:18px;height:18px;flex:none;margin:0;accent-color:var(--vgc-focus)}
+#share-panel input:focus-visible,#share-panel summary:focus-visible {outline:2px solid var(--vgc-focus);outline-offset:2px}
+#share-settings>label {border-top:1px solid var(--vgc-border);font-weight:600}
+#share-panel h3 {margin-top:12px}
+#share-panel pre {max-height:16em;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;background:var(--vgc-bg);margin:0}
+#share-actions .btn {flex:1 1 150px;min-height:44px}
+#link {color:var(--btn-on-fg);background:var(--btn-on-bg)}
+#share-actions .btn:disabled {cursor:default;opacity:.55}
+#share-status {margin:8px 0 12px}
 #facts {margin:8px 0 0;line-height:1.5}
 @media(max-width:560px){
   #matrix tr>*:not(:first-child):not(:nth-child(2)):not(.active-col){display:none}
@@ -57,11 +70,34 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     <details><summary>Matchup details</summary><pre id="opponent"></pre></details>
     <div class="line"><strong>Showdown</strong><button class="btn" id="copy"></button></div>
     <pre id="paste"></pre><div id="fallback"></div>
-    <div id="share-actions" class="line">
-      <button class="btn" id="result">Copy for Discord</button>
-      <button class="btn" id="link">Copy browser link</button>
-    </div>
-    <small id="privacy"></small>
+    <details id="share-panel" class="box">
+      <summary>Share result · <span id="share-build"></span></summary>
+      <div id="share-settings">
+        <small id="privacy">Anyone with the link can see your full build and the checks you select. No account required. Sprites load from Pokémon Showdown.</small>
+        <fieldset id="share-checks">
+          <legend class="label">Include checks</legend>
+          <div id="share-options"></div>
+        </fieldset>
+        <label><input type="checkbox" id="hide-opponents" checked>Hide opponent sets</label>
+        <small>Opponent names, moves used and battle conditions stay visible.</small>
+        <h3 class="label">Selected result</h3>
+        <pre id="share-preview" class="box" tabindex="0" aria-label="Shared result"></pre>
+        <details id="result-contents" hidden>
+          <summary>Preview Discord message</summary>
+          <pre class="box" id="result-value" tabindex="0"></pre>
+        </details>
+        <details id="link-contents" hidden>
+          <summary>Show full browser link</summary>
+          <pre class="box" id="link-value" tabindex="0"></pre>
+        </details>
+        <div id="share-actions" class="line">
+          <button class="btn" id="link" disabled>Copy browser link</button>
+          <button class="btn" id="result" disabled>Copy for Discord</button>
+        </div>
+        <div id="share-fallback"></div>
+      </div>
+      <small role="status" id="share-status"></small>
+    </details>
     <p class="small muted" id="note"></p>
   </main>
 </div>
@@ -69,7 +105,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
 /*VGC_BRIDGE_JS*/
 (function(){
   const A=window.VGCApp, el=A.el, $=id=>document.getElementById(id);
-  let model, selected=0, goal=0, shares=[];
+  let model, selected=0, goal=0, shares=[], shareRevision=0;
   const label=b=>b.purpose.replace(/_/g," ");
   const signed=n=>n>0?"+"+n:String(n);
   const odds=r=>r.kind==="outspeed"?(r.required_percentile?r.outspeed_percent+"%":signed(r.margin)):Number(r.actual_probability.toFixed(2))+"%";
@@ -147,24 +183,115 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       [x.opponent_showdown_paste,x.source.kind,x.source.source_url,JSON.stringify(x.conditions||{},null,2)].filter(Boolean).join("\n")).join("\n\n");
     $("paste").textContent=b.showdown_paste;
     $("copy").textContent=A.t("copy_paste");
-    const share=shares[selected]||{};
-    $("result").textContent="Copy for Discord";
-    $("link").textContent="Copy browser link";
-    $("result").hidden=!share.share_text;
-    $("link").hidden=!share.share_url;
-    $("privacy").textContent=share.share_url?"Anyone with the link can read this set, opponent sets and checks. No account required.":
-      share.share_text?"This result is too large for a link. Copy the text instead.":"Ask for a share link in chat for this build.";
     A.clear($("fallback"));
+    showShare(b);
   }
-  for(const [id,key] of [["link","share_url"],["result","share_text"]]){
-    $(id).onclick=()=>{
-      const index=selected;
-      A.clear($("fallback"));
-      A.copyText(shares[index][key],$("fallback")).then(status=>{
-        if(status==="copied"&&selected===index){$(id).textContent=A.t("copied");A.announce(A.t("copied"));}
-      });
-    };
+  function showShare(b){
+    const snapshot=shares[selected]?.snapshot, options=$("share-options");
+    $("share-build").textContent=b.name.replace(/-/g," ")+" · "+label(b);
+    $("share-settings").hidden=!snapshot;
+    // Builds have the same ordered goals. A paired attack is one check.
+    const previous=Array.from(options.querySelectorAll("input"),input=>input.checked);
+    A.clear(options);
+    snapshot?.checks.forEach((check,i)=>{
+      const row=el("label"), input=el("input");
+      input.type="checkbox";input.checked=previous[i]??true;
+      const caption=el("span","",(i+1)+". "+check.title);
+      if(snapshot.checks.some((other,j)=>i!==j&&other.title===check.title)){
+        caption.append(el("small","",check.result));
+      }
+      row.append(input,caption);
+      options.append(row);
+    });
+    updateShare();
   }
+  async function browserLink(data){
+    // Match the public v1 fragment format and size limits in share.py.
+    const raw=new TextEncoder().encode(JSON.stringify(data));
+    if(raw.length>16384)return "";
+    const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"));
+    const bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    const token=btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    const url="https://vgc-mcp.onrender.com/share#1."+token;
+    return url.length<=1950?url:"";
+  }
+  async function updateShare(){
+    const revision=++shareRevision, snapshot=shares[selected]?.snapshot;
+    const link=$("link"), discord=$("result"), status=$("share-status"), preview=$("share-preview");
+    link.disabled=discord.disabled=true;
+    link.onclick=discord.onclick=null;
+    link.textContent="Copy browser link";discord.textContent="Copy for Discord";
+    A.clear($("share-fallback"));A.clear(preview);
+    for(const button of [link,discord]){
+      $(button.id+"-contents").hidden=true;
+      A.clear($(button.id+"-value"));
+    }
+    if(!snapshot){
+      status.textContent="Ask in chat for a share link. Specify the build, checks and whether to include opponent sets.";
+      return;
+    }
+    const hide=$("hide-opponents").checked, options=$("share-options").querySelectorAll("input");
+    const {format,paste,stats,subject_id}=snapshot;
+    const checks=snapshot.checks.filter((_,i)=>options[i].checked).map(c=>({
+      title:c.title,result:c.result,passed:c.passed,opponent_ids:c.opponent_ids,
+      details:hide?(c.public_details||""):c.details
+    }));
+    const data={format,paste,stats,subject_id,checks};
+    if(hide)data.opponents_hidden=true;
+    const header=["VGC MCP · Spread Lab · "+format,paste,
+      "HP / Atk / Def / SpA / SpD / Spe\n"+stats.join(" / ")];
+    const assumption=checks.some(c=>c.opponent_ids?.length===2)
+      ?"Assumes both moves land. No random secondary effects or end-of-turn recovery."
+      :"Odds assume attacks land. KO moves may be hypothetical.";
+    const render=full=>[...header,...checks.map(c=>[
+      (c.passed?"PASS  ":"MISS  ")+c.title,c.result,full&&c.details
+    ].filter(Boolean).join("\n")),assumption].join("\n\n");
+    const text=render(true);
+    preview.textContent=text;preview.scrollTop=0;
+    if(!checks.length){
+      status.textContent="Choose at least one check to share. To share just the set, use the Showdown copy button.";
+      return;
+    }
+    function enable(button,value){
+      $(button.id+"-contents").hidden=false;
+      $(button.id+"-value").textContent=value;
+      button.disabled=false;
+      button.onclick=()=>{
+        const fallback=el("div");
+        $("share-fallback").replaceChildren(fallback);
+        A.copyText(value,fallback).then(state=>{
+          if(state==="copied"&&revision===shareRevision){
+            fallback.setAttribute("role","status");
+            fallback.textContent=button===link?"Link copied":"Discord message copied";
+          }
+        });
+      };
+    }
+    const compact=text.length>1950, message=compact?render(false):text;
+    const discordNote=message.length>1950?"Too long for Discord. Select fewer checks.":
+      compact?"Discord will include only the build and check summaries.":"";
+    if(message.length<=1950){
+      enable(discord,"```\n"+message.replace(/`/g,"'")+"\n```");
+    }
+    status.textContent="Preparing link…";
+    try{
+      const url=await browserLink(data);
+      if(revision!==shareRevision)return;
+      if(url)enable(link,url);
+      status.textContent=[url?"":"Too large for a link. Select fewer checks or hide opponent sets.",discordNote].filter(Boolean).join(" ");
+    }catch{
+      if(revision!==shareRevision)return;
+      // The server pre-generates only the all-checks, hidden-sets link.
+      const original=shares[selected].share_url;
+      if(hide&&checks.length===snapshot.checks.length&&original&&original.length<=1950){
+        enable(link,original);
+        status.textContent=discordNote;
+      }else{
+        status.textContent="This browser cannot create a custom link. Copy the preview or ask for a link in chat. "+discordNote;
+      }
+    }
+  }
+  $("share-settings").onchange=updateShare;
   $("language").append(A.langSelect("lang",code=>{A.setLang(code);if(model)show();}));
   $("copy").onclick=()=>A.copyText($("paste").textContent,$("fallback")).then(status=>{
     if(status==="copied") $("copy").textContent=A.t("copied");
@@ -173,6 +300,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     onResult:function(data,meta){
       if(!data || !data.builds)return;
       model=data;shares=meta&&meta["vgc/shares"]||[];selected=goal=0;
+      A.clear($("share-options"));$("hide-opponents").checked=true;
       A.setLang(data.lang || "en");
       $("waiting").hidden=true;document.querySelector("main").hidden=false;
       $("note").textContent="✓ Meets target · × Misses target. Paired hits share one HP bar. Other checks start fresh. Odds assume hits land, without random secondary effects or end-of-turn healing. "+data.note;

@@ -20,6 +20,11 @@ def _table() -> dict[str, list[str]]:
     return raw["pokemon"]  # type: ignore[no-any-return]
 
 
+def species_names() -> tuple[str, ...]:
+    """Known species and forms from the bundled offline index."""
+    return tuple(_table())
+
+
 def species_abilities(name: str) -> list[str]:
     """PokeAPI ability ids for ``name`` (slot order: 1, 2, hidden); [] if unknown.
 

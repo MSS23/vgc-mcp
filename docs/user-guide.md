@@ -258,10 +258,15 @@ The result shows the entry effects and how many pairs of rolls survive.
 Ask for a Speed percentile to use weighted ladder spreads and exclude ties.
 Tap a build to carry the goals into a follow-up on compatible hosts.
 
-Copy the selected set, the result for Discord or a browser link. Anyone
-with the link can read or edit the snapshot, including the opposing sets.
-No login is required. An old link stays frozen when usage data changes.
-For clients without interactive cards, ask for a link in chat.
+Select your build and open **Share result**. Choose the checks to include.
+Paired attacks count as one check. Preview the link or Discord message.
+Your whole selected set stays visible. **Hide opponent sets** is on by
+default and leaves species, tested moves, battle conditions and results visible.
+Older links retain their original contents. Anyone with a link can read,
+edit or forward it without signing in. Results stay frozen when usage changes.
+The viewer loads sprites from Pokémon Showdown. Choose **Use still images**
+to stop animation. For clients without cards, ask for a link in chat and
+name the build and checks to share.
 
 ---
 

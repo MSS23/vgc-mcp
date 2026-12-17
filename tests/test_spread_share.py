@@ -7,11 +7,12 @@ import re
 import zlib
 from urllib.parse import urlsplit
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-from vgc_mcp.share import MAX_URL, share_fields, share_page
+from vgc_mcp.share import MAX_URL, encode_share, share_fields, share_page, share_snapshot
 
 
 def build():
@@ -70,6 +71,29 @@ def test_share_only_selected_build_and_group_non_adjacent_pair():
     assert "White Herb" in share["share_text"] and "target 65%" in share["share_text"]
 
 
+def test_selective_share_strips_private_details_before_encoding_and_keeps_pair():
+    original = build()
+    original["benchmarks"][0]["conditions"].update(
+        attacker_item="private item", is_critical=True, reflect_up=True, move_hits=3,
+    )
+    snapshot = share_snapshot(original)
+    share = encode_share(snapshot, [1], hide_opponents=True)
+    data = unpack(share["share_url"])
+    assert data["opponents_hidden"] and data["subject_id"] == "incineroar"
+    pair, = data["checks"]
+    assert pair["opponent_ids"] == ["sneasler", "rillaboom"]
+    assert "is critical True" in pair["details"] and "reflect up True" in pair["details"]
+    assert "move hits 3" in pair["details"] and "Some battle settings are hidden" in pair["details"]
+    for text in (json.dumps(data), share["share_text"]):
+        assert all(part in text for part in ("Chople Berry", "Close Combat", "Wood Hammer", "attack stage -1"))
+        assert all(part not in text for part in ("private", "White Herb", "Miracle Seed", "public_details",
+                                                 "Salamence", "67.62%"))
+    assert "White Herb" in encode_share(snapshot, [1])["share_text"]
+    for invalid in ([], [0], [4]):
+        with pytest.raises(ValueError):
+            encode_share(snapshot, invalid)
+
+
 def test_share_general_single_target_and_missed_goal():
     data = build()
     data["benchmarks"] = [
@@ -105,6 +129,8 @@ async def test_share_viewer_is_static_and_does_not_reflect_input():
         assert "no-referrer" == response.headers["referrer-policy"]
         csp = response.headers["content-security-policy"]
         assert "default-src 'none'" in csp and "frame-ancestors 'none'" in csp
+        assert "img-src https://play.pokemonshowdown.com/sprites/;" in csp
+        assert "/*VGC_DEX*/" not in response.text and '"incineroar":"incineroar"' in response.text
         nonce = re.search(r'<script nonce="([^"]+)">', response.text)[1]
         assert f"'nonce-{nonce}'" in csp and "unsafe-inline" not in csp
         assert nonce not in (await client.get("/share")).text

@@ -68,11 +68,17 @@ async def test_card_entry_share_and_recheck(render):
     follow = data["follow_up"]
     follow["benchmarks"][-1]["required_percentile"] = 75
     follow["benchmarks"] = [BenchmarkSpec(**g) for g in follow["benchmarks"]]
-    repeated = await render(pokemon_paste=original["showdown_paste"], **follow, share_build=1)
+    repeated = await render(pokemon_paste=original["showdown_paste"], **follow, share_build=1, share_checks=[1])
     assert not repeated.isError, repeated.content
     checks = repeated.structuredContent["builds"][0]["benchmarks"]
     assert checks[1]["conditions"]["attack_stage"] == -1 and not checks[2]["passed"]
     assert repeated.structuredContent["share"]["share_url"] in repeated.content[0].text
+    txt = repeated.structuredContent["share"]["share_text"]
+    assert "256/256" in txt and "White Herb" not in txt and "Outspeed" not in txt
+    full = await render(pokemon_paste=INCIN, **follow, share_build=1, share_checks=[1], hide_opponent_sets=False)
+    assert "White Herb" in full.structuredContent["share"]["share_text"]
+    invalid = await render(pokemon_paste=INCIN, **follow, share_build=1, share_checks=[3])
+    assert invalid.isError and "between 1 and 2" in invalid.content[0].text
 
 
 async def test_explicit_final_stages_are_never_applied_twice(render):

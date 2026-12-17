@@ -25,7 +25,10 @@ and count ties separately. Display rounding happens after aggregation.
 For paired checks `calc/paired.py` tracks ordered hits and supported berry
 and full-HP effects. The lab reuses the selected regulation snapshot for
 Speed goals. `share.py` projects a single build into a size-limited URL
-fragment. The viewer decodes locally and makes no third-party requests.
+fragment. The viewer decodes locally. Only allowlisted sprite IDs can load
+images from Pokémon Showdown. The browser sends no referrer. Showdown sees
+the requested species and the visitor's IP address. The shared URL omits
+opposing sets by default. The author card has both versions in tool metadata.
 
 ## What is MCP (Model Context Protocol)?
 

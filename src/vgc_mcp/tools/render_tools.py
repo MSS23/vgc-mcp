@@ -23,7 +23,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field
 
-from vgc_mcp.share import share_fields
+from vgc_mcp.share import encode_share, share_snapshot
 from vgc_mcp.ui import register_ui_resources, tool_meta
 from vgc_mcp.ui.i18n import (
     LANGS,
@@ -1349,6 +1349,8 @@ def register_render_tools(
         optimize: bool = True, regulation: str | None = None,
         natures: Annotated[list[Nature] | None, Field(min_length=1, max_length=25)] = None,
         share_build: Annotated[int | None, Field(ge=1, description="Only on request, include a browser link and Discord text for this one-based build in the chat. Anyone with the link can read the sets.")] = None,
+        share_checks: Annotated[list[int] | None, Field(min_length=1, max_length=6, description="One-based checks to share, with each pair counted once in first-appearance order. Defaults to all.")] = None,
+        hide_opponent_sets: Annotated[bool, Field(description="Exclude opponent pastes from the shared URL and Discord text. Species, checked moves and damage stay visible.")] = True,
     ) -> CallToolResult:
         """Interactive optimizer, before/after comparison and matchup matrix for exact Showdown sets.
 
@@ -1361,6 +1363,8 @@ def register_render_tools(
                                     optimize, regulation, natures)
             if share_build is not None and not 1 <= share_build <= len(data["builds"]):
                 raise ValueError(f"Choose a share_build between 1 and {len(data['builds'])}")
+            if share_checks is not None and share_build is None:
+                raise ValueError("Specify share_build when selecting checks to share")
             text = [data["headline"], data["note"], "Damage odds assume the attack hits."]
             shares = []
             for goal, row in zip(data["goals"], data["builds"][0]["benchmarks"]):
@@ -1370,11 +1374,14 @@ def register_render_tools(
                 for row in build["benchmarks"]:
                     text.append(json.dumps(row, ensure_ascii=False, default=str))
                 build["sprite_urls"] = sprite_urls(build["name"])
-                shares.append(share_fields(build, regulation=data["follow_up"]["regulation"]))
+                snapshot = share_snapshot(build, regulation=data["follow_up"]["regulation"])
+                shares.append({"snapshot": snapshot, **encode_share(snapshot, hide_opponents=True)})
             if share_build is not None:
-                selected = shares[share_build - 1]
+                selected = encode_share(shares[share_build - 1]["snapshot"], share_checks,
+                                        hide_opponents=hide_opponent_sets)
                 data["share"] = selected
-                text.extend(["Anyone with this link can read the selected set and opponents.",
+                text.extend(["Anyone with this link can read the selected build and checks. "
+                             + ("Opponent sets hidden." if hide_opponent_sets else "Opponent sets included."),
                              selected["share_url"] or "Result too large for a link. Copy the set instead.",
                              selected["share_text"]])
             return CallToolResult(content=[TextContent(type="text", text="\n\n".join(text))],

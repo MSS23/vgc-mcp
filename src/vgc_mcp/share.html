@@ -6,66 +6,140 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Shared spread · VGC MCP</title>
   <style nonce="__NONCE__">
+    :root {color-scheme:light dark;--bg:#eff4fe;--paper:#fff;--ink:#101e35;--muted:#465e80;--blue:#184ce1;--edge:#dce6f6;--wash:#eef4ff;--pass:#007450;--miss:#ac3029}
+    @media (prefers-color-scheme:dark) {
+      :root {--bg:#0c1425;--paper:#15223a;--ink:#f3f7ff;--muted:#b7c6df;--blue:#92b7ff;--edge:#304363;--wash:#203353;--pass:#61e0b8;--miss:#ff9e97}
+    }
     * {box-sizing:border-box}
-    body {margin:0;background:#eff4fe;color:#101e35;font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-    main {width:min(630px,94%);margin:26px auto;overflow-wrap:anywhere}
-    header,.line {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-    header {font-weight:800;color:#184ce1;margin-bottom:14px}
-    article,details {border:1px solid #dce6f6;background:white;border-radius:18px;padding:16px;margin:10px 0}
-    details {padding:0}
-    h1 {font-size:clamp(22px,5vw,30px);line-height:1.2;letter-spacing:-.035em;margin:0}
-    h2 {font-size:18px;margin:22px 0 8px}
-    p,small {color:#465e80;font-size:14px;margin:8px 0}
-    #stats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0;gap:3px}
-    #stats b {background:#eef4ff;padding:6px 0;border-radius:8px;text-align:center;font-size:18px}
+    body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    main {width:min(630px,94%);margin:16px auto 34px;overflow-wrap:anywhere}
+    header,.line,.heading {display:flex;align-items:center;gap:10px}
+    header,.line {justify-content:space-between;flex-wrap:wrap}
+    header {font-weight:800;color:var(--blue)}
+    header span {font-weight:500;color:var(--muted)}
+    article,details {border:1px solid var(--edge);background:var(--paper);border-radius:18px;margin:10px 0}
+    article {padding:clamp(12px,3vw,20px)}
+    h1 {font-size:clamp(22px,5vw,30px);line-height:1.2;letter-spacing:-.035em;margin:4px 0}
+    h1 span {display:block;font-size:16px;font-weight:600;letter-spacing:0;color:var(--muted);margin-top:4px}
+    h2 {font-size:19px;margin:22px 0 4px}
+    p,small {color:var(--muted);font-size:14px;margin:8px 0}
+    #format {font-weight:650;color:var(--blue)}
+    .sprite {display:grid;place-items:center;width:54px;height:52px}
+    .sprite img {width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}
+    #hero .sprite {width:clamp(82px,23vw,126px);height:clamp(82px,23vw,126px);background:radial-gradient(circle,var(--wash) 65%,transparent 66%)}
+    .ball {width:50%;aspect-ratio:1;border-radius:50%;border:2px solid var(--ink);position:relative;background:linear-gradient(var(--blue) 44%,var(--ink) 44% 56%,var(--paper) 56%)}
+    .ball::after {content:"";position:absolute;inset:30%;background:var(--paper);border:2px solid var(--ink);border-radius:50%}
+    #stats {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:14px 0;gap:4px}
+    #stats b {background:var(--wash);padding:6px 0;border-radius:8px;text-align:center;font-size:clamp(15px,4vw,18px)}
     #stats small {display:block;font-size:12px;margin:0}
     pre {white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}
-    summary {padding:16px;cursor:pointer}
-    summary::marker {color:#184ce1}
-    summary span {display:block;margin-top:6px;font-size:15px}
-    details pre {padding:0 16px 6px;margin-top:0}
+    summary {padding:12px;cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none}
+    summary::-webkit-details-marker {display:none}
+    summary::after {content:"";width:7px;height:7px;flex:none;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 0 auto}
+    details[open] summary::after {transform:rotate(225deg)}
+    .result {display:block;margin-top:4px;font-size:15px;color:var(--muted)}
+    details pre {padding:14px;margin:0;border-top:1px solid var(--edge)}
+    details p {padding:0 14px}
     .setup {padding:0 16px 12px}
-    .setup pre {padding:0}
-    .pass {color:#007751}
-    .miss {color:#ac3029}
+    .setup pre,.setup p {padding:0;border:0}
+    .pass {color:var(--pass)}
+    .miss {color:var(--miss)}
     button {background:#184ce1;color:white;padding:12px 16px;border:0;border-radius:12px;cursor:pointer;font:inherit;font-weight:700}
-    :focus-visible {outline:3px solid #d55b00;outline-offset:3px}
+    a,#motion {background:transparent;color:var(--blue);font-size:14px;padding:10px 0;min-height:44px}
+    :focus-visible {outline:3px solid #e87c00;outline-offset:3px}
   </style>
 </head>
 <body>
   <main>
-    <header>VGC MCP <span>Spread Lab</span></header>
-    <p>Shared snapshot · Anyone can edit a link. These results come from the sender and have not been independently verified.</p>
+    <header><div>VGC MCP <span>· Spread Lab</span></div><button id="motion" hidden></button></header>
     <p id="message" role="status">Open a complete Spread Lab link in a browser with JavaScript enabled.</p>
+    <p id="example" hidden><a href="/example">View an example Incineroar spread</a></p>
     <section id="viewer" hidden>
       <article>
-        <small id="format"></small>
-        <h1 id="subject"></h1>
-        <div id="stats"></div>
+        <div class="heading">
+          <div id="hero"></div>
+          <div><small id="format"></small><h1 id="subject"></h1></div>
+        </div>
+        <div id="stats" role="group" aria-label="Final stats"></div>
         <pre id="set" tabindex="0"></pre>
         <div class="line">
           <button id="copy">Copy Showdown set</button>
           <small id="status" role="status"></small>
         </div>
       </article>
+      <p>Shared snapshot · Anyone with this link can read the sets or edit their copy. The results are unverified.</p>
       <h2>Matchup checks</h2>
-      <small>Open a check to inspect it. Each check starts fresh. Paired attacks share one HP bar.</small>
+      <small id="guide"></small>
       <div id="checks"></div>
-      <p>Odds assume moves land. Paired attacks exclude random secondary effects and end-of-turn healing. KO moves can be hypothetical. Anyone with the link can read the sets.</p>
+      <p id="assumptions"></p>
     </section>
     <details>
-      <summary><b>Use Spread Lab in your assistant</b></summary>
+      <summary><b>Try this spread in your assistant</b></summary>
       <div class="setup">
-        <p>In Claude on the web, open Settings → Connectors → Add custom connector. Use VGC MCP as the name and paste this URL. Other remote MCP clients can use the same address.</p>
+        <p>No account is needed to view or copy a shared set. To run new checks in Claude on the web, open Settings → Connectors → Add custom connector. Name it VGC MCP and paste this URL. Other remote MCP clients can use the same address.</p>
         <pre>https://vgc-mcp.onrender.com/mcp</pre>
         <p>Copy the set above into your chat and tell your assistant which matchups to keep. For example, “Keep both survival checks. How much bulk would I lose at 116 Speed?”</p>
         <p>Cards depend on your client. You can also ask for a plain-text result or a browser link.</p>
       </div>
     </details>
+    <p>Pokémon sprites from Pokémon Showdown. Only sprite requests go to Showdown. The snapshot stays in the link.</p>
   </main>
   <script nonce="__NONCE__">
     "use strict";
     const el = id => document.getElementById(id);
+    const dex=/*VGC_DEX*/null;
+    const allowed = new Set(Object.values(dex || {}).filter(id => /^[a-z0-9-]+$/.test(id)));
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let animate = !motion.matches;
+
+    // Older links have only the Showdown paste and human-readable check titles.
+    function species(name, id) {
+      if (allowed.has(id)) return id;
+      const key = name.normalize("NFD").toLowerCase().replace(/♀/g,"f").replace(/♂/g,"m").replace(/[^a-z0-9]/g,"");
+      return dex && allowed.has(dex[key]) ? dex[key] : "";
+    }
+    function opponents(check) {
+      const names = check.title.replace(/^(Survive|Outspeed|KO) /,"").split(/ · | with | together$/)[0].split(" + ",2);
+      const ids = Array.isArray(check.opponent_ids) ? check.opponent_ids : [];
+      const group = node("span", "");
+      names.forEach((name, i) => group.append(sprite(species(name, ids[i]))));
+      return group;
+    }
+    function sprite(id) {
+      const icon = node("span", "");
+      icon.className = "sprite";
+      icon.setAttribute("aria-hidden","true");
+      const ball = node("span", "");
+      ball.className = "ball";
+      icon.append(ball);
+      if (!allowed.has(id)) return icon;
+      icon.dataset.sprite = id;
+      const img = new Image();
+      img.alt = "";
+      img.hidden = true;
+      img.referrerPolicy = "no-referrer";
+      const files = ["gen5/" + id + ".png", "dex/" + id + ".png"];
+      if (animate) files.unshift("ani/" + id + ".gif");
+      img.onload = () => {
+        img.hidden = false;
+        ball.hidden = true;
+      };
+      function tryNext() {
+        if (files.length) img.src = "https://play.pokemonshowdown.com/sprites/" + files.shift();
+      }
+      img.onerror = tryNext;
+      icon.append(img);
+      tryNext();
+      return icon;
+    }
+    function updateMotion(enabled) {
+      animate = enabled;
+      el("motion").textContent = animate ? "Use still images" : "Animate sprites";
+      document.querySelectorAll("[data-sprite]").forEach(icon => icon.replaceWith(sprite(icon.dataset.sprite)));
+    }
+    el("motion").onclick = () => updateMotion(!animate);
+    motion.addEventListener("change", event => updateMotion(!event.matches));
+    updateMotion(animate);
     async function decode(fragment) {
       if (fragment.length > 1950 || !/^#1\.[a-zA-Z0-9_-]+$/.test(fragment)) throw Error();
       const raw = atob(fragment.slice(3).replace(/-/g,"+").replace(/_/g,"/"));
@@ -100,7 +174,12 @@
     }
     function show(data) {
       el("format").textContent = data.format;
-      el("subject").textContent = data.paste.split("\n")[0];
+      const [name, item] = data.paste.split("\n")[0].split(" @ ");
+      const base = name.trim().replace(/ \([MF]\)$/, "");
+      const pokemon = base.match(/\(([^()]+)\)$/)?.[1] || base;
+      el("hero").replaceChildren(sprite(species(pokemon, data.subject_id)));
+      el("subject").textContent = name;
+      if (item) el("subject").append(node("span", " @ " + item));
       el("set").textContent = data.paste;
       const names = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
       el("stats").replaceChildren(...data.stats.map((value, i) => {
@@ -108,19 +187,38 @@
         stat.prepend(node("small", names[i]));
         return stat;
       }));
+      const paired = data.checks.some(check => check.title.endsWith(" together"));
+      const damage = data.checks.some(check => !check.title.startsWith("Outspeed "));
+      const ko = data.checks.some(check => check.title.startsWith("KO "));
+      el("assumptions").textContent = (damage ? "Damage odds assume moves land." : "Speed ties do not count as wins.") +
+        (paired ? " Paired attacks exclude random secondary effects and end-of-turn healing." : "") +
+        (ko ? " KO moves can be hypothetical." : "");
+      el("guide").textContent = (data.opponents_hidden === true
+        ? "The sender left out opponent sets. "
+        : "Open a check for sets and conditions. ") + "Each check starts fresh." +
+        (paired ? " Paired attacks share one HP bar." : "");
       el("checks").replaceChildren(...data.checks.map((check,index) => {
         const entry = document.createElement("details");
-        entry.open = index === 0 && check.title.endsWith(" together");
+        const pair = check.title.endsWith(" together");
+        entry.open = index === 0 && pair;
         const title = document.createElement("summary");
         const mark = node("strong", check.passed ? "Pass · " : "Miss · ");
         mark.className = check.passed ? "pass" : "miss";
-        title.append(mark, node("b", check.title), node("span", check.result));
-        entry.append(title, node("pre", check.details));
+        const label = node("span", "");
+        const result = node("span", check.result);
+        result.className = "result";
+        label.append(mark, node("b", check.title), result);
+        title.append(opponents(check), label);
+        entry.append(title);
+        if (pair) entry.append(node("p", "Each pair combines one damage roll from each attack. A pair counts as survived if at least 1 HP remains after both hits."));
+        if (check.details) entry.append(node("pre", check.details));
+        else if (!pair) entry.append(node("p", "No further details were shared."));
         return entry;
       }));
       el("status").textContent = "";
       el("viewer").hidden = false;
       el("message").hidden = true;
+      el("motion").hidden = !document.querySelector("[data-sprite]");
     }
     el("copy").onclick = async () => {
       try {
@@ -138,7 +236,13 @@
     async function load() {
       const current = ++revision;
       el("viewer").hidden = true;
+      el("motion").hidden = true;
       el("message").hidden = false;
+      el("example").hidden = !!location.hash;
+      if (!location.hash) {
+        el("message").textContent = "This URL has no spread attached. Open the complete link from the sender to see their result.";
+        return;
+      }
       el("message").textContent = "Opening snapshot…";
       try {
         const data = await decode(location.hash);

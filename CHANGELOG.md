@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- Shared results now show Pokémon Showdown GIFs, including on older links. Switch to still images or follow the device's reduced motion setting.
+- Choose a build and its checks, preview the browser link or Discord message and keep paired attacks together. New shares hide opposing sets by default.
+
 ## 1.8.0
 
 - Spread Lab pairs two attacks on one HP bar and can optimize for a weighted Speed percentile alongside separate matchups. Selections retain the full list of goals for follow-ups.

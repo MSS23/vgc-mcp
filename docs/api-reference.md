@@ -758,7 +758,11 @@ Ties are reported separately. Only explicit Speed multipliers apply.
 See the [reproducible example](spread-lab-example.json).
 
 For a requested link in chat pass `share_build` (one-based, original first).
-The response includes the chosen URL and Discord text. Cards receive
+Optional `share_checks` selects one-based checks in first-appearance order.
+Paired hits count once. The default includes all checks. Opponent sets are
+omitted unless `hide_opponent_sets=false`. Your selected paste, opposing species,
+tested moves, results and field conditions remain visible. The response
+includes the chosen URL and Discord text. Cards receive
 per-build options in result metadata. Oversize links fall back to text.
 Anyone with the link can inspect or edit the encoded result. The server
 receives only a GET for the static viewer at `/share`. No login is required.

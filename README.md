@@ -50,10 +50,12 @@ uses balanced physical and special bulk after nature rounding.
 The matrix checks up to six goals against the same opponent sets. Ask Claude
 to rerun it after changing the field. Text clients get the results as well.
 
-Use **Copy browser link** or **Copy for Discord** for the selected build.
-In a text-only client ask for the share link. Anyone who gets the link can
-read the selected set, opponents and checks. Keep private tournament sets
-out of shared results. Snapshots can be edited and cannot be revoked.
+Open **Share result** on the build you want, choose your checks and preview
+the link or Discord message. In chat, try “Share just the Speed check for
+this build and hide opponent sets.” Anyone with the link can read your full
+set. Opponent sets stay hidden by default, but names, tested moves, conditions
+and results remain visible. Links can be edited and cannot be revoked.
+The viewer loads sprites from Pokémon Showdown and offers still images.
 
 To continue later, ask Claude to save the team and goals as a named project.
 Local stdio supports projects automatically. Hosted projects require a private
