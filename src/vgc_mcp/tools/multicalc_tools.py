@@ -557,6 +557,12 @@ def register_multicalc_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Optio
             # Build all threats in parallel
             threat_tasks = [_build_pokemon_from_smogon(t, pokeapi) for t in meta_threats]
             threat_results = await asyncio.gather(*threat_tasks, return_exceptions=True)
+            await attach_weights(
+                pokeapi,
+                [m["move"].name for m in team_members if "move" in m],
+                *[m["pokemon"] for m in team_members if "pokemon" in m],
+                *[t for t in threat_results if isinstance(t, PokemonBuild)],
+            )
             logger.debug(
                 "Built %d members + %d threats in %.1fms",
                 len(valid_members), len(meta_threats),

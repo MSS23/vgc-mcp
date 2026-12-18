@@ -58,6 +58,7 @@ from vgc_mcp_core.calc.stats_champions import calculate_speed_sp
 from vgc_mcp_core.data.abilities import species_abilities
 from vgc_mcp_core.formats.showdown import (
     ParsedPokemon,
+    PasteFormatError,
     ShowdownParseError,
     export_pokemon_to_showdown,
     format_showdown_species,
@@ -65,6 +66,7 @@ from vgc_mcp_core.formats.showdown import (
     parse_showdown_pokemon,
     parsed_to_pokemon_build,
     pokemon_build_to_showdown,
+    resolve_paste_pokemon,
 )
 from vgc_mcp_core.models.move import GEN9_SPECIAL_MOVES
 from vgc_mcp_core.models.pokemon import Nature, PokemonBuild, get_nature_modifier
@@ -1861,9 +1863,10 @@ def register_render_tools(
                 hint = cfg.get_format_system(reg_code)
                 builds = []
                 for p in parsed_team:
-                    species = p.species.lower().replace(" ", "-")
-                    base = await pokeapi.get_base_stats(species)
-                    types = await pokeapi.get_pokemon_types(species)
+                    try:  # both Mega paste styles become one set; same fetch as before otherwise
+                        p, species, base, types = await resolve_paste_pokemon(pokeapi, p)
+                    except PasteFormatError as e:
+                        return _error(error_response(ErrorCodes.INVALID_PARAMETER, str(e)))
                     builds.append(parsed_to_pokemon_build(
                         p, base, types, extra_kwargs={"name": species}, format_hint=hint,
                     ))

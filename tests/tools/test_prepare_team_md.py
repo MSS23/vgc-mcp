@@ -129,11 +129,13 @@ async def test_md_team_without_sps_uses_limitless_and_effective_speed(mcp):
     assert "EVs:" in report["showdown_paste"]
     filled = [a for a in report["assumptions"] if "no SPs in the paste" in a]
     assert len(filled) == 6
-    assert any(a.startswith("Metagross: no SPs in the paste; filled 2/32/0/0/0/32") for a in filled)
+    assert any(a.startswith("Metagross-Mega: no SPs in the paste; filled 2/32/0/0/0/32") for a in filled)
     assert any(a.startswith("Primarina") and "neutral default" in a for a in filled)
 
     tiers = {row["pokemon"]: row for row in report["speed_tiers"]}
-    assert tiers["Metagross"]["speed"] == 178 and tiers["Metagross"]["mega_form"] == "metagross-mega"
+    # A stone holder is read as its Mega form (same numbers; the paste still names the base species).
+    assert tiers["metagross-mega"]["speed"] == 178 and tiers["metagross-mega"]["mega_form"] == "metagross-mega"
+    assert "Metagross @ Metagrossite" in report["showdown_paste"]
     assert tiers["Raichu"]["speed"] == 178
 
     by_pair = {(r["pokemon"], r["opponent"]): r for r in report["matchups"]}
@@ -142,7 +144,7 @@ async def test_md_team_without_sps_uses_limitless_and_effective_speed(mcp):
     assert basc["speed"]["opponent_item"] == "choice-scarf"
     assert "without it" in basc["speed"]["item_note"] and "you are faster" in basc["speed"]["item_note"]
     assert basc["source"]["kind"] == "limitless_marginals"
-    floette = by_pair[("Metagross", "floette-mega")]
+    floette = by_pair[("metagross-mega", "floette-mega")]
     assert floette["speed"]["pokemon"] == 178
     assert by_pair[("Incineroar", "basculegion")]["intimidate"]["on_their_attacks"] == "Intimidate (-1 Atk)"
     assert "Speed items to watch" in report["report_markdown"]

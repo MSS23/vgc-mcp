@@ -29,7 +29,7 @@ from vgc_mcp_core.models.pokemon import (
 )
 from vgc_mcp_core.rules.format_detect import detect_champions_format
 from vgc_mcp_core.tools import get_common_spread
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 from vgc_mcp_core.utils.normalize import normalize_move
 
@@ -212,6 +212,11 @@ def register_delta_tools(
                 return {"name": t_name, "ok": False, "error": str(e)}
 
         threat_data = await asyncio.gather(*[_resolve_threat(t) for t in threats])
+        resolved = [td for td in threat_data if td["ok"]]
+        await attach_weights(
+            pokeapi, [td["move"].name for td in resolved],
+            me_before, me_after, *[td["build"] for td in resolved],
+        )
 
         # Compute matchups
         rows = []

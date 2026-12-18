@@ -14,11 +14,18 @@ from vgc_mcp_core.calc.matchup import (
     find_team_threats,
 )
 from vgc_mcp_core.team.manager import TeamManager
+from vgc_mcp_core.tools.build_helpers import attach_weights
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 
-def register_matchup_tools(mcp: FastMCP, team_manager: TeamManager):
+def register_matchup_tools(mcp: FastMCP, team_manager: TeamManager, pokeapi=None):
     """Register matchup analysis tools with the MCP server."""
+
+    async def _attach_team_weights() -> None:
+        # Threat sets carry weight moves (Kingambit's Low Kick): power is the team member's weight.
+        if pokeapi is not None:
+            moves = [m for threat in COMMON_THREATS.values() for m in threat["moves"]]
+            await attach_weights(pokeapi, moves, *team_manager.team.pokemon)
 
     @mcp.tool(
         title="Analyze Threat Matchup",
@@ -55,6 +62,7 @@ def register_matchup_tools(mcp: FastMCP, team_manager: TeamManager):
                     available_threats=list(COMMON_THREATS.keys()),
                 )
 
+            await _attach_team_weights()
             analysis = analyze_threat_matchup(team_manager.team, threat_name)
 
             result = {
@@ -94,6 +102,7 @@ def register_matchup_tools(mcp: FastMCP, team_manager: TeamManager):
             if team_manager.size == 0:
                 return error_response(ErrorCodes.TEAM_EMPTY, "No Pokemon on team. Add Pokemon first.")
 
+            await _attach_team_weights()
             summary = find_team_threats(team_manager.team)
 
             return {
@@ -256,6 +265,7 @@ def register_matchup_tools(mcp: FastMCP, team_manager: TeamManager):
                 return error_response(ErrorCodes.TEAM_EMPTY, "No Pokemon on team. Add Pokemon first.")
 
             # Get threat summary
+            await _attach_team_weights()
             threat_summary = find_team_threats(team_manager.team)
 
             # Analyze common attacking types

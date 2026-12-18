@@ -12,7 +12,7 @@ from vgc_mcp_core.calc.matchup import COMMON_THREATS, analyze_threat_matchup
 from vgc_mcp_core.config import logger
 from vgc_mcp_core.rules.format_detect import detect_champions_format
 from vgc_mcp_core.team.manager import TeamManager
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.utils.errors import ErrorCodes, api_error, error_response
 
 
@@ -99,6 +99,12 @@ def register_team_matchup_tools(mcp: FastMCP, pokeapi: PokeAPIClient, smogon: Op
 
                 # Analyze against top meta threats
                 top_threats = list(COMMON_THREATS.keys())[:20]
+                # Threat sets include Low Kick, whose power is the team member's weight.
+                await attach_weights(
+                    pokeapi,
+                    [m for t in top_threats for m in COMMON_THREATS[t]["moves"]],
+                    *team_slots,
+                )
 
                 for threat_name in top_threats:
                     try:

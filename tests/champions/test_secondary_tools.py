@@ -57,6 +57,9 @@ class _FakePokeAPI:
     async def get_pokemon_types(self, name):
         return list(_TYPES.get(name.lower(), ["normal"]))
 
+    async def get_weight_kg(self, name):
+        return None
+
 
 class _FakeSmogon:
     async def get_pokemon_usage(self, *a, **k):

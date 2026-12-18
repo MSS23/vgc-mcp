@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Low Kick, Grass Knot, Heavy Slam and Heat Crash now get their power from the Pokémon's weights in more tools: `calculate_team_coverage_matrix`, `compare_build_changes`, `analyze_team_matchup`, `find_breakpoint` and `analyze_paste_bulk`. These rows used to read "N/A (weight unavailable)" or 0 damage.
+- `analyze_matchup`, `find_threats_to_team` and `full_matchup_report` fetch the team's weights, so Kingambit's Low Kick counts when they work out which team members it threatens.
+- `analyze_team_vs_meta`, `compare_two_teams` and `analyze_vs_specific_team` are unchanged: they score matchups with generic STAB moves and never calculate a weight-based move.
+- Pastes given to `prepare_team`, `render_team_card`, `analyze_paste_bulk` and the tournament paste tools accept team-sheet Megas ("Metagross @ Metagrossite") as well as the Mega form name ("Metagross-Mega"), and calculate both as the Mega. `prepare_team` keys such a member by its Mega form (`metagross-mega`).
+- `calculate_damage_output` prints abilities formatted ("No Guard") instead of the slug ("no-guard").
+- When a Pokémon's weight is unavailable, `analyze_paste_bulk` leaves the weight-based move out and lists it in `warnings` and under "Not calculated" (it used to show 0-0% "Survives"), and `find_breakpoint` returns an error instead of "not achievable" or 0 investment.
+- Names with an apostrophe keep it lowercase in calc text ("Dragon's Maw", not "Dragon'S Maw").
+- `prepare_team` fills a team-sheet Mega that has no Stat Points from its base species' most common spread when the usage file lists only the base species.
+
 ## 1.9.0
 
 - Low Kick, Grass Knot, Heavy Slam and Heat Crash now get their power from the Pokémon's weights (the target's weight, or the weight ratio) in the damage, bulk calc, coverage and survival/KO spread tools; `base_power` shows the worked-out value. If a weight is missing the verdict is "N/A (weight unavailable)" with a warning, never a made-up number.

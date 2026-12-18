@@ -18,14 +18,17 @@ from vgc_mcp_core.calc.team_matchup import (
 )
 from vgc_mcp_core.data.sample_teams import ALL_SAMPLE_TEAMS
 from vgc_mcp_core.formats.showdown import (
+    PasteFormatError,
     ShowdownParseError,
+    normalize_mega_paste,
     parse_showdown_pokemon,
     parse_showdown_team,
     parsed_to_pokemon_build,
+    resolve_paste_pokemon,
 )
-from vgc_mcp_core.models.move import MoveCategory
+from vgc_mcp_core.models.move import MoveCategory, is_weight_move, weight_move_power
 from vgc_mcp_core.models.pokemon import EVSpread, Nature, PokemonBuild
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 # Priority moves that Armor Tail / Queenly Majesty / Dazzling block
@@ -57,6 +60,10 @@ async def _parsed_to_build(parsed_mon, pokeapi: PokeAPIClient) -> Optional[Pokem
     path byte-for-byte.
     """
     try:
+        if normalize_mega_paste(parsed_mon) is not parsed_mon:
+            # A Mega in either paste style: one internal set (wrong stone -> None, like any bad set)
+            parsed_mon, _, base_stats, types = await resolve_paste_pokemon(pokeapi, parsed_mon)
+            return parsed_to_pokemon_build(parsed_mon, base_stats, types)
         # Get base stats from PokeAPI
         base_stats = await pokeapi.get_base_stats(parsed_mon.species)
         types = await pokeapi.get_pokemon_types(parsed_mon.species)
@@ -489,9 +496,16 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
             if not parsed:
                 return error_response(ErrorCodes.PARSE_ERROR, 'Could not parse Pokemon paste')
 
-            # Get base stats and types
-            base_stats = await pokeapi.get_base_stats(parsed.species)
-            pokemon_types = await pokeapi.get_pokemon_types(parsed.species)
+            # Get base stats and types (a Mega in either paste style becomes one internal set)
+            try:
+                is_mega = normalize_mega_paste(parsed) is not parsed
+            except PasteFormatError as e:
+                return error_response(ErrorCodes.INVALID_PARAMETER, str(e))
+            if is_mega:
+                parsed, _, base_stats, pokemon_types = await resolve_paste_pokemon(pokeapi, parsed)
+            else:
+                base_stats = await pokeapi.get_base_stats(parsed.species)
+                pokemon_types = await pokeapi.get_pokemon_types(parsed.species)
 
             # Build the Pokemon (format-aware: Champions SPs paste -> champions build)
             your_pokemon = parsed_to_pokemon_build(parsed, base_stats, pokemon_types)
@@ -544,6 +558,7 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
             survives_special = []
             does_not_survive = []
             blocked_moves = []  # Moves blocked by ability
+            warnings: list[str] = []  # Moves left out, with the reason
 
             for threat_name, threat_usage_data in sorted_pokemon:
                 # Skip if it's the same Pokemon
@@ -616,7 +631,17 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
                 for move_name, move_usage in threat_moves_raw:
                     try:
                         move = await pokeapi.get_move(move_name, threat_name)
-                        if not move or not move.power or move.power == 0:
+                        if not move or (not move.power and not is_weight_move(move.name)):
+                            continue
+                        await attach_weights(pokeapi, [move.name], threat_pokemon, your_pokemon)
+                        if is_weight_move(move.name) and weight_move_power(
+                            move.name, threat_pokemon.weight_kg, your_pokemon.weight_kg
+                        ) is None:
+                            # A 0% row would read as "Survives".
+                            warnings.append(
+                                f"{threat_name} {move.name}: not calculated, a Pokemon's weight was "
+                                "unavailable for this weight-based move"
+                            )
                             continue
 
                         # Check if this is a priority move blocked by ability
@@ -791,11 +816,17 @@ def register_tournament_tools(mcp: FastMCP, pokepaste: PokePasteClient, pokeapi:
                     lines.append(f"- {blocked['move']} ({blocked['attacker']}) - Priority blocked")
                 lines.append("")
 
+            if warnings:
+                lines.append("### Not calculated")
+                lines.extend(f"- {w}" for w in warnings)
+                lines.append("")
+
             return {
                 "success": True,
                 "pokemon": parsed.species,
                 "nature": parsed.nature,
                 "format_system": your_pokemon.format_system,
+                "warnings": warnings,
                 ("sps" if is_champions_subject else "evs"): {
                     "hp": spread_hp,
                     "def": spread_def,

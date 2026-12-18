@@ -1,6 +1,7 @@
 """Damage calculation tool handlers (transport-agnostic, return dicts)."""
 
 import logging
+from string import capwords
 from typing import Any, Optional
 
 from vgc_mcp_core.api.pokeapi import PokeAPIClient
@@ -72,7 +73,7 @@ async def _get_common_spread(pokemon_name: str) -> Optional[dict]:
 
 def _display(name: str) -> str:
     """'flutter-mane' -> 'Flutter Mane' for headlines."""
-    return name.replace("-", " ").title()
+    return capwords(name.replace("-", " "))  # str.title() gives "Dragon'S Maw"
 
 
 def damage_headline(move: str, defender: str, result: Any) -> str:
@@ -158,7 +159,7 @@ def format_transparent_output(
     # Attacker details
     lines.append(f"**Nature:** {format_nature(attacker.nature)}")
     lines.append(f"**Item:** {attacker.item or 'None'}")
-    lines.append(f"**Ability:** {attacker.ability or 'None'}")
+    lines.append(f"**Ability:** {_display(attacker.ability) if attacker.ability else 'None'}")
     if attacker.tera_type:
         lines.append(f"**Tera:** {attacker.tera_type.title()} (Active)")
     else:
@@ -196,7 +197,7 @@ def format_transparent_output(
     # Defender details
     lines.append(f"**Nature:** {format_nature(defender.nature)}")
     lines.append(f"**Item:** {defender.item or 'None'}")
-    lines.append(f"**Ability:** {defender.ability or 'None'}")
+    lines.append(f"**Ability:** {_display(defender.ability) if defender.ability else 'None'}")
     if defender.tera_type:
         lines.append(f"**Tera:** {defender.tera_type.title()} (Active)")
     else:

@@ -16,9 +16,11 @@ from ..calc.outcomes import calculate_move_outcomes, result_from_outcomes
 from ..calc.verified_spreads import recommend_verified_candidates, verify_benchmarks
 from ..data_source import reg_label
 from ..formats.showdown import (
+    normalize_mega_paste,
     parse_showdown_team,
     parsed_to_pokemon_build,
     pokemon_build_to_showdown,
+    resolve_paste_pokemon,
 )
 from ..models.pokemon import (
     EVSpread,
@@ -81,9 +83,12 @@ async def hydrate_paste(
         Nature(mon.nature.lower())  # Reject misspelled natures rather than silently using Serious.
         if system == "champions" and (mon.tera_type or any(iv != 31 for iv in mon.ivs.values())):
             raise ValueError("Champions has no Terastallization or adjustable IVs; remove Tera Type and non-31 IV lines")
-        stats, types = await asyncio.gather(
-            pokeapi.get_base_stats(mon.species), pokeapi.get_pokemon_types(mon.species)
-        )
+        if normalize_mega_paste(mon) is mon:
+            stats, types = await asyncio.gather(
+                pokeapi.get_base_stats(mon.species), pokeapi.get_pokemon_types(mon.species)
+            )
+        else:  # a Mega in either paste style: one internal set (PasteFormatError is a ValueError)
+            mon, _, stats, types = await resolve_paste_pokemon(pokeapi, mon)
         build = parsed_to_pokemon_build(mon, stats, types, format_hint=system)
         if build.format_system != system:
             raise ValueError("Paste allocation system does not match the selected regulation")
@@ -355,6 +360,9 @@ async def species_spreads(
         return [], None
     meta = (src.stats or {}).get("_meta") or {}
     usage = await smogon.get_pokemon_usage(name, meta.get("format"), meta.get("rating"), meta.get("month"))
+    if not usage and "-mega" in name:  # chaos files list a team-sheet Mega under its base species
+        usage = await smogon.get_pokemon_usage(
+            name.split("-mega")[0], meta.get("format"), meta.get("rating"), meta.get("month"))
     spreads = [sp for sp in (usage or {}).get("spreads") or [] if isinstance(sp.get(key), dict)]
     return spreads, src.source_line if spreads else None
 

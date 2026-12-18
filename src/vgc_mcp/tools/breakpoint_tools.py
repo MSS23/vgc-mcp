@@ -38,6 +38,7 @@ from vgc_mcp_core.calc.stats_champions import (
     calculate_speed_sp,
 )
 from vgc_mcp_core.formats.showdown import pokemon_build_to_showdown
+from vgc_mcp_core.models.move import is_weight_move, weight_move_power
 from vgc_mcp_core.models.pokemon import (
     BaseStats,
     EVSpread,
@@ -52,7 +53,7 @@ from vgc_mcp_core.tools.ability_helpers import (
     compute_intimidate_attack_stage,
     resolve_ability,
 )
-from vgc_mcp_core.tools.build_helpers import build_pokemon
+from vgc_mcp_core.tools.build_helpers import attach_weights, build_pokemon
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 # Natures that boost / nerf each stat
@@ -360,6 +361,14 @@ def _min_evs_to_reach(base: int, target: int, nature_mod: float, level: int = 50
     return None
 
 
+def _weight_unavailable(move_name: str) -> dict[str, Any]:
+    """A weight move with no weight has no power: say so instead of a wrong number."""
+    return error_response(
+        ErrorCodes.API_NOT_FOUND,
+        f"A Pokemon's weight is unavailable, so the weight-based move {move_name} cannot be calculated.",
+    )
+
+
 async def _find_ko_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_types, tgt_spread,
                               me_name, tgt_name, move_name, me_ability=None,
                               is_champions=False):
@@ -373,6 +382,11 @@ async def _find_ko_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_types, t
     plus_nature = _PLUS_NATURES[offensive_stat]
 
     tgt_build = _build_from_spread(tgt_base, tgt_types, tgt_name, tgt_spread)
+    # The sweep builds are made in sync code: fetch the weights once on a probe.
+    me_probe = _build_from_spread(me_base, me_types, me_name, {})
+    await attach_weights(pokeapi, [move.name], me_probe, tgt_build)
+    if is_weight_move(move.name) and weight_move_power(move.name, me_probe.weight_kg, tgt_build.weight_kg) is None:
+        return _weight_unavailable(move.name)
 
     # Defender Intimidate event: if target has Intimidate and we're using a
     # physical move, drop our Atk by -1 (accounting for blockers/punishers).
@@ -393,7 +407,7 @@ async def _find_ko_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_types, t
             me_base, me_types, me_name, offensive_stat,
             mod, move, tgt_build,
             me_ability=me_ability, intim_stage=intim_stage if is_physical else 0,
-            is_champions=is_champions,
+            is_champions=is_champions, me_weight=me_probe.weight_kg,
         )
         if cost is None:
             options.append({"label": label, "nature": nature, "achievable": False})
@@ -468,7 +482,7 @@ def _build_champions_subject(me_base, me_types, me_name, nature, sp_dict,
 
 def _min_invest_for_ko(me_base, me_types, me_name, off_stat, nat_mod, move, tgt_build,
                        me_ability=None, intim_stage: int = 0,
-                       is_champions=False) -> Optional[int]:
+                       is_champions=False, me_weight=None) -> Optional[int]:
     nature = Nature.SERIOUS
     if nat_mod > 1.0:
         if off_stat == "attack":
@@ -484,6 +498,7 @@ def _min_invest_for_ko(me_base, me_types, me_name, off_stat, nat_mod, move, tgt_
                 me_base, me_types, me_name, nature, {off_stat: sp},
                 ability=me_ability,
             )
+            me_build.weight_kg = me_weight
             result = calculate_damage(
                 me_build, tgt_build, move,
                 DamageModifiers.from_scenario(
@@ -507,6 +522,7 @@ def _min_invest_for_ko(me_base, me_types, me_name, off_stat, nat_mod, move, tgt_
             ivs=IVSpread(),
             ability=me_ability,
         )
+        me_build.weight_kg = me_weight
         result = calculate_damage(
             me_build, tgt_build, move,
             DamageModifiers.from_scenario(
@@ -533,6 +549,11 @@ async def _find_survival_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_ty
     plus_nature = _PLUS_NATURES[def_stat]
 
     tgt_build = _build_from_spread(tgt_base, tgt_types, tgt_name, tgt_spread)
+    # The sweep builds are made in sync code: fetch the weights once on a probe.
+    me_probe = _build_from_spread(me_base, me_types, me_name, {})
+    await attach_weights(pokeapi, [move.name], me_probe, tgt_build)
+    if is_weight_move(move.name) and weight_move_power(move.name, tgt_build.weight_kg, me_probe.weight_kg) is None:
+        return _weight_unavailable(move.name)
 
     # Our (defender) Intimidate vs the target's (attacker) ability — drop their
     # Atk for physical moves only.
@@ -555,7 +576,7 @@ async def _find_survival_breakpoint(pokeapi, me_base, me_types, tgt_base, tgt_ty
             nat_mod, move, tgt_build, survival_chance,
             me_ability=me_ability,
             intim_stage=intim_stage if is_physical else 0,
-            is_champions=is_champions,
+            is_champions=is_champions, me_weight=me_probe.weight_kg,
         )
         if best is None:
             options.append({"label": label, "nature": nature, "achievable": False})
@@ -647,7 +668,7 @@ def _build_from_spread(
 def _min_total_invest_for_survival(me_base, me_types, me_name, def_stat,
                                    nat_mod, move, tgt_build, survival_chance,
                                    me_ability=None, intim_stage: int = 0,
-                                   is_champions=False) -> Optional[tuple[int, int]]:
+                                   is_champions=False, me_weight=None) -> Optional[tuple[int, int]]:
     nature = Nature.SERIOUS
     if nat_mod > 1.0:
         nature = Nature((_PLUS_NATURES[def_stat]).upper().lower())
@@ -670,6 +691,7 @@ def _min_total_invest_for_survival(me_base, me_types, me_name, def_stat,
                     me_base, me_types, me_name, nature,
                     {"hp": hp_sp, def_stat: def_sp}, ability=me_ability,
                 )
+                me_build.weight_kg = me_weight
                 result = calculate_damage(
                     tgt_build, me_build, move,
                     DamageModifiers.from_scenario(
@@ -702,6 +724,7 @@ def _min_total_invest_for_survival(me_base, me_types, me_name, def_stat,
                 ivs=IVSpread(),
                 ability=me_ability,
             )
+            me_build.weight_kg = me_weight
             result = calculate_damage(
                 tgt_build, me_build, move,
                 DamageModifiers.from_scenario(

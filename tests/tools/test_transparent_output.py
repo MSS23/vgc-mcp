@@ -122,12 +122,22 @@ class TestTransparentOutput:
         assert "Attacker: Flutter Mane" in output
         assert "Timid" in output
         assert "choice-specs" in output
-        assert "protosynthesis" in output
+        assert "**Ability:** Protosynthesis" in output
 
         # Check defender section
         assert "Defender: Incineroar" in output
         assert "Careful" in output
         assert "assault-vest" in output
+        assert "**Ability:** Intimidate" in output
+
+    def test_missing_ability_prints_none(self, sample_attacker, sample_defender, sample_move, sample_damage_result):
+        output = format_transparent_output(
+            sample_attacker.model_copy(update={"ability": None}),
+            sample_defender.model_copy(update={"ability": "no-guard"}),
+            sample_move, sample_damage_result, [],
+        )
+        assert "**Ability:** None" in output
+        assert "**Ability:** No Guard" in output
 
     def test_shows_move_details(self, sample_attacker, sample_defender, sample_move, sample_damage_result):
         """Output should show move details."""
