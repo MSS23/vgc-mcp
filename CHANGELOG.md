@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.1
 
 - Low Kick, Grass Knot, Heavy Slam and Heat Crash now get their power from the Pokémon's weights in more tools: `calculate_team_coverage_matrix`, `compare_build_changes`, `analyze_team_matchup`, `find_breakpoint` and `analyze_paste_bulk`. These rows used to read "N/A (weight unavailable)" or 0 damage.
 - `analyze_matchup`, `find_threats_to_team` and `full_matchup_report` fetch the team's weights, so Kingambit's Low Kick counts when they work out which team members it threatens.
