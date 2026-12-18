@@ -21,6 +21,8 @@ from collections import defaultdict
 from threading import Lock
 from typing import Any, Awaitable, Callable, Iterable
 
+from vgc_mcp_core.state.session_registry import RESCUED_SCOPE_KEY, session_state_refused
+
 Scope = dict
 Receive = Callable[[], Awaitable[dict]]
 Send = Callable[[dict], Awaitable[None]]
@@ -238,7 +240,41 @@ class SessionTolerantMCP:
                 _log_rescue(reason, "initialize", user_agent)
             return await self.app(stripped if session_id is not None else scope, replay, send)
         _log_rescue(reason, ",".join(m for m in methods if m) or "?", user_agent)
+        stripped[RESCUED_SCOPE_KEY] = True  # tools read it via session_rescued()
         await stateless.handle_request(stripped, replay, send)
+
+
+def guard_session_lost(server: Any) -> None:
+    """Answer a rescued call that needed session state with ``session_lost``. Idempotent.
+
+    Install before ``telemetry.instrument`` so the code is counted in ``/stats``.
+    """
+    from vgc_mcp_core.utils.errors import SESSION_LOST_MESSAGE, ErrorCodes, error_response
+
+    from .telemetry import result_error
+
+    manager = server._tool_manager
+    if getattr(manager, "_vgc_session_guard", False):
+        return
+    original = manager.call_tool
+
+    async def call_tool(name: str, arguments: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
+        try:
+            result = await original(name, arguments, *args, **kwargs)
+        except Exception:
+            if not session_state_refused():
+                raise
+        else:
+            # A tool that treats the team as optional context and still succeeds keeps its answer.
+            if not session_state_refused() or result_error(result) is None:
+                return result
+        lost = error_response(ErrorCodes.SESSION_LOST, SESSION_LOST_MESSAGE)
+        if kwargs.get("convert_result"):
+            return manager.get_tool(name).fn_metadata.convert_result(lost)
+        return lost
+
+    manager.call_tool = call_tool
+    manager._vgc_session_guard = True
 
 
 def _jsonrpc_methods(body: bytes) -> list[Any] | None:

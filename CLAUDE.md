@@ -388,7 +388,14 @@ workflows do not run on pushes either, see AGENTS.md "Local gate"). The free ins
 idle (the keep-alive workflow was removed; an external `/health` pinger is the
 zero-cost fix, see docs/deploy.md). Sessions are in-memory, so
 `http_middleware.SessionTolerantMCP` serves requests with a missing or dead
-`Mcp-Session-Id` statelessly instead of 400/404; never flip the app to
+`Mcp-Session-Id` statelessly instead of 400/404. On such a rescued request any
+tool that reaches `team_manager`/`build_manager`/`battle_manager` answers
+`session_lost` ("reconnect and import the team again") instead of using a fresh
+empty team (`SessionRegistry.current()` refuses, `guard_session_lost` shapes the
+error); tools that take everything in their arguments still work, and a tool that
+uses the team only as optional context must guard it with `session_rescued()`.
+`get_regulation_config()` gives a rescued call a per-request default config (never
+stored); explicit setters call `refuse_if_rescued()`. Never flip the app to
 `stateless_http=True` (that drops team/build/regulation state on every call).
 `scripts/verify_production.py --expected-sha <sha>` waits for that revision and
 smoke-tests `/mcp` (core profile) and `/mcp/full` (every tool).

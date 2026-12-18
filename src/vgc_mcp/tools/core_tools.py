@@ -7,6 +7,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from vgc_mcp_core.api.smogon import SmogonStatsClient
+from vgc_mcp_core.state.session_registry import session_rescued
 from vgc_mcp_core.team.core_builder import (
     POKEMON_ROLES,
     analyze_core_synergy,
@@ -53,7 +54,7 @@ def register_core_tools(
             suggestions = await suggest_partners(
                 pokemon_name,
                 smogon_client,
-                existing_team=team_manager.team if team_manager.size > 0 else None,
+                existing_team=None if session_rescued() or team_manager.size == 0 else team_manager.team,
                 limit=limit
             )
 
@@ -75,7 +76,7 @@ def register_core_tools(
                     }
                     for s in suggestions
                 ],
-                "current_team": team_manager.team.get_pokemon_names() if team_manager.size > 0 else []
+                "current_team": [] if session_rescued() or team_manager.size == 0 else team_manager.team.get_pokemon_names()
             }
 
         except Exception as e:

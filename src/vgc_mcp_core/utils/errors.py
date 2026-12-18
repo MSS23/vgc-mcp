@@ -66,6 +66,16 @@ class ErrorCodes:
     # Aliases (keep both for backwards-compat with older code)
     EMPTY_TEAM = "team_empty"  # alias for TEAM_EMPTY
 
+    # The HTTP session died (server restart) and the call was answered statelessly
+    SESSION_LOST = "session_lost"
+
+
+SESSION_LOST_MESSAGE = (
+    "The connection's session was lost, so the server cannot keep your team between calls. "
+    "Reconnect (start a new chat or reconnect the connector) and import the team again, "
+    "or use a tool that takes the paste directly, such as prepare_team."
+)
+
 
 def error_response(
     code: str,

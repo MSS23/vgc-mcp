@@ -359,3 +359,119 @@ def test_get_sse_still_serves_legacy_transport():
     post_route = sse_routes.get(("DELETE", "POST"))
     assert post_route is not None, "POST/DELETE /sse compat route missing"
     assert type(post_route.endpoint).__name__ == "StreamableHTTPCompat"
+
+
+# ---------------------------------------------------------------------------
+# Session rescue: a stateful tool must say the session is lost, never succeed
+# against a throwaway empty team.
+# ---------------------------------------------------------------------------
+
+_PASTE = """Dragapult @ Choice Specs
+Ability: Infiltrator
+Tera Type: Ghost
+EVs: 4 HP / 252 SpA / 252 Spe
+Timid Nature
+- Shadow Ball
+- Draco Meteor
+- Flamethrower
+- U-turn"""
+
+_NO_SESSION = [None, "gone" * 8]  # missing header, unknown id
+
+
+def _call_rescued(http_client, session_id, name, arguments):
+    headers = dict(_MCP_HEADERS, **({"Mcp-Session-Id": session_id} if session_id else {}))
+    body = {"jsonrpc": "2.0", "id": 900, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}}
+    response = http_client.post("/mcp/full", json=body, headers=headers)
+    assert response.status_code == 200
+    data_line = next(line for line in response.text.splitlines() if line.startswith("data:"))
+    return json.loads(json.loads(data_line.removeprefix("data:"))["result"]["content"][0]["text"])
+
+
+@pytest.mark.parametrize("session_id", _NO_SESSION)
+@pytest.mark.parametrize(
+    "name,arguments",
+    [("import_showdown_team", {"paste": _PASTE}), ("export_team_to_paste", {})],
+)
+def test_rescued_stateful_tool_reports_session_lost(http_client, session_id, name, arguments):
+    from vgc_mcp_core.utils.errors import SESSION_LOST_MESSAGE
+
+    result = _call_rescued(http_client, session_id, name, arguments)
+    assert result["success"] is False
+    assert result["error"] == "session_lost"
+    assert result["message"] == SESSION_LOST_MESSAGE
+    assert "team_size" not in result
+
+
+@pytest.mark.parametrize("session_id", _NO_SESSION)
+def test_rescued_stateless_tool_still_works(http_client, session_id):
+    result = _call_rescued(http_client, session_id, "get_current_regulation_info", {})
+    assert result.get("error") is None
+    assert result["current_regulation"]
+
+
+def test_live_session_keeps_team_after_a_rescued_call(http_client):
+    full = "/mcp/full"
+    session = _start_mcp_session(http_client, 910, full)
+    imported = _call_mcp_tool(
+        http_client, session, 911, "import_showdown_team", {"paste": _PASTE}, full
+    )
+    assert imported.get("error") is None and imported["team_size"] == 1
+
+    rescued = _call_rescued(http_client, None, "export_team_to_paste", {})
+    assert rescued["error"] == "session_lost"
+
+    # The rescue flag is per request: the live session is not flagged.
+    exported = _call_mcp_tool(http_client, session, 912, "export_team_to_paste", {}, full)
+    assert exported.get("error") is None
+    assert "Dragapult" in json.dumps(exported)
+
+
+def test_session_lost_is_counted_in_stats(http_client):
+    _call_rescued(http_client, None, "export_team_to_paste", {})
+    from vgc_mcp import telemetry
+
+    assert "session_lost" in json.dumps(telemetry.snapshot())
+
+
+@pytest.mark.parametrize(
+    "name,arguments",
+    [("get_common_sets", {"pokemon_name": "Incineroar"}),
+     ("suggest_partners_with_synergy", {"pokemon_name": "Incineroar"})],
+)
+def test_rescued_lookup_with_optional_team_context_is_not_refused(http_client, name, arguments):
+    assert _call_rescued(http_client, None, name, arguments).get("error") != "session_lost"
+
+
+@pytest.mark.parametrize("name,arguments", [
+    ("set_session_regulation", {"regulation": "Reg F"}), ("clear_session_regulation", {}),
+])
+def test_rescued_regulation_setter_reports_session_lost(http_client, name, arguments):
+    result = _call_rescued(http_client, None, name, arguments)
+    assert result["success"] is False
+    assert result["error"] == "session_lost"
+
+
+def test_rescued_calls_leave_the_regulation_store_alone(http_client):
+    from vgc_mcp_core.rules import regulation_loader
+
+    full = "/mcp/full"
+    fresh = _start_mcp_session(http_client, 950, full)
+    default = _call_mcp_tool(http_client, fresh, 951, "get_current_regulation_info", {}, full)
+    live = _start_mcp_session(http_client, 952, full)
+    _call_mcp_tool(http_client, live, 953, "set_session_regulation", {"regulation": "Reg H"}, full)
+    size = len(regulation_loader._regulation_configs)
+
+    for _ in range(3):
+        rescued = _call_rescued(http_client, None, "get_current_regulation_info", {})
+        assert rescued["current_regulation"] == default["current_regulation"]
+    detected = _call_rescued(
+        http_client, None, "auto_detect_regulation_from_pokemon", {"pokemon_names": ["Mega Manectric"]}
+    )
+    assert detected.get("error") is None and detected["regulation"]
+    assert detected["action"] != "set"  # nothing was saved: the session is gone
+
+    assert len(regulation_loader._regulation_configs) == size
+    current = _call_mcp_tool(http_client, live, 954, "get_current_regulation_info", {}, full)
+    assert current["current_regulation"] == "reg_h"

@@ -297,6 +297,10 @@ async def outcomes_handler(
 
 
 def reference_sets(manager: TeamManager, name: str, formats: list[str]) -> list[dict[str, Any]]:
+    from ..state.session_registry import session_rescued
+
+    if session_rescued():
+        return []  # optional context: a rescued call has no stored sets, lookups still answer
     config = get_regulation_config()
     return [{"showdown_paste": pokemon_build_to_showdown(item.pokemon),
              **item.model_dump(exclude={"pokemon"})}

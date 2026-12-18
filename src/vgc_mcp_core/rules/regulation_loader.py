@@ -467,6 +467,13 @@ def _current_session() -> tuple[object, Optional[object]]:
 
 def get_regulation_config() -> RegulationConfig:
     """Get or create the regulation config for the calling MCP session."""
+    from ..state.session_registry import _rescued_scope
+
+    scope = _rescued_scope()
+    if scope is not None:
+        # A rescued call has no session: a default config that lives only for
+        # this request, never in the store (no growth, no eviction of live ones).
+        return scope.setdefault("vgc_mcp.regulation_config", RegulationConfig())
     key, session = _current_session()
     with _regulation_lock:
         existing = _regulation_configs.get(key)

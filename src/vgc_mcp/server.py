@@ -400,7 +400,7 @@ def create_http_app():
     from vgc_mcp.share import example_page, share_page
 
     from . import telemetry
-    from .http_middleware import LegacyDiscoverMiddleware, SessionTolerantMCP
+    from .http_middleware import LegacyDiscoverMiddleware, SessionTolerantMCP, guard_session_lost
 
     # Create SSE transport - note the trailing slash for Mount compatibility
     sse = SseServerTransport("/messages/")
@@ -524,6 +524,8 @@ def create_http_app():
     mcp_core._session_manager = None
     full_app = mcp.streamable_http_app()
     # One log line + /stats aggregates per tool call (names and timings only).
+    guard_session_lost(mcp)
+    guard_session_lost(mcp_core)
     telemetry.instrument(mcp, "full")
     telemetry.instrument(mcp_core, "core")
     if served_mcp is mcp_core:

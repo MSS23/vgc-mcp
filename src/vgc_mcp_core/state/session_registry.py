@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from ..team.manager import TeamManager
+from ..utils.errors import SESSION_LOST_MESSAGE
 from .battle_manager import BattleStateManager
 from .build_manager import BuildStateManager
 
@@ -45,6 +46,46 @@ class ManagerSet:
             build_manager=BuildStateManager(),
             battle_manager=BattleStateManager(),
         )
+
+
+# Set on the ASGI scope of a request answered by the stateless session-rescue
+# path (SessionTolerantMCP). Per request, so it cannot leak into a live session;
+# never set for stdio.
+RESCUED_SCOPE_KEY = "vgc_mcp.session_rescued"
+_REFUSED = "refused"
+
+
+class SessionLostError(RuntimeError):
+    """A rescued (stateless) request asked for per-session state."""
+
+
+def _rescued_scope() -> Optional[dict]:
+    try:
+        from mcp.server.lowlevel.server import request_ctx
+
+        scope = getattr(getattr(request_ctx.get(), "request", None), "scope", None)
+    except Exception:
+        return None
+    return scope if isinstance(scope, dict) and scope.get(RESCUED_SCOPE_KEY) else None
+
+
+def session_rescued() -> bool:
+    """True while the current call is answered by the session-rescue path."""
+    return _rescued_scope() is not None
+
+
+def refuse_if_rescued() -> None:
+    """Refuse a rescued call that wants to change per-session state."""
+    scope = _rescued_scope()
+    if scope is not None:
+        scope[RESCUED_SCOPE_KEY] = _REFUSED
+        raise SessionLostError(SESSION_LOST_MESSAGE)
+
+
+def session_state_refused() -> bool:
+    """True if this rescued call asked for session state and was refused."""
+    scope = _rescued_scope()
+    return scope is not None and scope[RESCUED_SCOPE_KEY] == _REFUSED
 
 
 def _current_session_key() -> object:
@@ -89,6 +130,12 @@ class SessionRegistry:
 
     def current(self) -> ManagerSet:
         """Get (or create) the manager set for the calling session."""
+        scope = _rescued_scope()
+        if scope is not None:
+            # A rescued request has no session: a fresh empty team would turn a
+            # lost session into a silent success. Refuse instead.
+            scope[RESCUED_SCOPE_KEY] = _REFUSED
+            raise SessionLostError(SESSION_LOST_MESSAGE)
         key = _current_session_key()
         with self._lock:
             existing = self._sets.get(key)

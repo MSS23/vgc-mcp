@@ -16,6 +16,7 @@ from vgc_mcp_core.rules.restricted import (
     get_restricted_status,
 )
 from vgc_mcp_core.rules.vgc_rules import get_regulation, validate_team_rules
+from vgc_mcp_core.state.session_registry import refuse_if_rescued, session_rescued
 from vgc_mcp_core.utils.errors import ErrorCodes, error_response
 
 
@@ -474,6 +475,7 @@ def register_legality_tools(mcp: FastMCP, team_manager):
             resolve_regulation,
         )
 
+        refuse_if_rescued()
         config = get_regulation_config()
         available = config.list_regulation_codes()
 
@@ -527,6 +529,9 @@ def register_legality_tools(mcp: FastMCP, team_manager):
         )
         config = get_regulation_config()
         result = auto_detect_regulation(pokemon_names, config)
+        if session_rescued() and result.get("action") == "set":
+            result["action"] = "detected_not_saved"
+            result["note"] = "Detected, but not saved: the session was lost. Reconnect, then set it again."
         if result.get("regulation"):
             info = describe_regulation(result["regulation"], config)
             result["format_system"] = info["format_system"]
@@ -602,6 +607,7 @@ def register_legality_tools(mcp: FastMCP, team_manager):
         configuration setting). Returns confirmation with the now-active
         regulation.
         """
+        refuse_if_rescued()
         config = get_regulation_config()
         config.clear_session_override()
 

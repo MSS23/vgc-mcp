@@ -415,7 +415,13 @@ them through a stateless session manager and logs one line per request:
 `session-rescue reason=missing|unknown method=<method> ua=<user agent>`. A
 rescued request has no session state (team, builds, session regulation), so
 the client should re-initialize; an `initialize` sent with a stale id opens a
-fresh session. `/health` reports `started_at` and `uptime_seconds`, so a cold
+fresh session. A tool that asks for the team, build or battle state on a
+rescued request gets a `session_lost` error (reconnect and import the team
+again, or use a tool that takes the paste, such as `prepare_team`) instead of
+a fresh empty team: the session registry refuses the lookup and
+`guard_session_lost` turns it into the error. Tools that take everything in
+their arguments still answer. `/stats` counts `session_lost` under
+`error_types`. `/health` reports `started_at` and `uptime_seconds`, so a cold
 start is visible from a plain GET. A cold start still stalls the first
 request for 12-60 seconds until the plan changes or a pinger keeps the
 instance awake.
