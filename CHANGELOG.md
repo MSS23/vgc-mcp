@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.2
 
 - When the connection's session is lost (the server restarted or slept), a tool that needs the stored team, builds or battle now answers with a `session_lost` error that tells you to reconnect and import the team again, or to use a tool that takes the paste directly such as `prepare_team`. Before, `import_showdown_team` reported success and the next call (`export_team_to_paste`) said the team was empty.
 - Tools that take everything in their arguments (damage calcs, `prepare_team` with a paste) still work without a session, and so do lookups and calcs that only use the team or regulation as optional context (`get_common_sets`, `suggest_partners_with_synergy`): they answer without the stored team and with the default regulation. `set_session_regulation` and `clear_session_regulation` answer `session_lost` instead of reporting a setting that would not be kept, and `auto_detect_regulation_from_pokemon` reports `detected_not_saved`. Calls without a session no longer add to the per-session regulation store or push out a live session's choice. `/stats` counts `session_lost` per tool.
