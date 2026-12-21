@@ -71,6 +71,9 @@ workflow by hand on `main` for 3.11/3.12/3.13 (see `docs/ci-cd.md`). A local hoo
 also runs the mapped tests whenever a hot source file changes — if you move a
 test file, update that map.
 
+`test_safety_guard.py` covers the Claude Code safety hook
+(`scripts/hooks/safety-guard.mjs`) and needs Node; it is skipped without it.
+
 ## Fixtures (`conftest.py`)
 
 - `_isolate_regulation_config` (autouse) — resets regulation state around every

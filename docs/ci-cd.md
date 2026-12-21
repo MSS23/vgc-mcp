@@ -26,6 +26,10 @@ Run the gate with:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
+`.githooks/pre-push` runs the same gate before every push once
+`git config core.hooksPath .githooks` is set. The push is refused if the gate fails or
+cannot start, so a machine without Windows PowerShell cannot push with these hooks on.
+
 It stops at the first failure and writes to `gate-artifacts/` (git-ignored).
 AGENTS.md "Local gate" has the merge rules. Every GitHub workflow is
 `workflow_dispatch`; `deploy-verify.yml` (Monday 03:17 UTC) and `wake.yml`

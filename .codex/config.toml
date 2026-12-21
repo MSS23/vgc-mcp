@@ -1,0 +1,3 @@
+# Codex may write only inside this repo (and the temp folder), so unattended runs stay contained.
+# Codex reads this file only when the project is trusted in ~/.codex/config.toml.
+sandbox_mode = "workspace-write"

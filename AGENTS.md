@@ -19,6 +19,20 @@ Quick facts:
 - Agent tooling (caveman, ponytail, graphify) is described in
   [docs/agents/tooling.md](docs/agents/tooling.md).
 
+## Safety hooks
+
+`scripts/hooks/safety-guard.mjs` runs before Claude Code's shell and file tools
+(`.claude/settings.json`). It refuses force pushes, skipped git hooks,
+`git reset --hard`, secret files (`.env`, keys, credentials), recursive deletes and
+file edits outside the repo, downloads piped into a shell, and `format`, `diskpart`
+and `shutdown`. File edits are also allowed in `~/.t3/grokbot-briefs` and the temp
+folder. If it refuses a call, use another approach or ask the user; do not work
+around it. Change a rule together with its cases in `tests/test_safety_guard.py`.
+
+Codex does not run this hook. `.codex/config.toml` sets
+`sandbox_mode = "workspace-write"` instead, so Codex writes only inside the repo and
+the temp folder.
+
 ## Local gate
 
 GitHub Actions and Render never run on a push. Checks run on your machine:
@@ -38,6 +52,9 @@ One heavy check runs at a time on Manraj's PC: the gate re-runs itself through
 check is running. Elsewhere the gate just runs.
 
 To prove a feature the way a user sees it, use the [verify-vgc-mcp](.cursor/skills/verify-vgc-mcp/SKILL.md) skill.
+
+`.githooks/pre-push` runs the gate before every push (once per clone:
+`git config core.hooksPath .githooks`). Never skip it. If it fails, fix the cause.
 
 1. Run the gate until it is green.
 2. Have a different model review the diff.

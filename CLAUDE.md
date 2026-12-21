@@ -28,6 +28,12 @@ not. When a new area of code gets its own doc, add it to `DOC_MAP`. Durable
 project state (decisions, plan progress) also goes to the owner's Notion, per
 the global instructions; repo docs are the shared record for everyone else.
 
+## Safety hooks
+
+`scripts/hooks/safety-guard.mjs` checks every shell and file tool call before it
+runs, and `.githooks/pre-push` runs the local gate before a push. See AGENTS.md
+"Safety hooks" for the rules; never work around a refusal.
+
 ## Commands
 
 ```bash

@@ -58,7 +58,8 @@ cd vgc-mcp
 # Install in development mode
 pip install -e ".[dev]"
 
-# Turn on the docs check before each commit (once per clone)
+# Turn on the docs check before each commit and the local gate before each push (once per clone).
+# The gate needs Windows PowerShell. On other systems leave this off, and run ruff and pytest yourself.
 git config core.hooksPath .githooks
 
 # Run tests to verify setup

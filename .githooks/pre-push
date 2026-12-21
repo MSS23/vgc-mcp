@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the local gate (scripts/check.ps1) before every push; a failure stops the push.
+# check.ps1 re-runs itself through scripts/with-heavy-lock.mjs, so one heavy check runs at a time.
+# Enable once per clone:  git config core.hooksPath .githooks
+cd "$(dirname "$0")/.." || exit 1
+if ! command -v powershell.exe >/dev/null 2>&1; then
+    echo "pre-push: powershell.exe not found, so the local gate cannot run. Push refused." >&2
+    exit 1
+fi
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 </dev/null
