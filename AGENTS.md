@@ -52,6 +52,7 @@ One heavy check runs at a time on Manraj's PC: the gate re-runs itself through
 check is running. Elsewhere the gate just runs.
 
 To prove a feature the way a user sees it, use the [verify-vgc-mcp](.cursor/skills/verify-vgc-mcp/SKILL.md) skill.
+Claude Code loads it as the `verify` skill. Read [PRODUCT](docs/PRODUCT.md), [DESIGN](docs/DESIGN.md) or [SECURITY](docs/SECURITY.md) before a product, output or security decision.
 
 `.githooks/pre-push` runs the gate before every push (once per clone:
 `git config core.hooksPath .githooks`). Never skip it. If it fails, fix the cause.

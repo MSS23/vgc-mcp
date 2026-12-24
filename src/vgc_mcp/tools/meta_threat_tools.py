@@ -145,40 +145,6 @@ def _format_results_table(threat_results: list[ThreatDamageResult]) -> dict:
     }
 
 
-def _legacy_survival_keys(
-    result: dict, pokemon_name: str, nature: str, threat_pokemon: str,
-    threat_move: str, survival_threshold: float,
-) -> dict:
-    """Map a canonical `find_survival_evs` result onto find_survival_evs_meta's old keys."""
-    is_champions = result.get("units") == "Stat Points" or "hp_sps_needed" in result
-    legacy: dict = {
-        "pokemon": pokemon_name,
-        "nature": nature,
-        "threat": threat_pokemon,
-        "move": threat_move,
-        "threshold_requested": survival_threshold,
-        "format_system": "champions" if is_champions else "mainline",
-        "units": "Stat Points" if is_champions else "EVs",
-        "impossible": not result.get("achievable", False),
-    }
-    if legacy["impossible"]:
-        return legacy
-    physical = result.get("def_stat") in ("Def", "defense")
-    hp = result["hp_sps_needed" if is_champions else "hp_evs_needed"]
-    bulk = result["def_sps_needed" if is_champions else "def_evs_needed"]
-    unit = "sps" if is_champions else "evs"
-    legacy["minimum_" + unit] = {
-        f"hp_{unit}": hp,
-        f"def_{unit}": bulk if physical else 0,
-        f"spd_{unit}": 0 if physical else bulk,
-        f"total_{unit}": hp + bulk,
-        "survival_percent": result.get("survival_chance"),
-        "damage_taken": result.get("damage_range"),
-    }
-    legacy["showdown_paste"] = result.get("defender_showdown_paste")
-    return legacy
-
-
 def register_meta_threat_tools(mcp: FastMCP, smogon, pokeapi, team_manager):
     """Register meta threat analysis tools with the MCP server."""
 

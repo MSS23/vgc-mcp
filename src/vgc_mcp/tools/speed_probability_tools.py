@@ -269,22 +269,6 @@ def register_speed_probability_tools(mcp: FastMCP, smogon, pokeapi, team_manager
         }
 
 
-def _with_legacy_outspeed_keys(result: dict, pokemon: str, nature: str, speed_alloc: int) -> dict:
-    """Add the pre-merge outspeed_probability keys to a canonical result."""
-    if "error" in result:
-        return result
-    return {
-        **result,
-        "your_pokemon": pokemon,
-        "your_build": {"nature": nature, "speed_evs": speed_alloc},
-        "outspeed_probability": result["outspeed_percent"],
-        "speed_tie_probability": result["tie_percent"],
-        "underspeed_probability": result["outsped_by_percent"],
-        "target_speed_breakdown": (result.get("target_spreads") or [])[:5],
-        "meta_info": {"data_source": result.get("data_source")},
-    }
-
-
 def _get_speed_recommendation(comparisons: list) -> str:
     """Generate a speed investment recommendation based on comparisons."""
     # Find the minimum investment to reach good outspeed rates

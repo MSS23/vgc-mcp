@@ -91,6 +91,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- Removed three unused internals (`starter_prompts.py` and two legacy key helpers). No tool or output changed.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
