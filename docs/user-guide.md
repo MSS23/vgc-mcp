@@ -229,7 +229,7 @@ answers show up as an interactive card instead of plain text:
   Sprites are animated where Showdown has them, and still if your device asks
   for reduced motion.
 - **Team card** (`render_team_card`): your six Pokémon with sprites, items
-  and Tera or Mega badges, plus the regulation and whether the team is legal
+  and Tera or Mega Stone, plus the regulation and whether the team is legal
   (with the reasons if not). Tap a Pokémon to open its nature, EV or Stat
   Point spread, ability and moves.
 - **Speed ladder** (`render_speed_tiers`): who moves first, with Normal,

@@ -6,25 +6,28 @@
 <title>VGC speed tiers</title>
 <style>
 /*VGC_BASE_CSS*/
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; max-width: 480px; }
-.seg .btn { border-radius: 8px; }
-.viewnote { margin-top: 6px; }
-.ladder { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
-.tier { display: grid; grid-template-columns: 24px auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; }
-.tier.you { border: 2px solid var(--btn-on-bg); }
+/* A race lane: who moves first, and where you stand. */
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; max-width: 420px; padding: 3px; border-radius: 10px; background: var(--vgc-bg-2); }
+.seg .btn { border-color: transparent; background: transparent; border-radius: 8px; }
+.seg .btn[aria-pressed="true"] { background: var(--btn-on-bg); border-color: var(--btn-on-bg); }
+.hero { margin: 16px 0 2px; }
+.hero .big { font: 700 34px/1.1 var(--vgc-mono); letter-spacing: -.02em; margin-right: 8px; }
+.hero .who { font-weight: 600; }
+.viewnote { margin-top: 2px; }
+.ladder { margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--vgc-border); }
+.tier { display: grid; grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--vgc-border); }
+.tier.you { background: var(--vgc-bg-2); }
 .tier .rank { color: var(--vgc-fg-2); font-weight: 700; text-align: center; }
 .tier .name { font-weight: 700; }
-.tier .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
-.tier .spe { font: 800 22px var(--vgc-mono); text-align: right; line-height: 1; }
-.tier .spe small { display: block; font: 600 10px var(--vgc-font); color: var(--vgc-fg-2); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
-.bar { grid-column: 3 / 5; height: 8px; border-radius: 4px; background: var(--hp-empty); overflow: hidden; }
-.bar > div { height: 100%; background: var(--btn-on-bg); }
-.tier.you .bar > div { background: var(--good-bg); }
+.tier .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; }
+.tier .spe { font: 700 20px var(--vgc-mono); text-align: right; line-height: 1; }
+.bar { grid-column: 3 / 5; height: 6px; border-radius: 3px; background: var(--hp-empty); overflow: hidden; }
+.bar > div { height: 100%; background: color-mix(in srgb, var(--vgc-fg-2) 55%, transparent); }
+.tier.you .bar > div { background: var(--btn-on-bg); }
 @media (max-width: 520px) {
   .seg { max-width: none; }
-  .tier { grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px; }
-  .bar { grid-column: 1 / 5; }
-  .tier .spe { font-size: 20px; }
+  .tier { grid-template-columns: 18px auto minmax(0, 1fr) auto; gap: 2px 8px; padding: 8px 4px; }
+  .hero .big { font-size: 30px; }
 }
 </style>
 </head>
@@ -35,6 +38,7 @@
   <div id="waiting" class="waiting">Waiting for speed data…</div>
   <div id="app" class="hidden">
     <div class="seg" id="views" role="group" aria-label="Speed view"></div>
+    <p class="hero hidden" id="hero"></p>
     <div class="small muted viewnote" id="viewnote"></div>
     <ol class="ladder" id="ladder"></ol>
     <div id="reasoning" class="takeaway hidden"></div>
@@ -46,8 +50,6 @@
   "use strict";
   var A = window.VGCApp, el = A.el, t = A.t;
   var LABELS = { normal: "Normal", tailwind: "Tailwind", trick_room: "Trick Room" };
-  /* vs_you comes back in English; map it to the card language. */
-  var REL = { "Moves before you": "moves_before", "Moves after you": "moves_after", "Speed tie with you": "speed_tie" };
   function nm(e) { return (S.data.lang === A.lang && e.display_local) || e.display; }
   var S = { data: null, view: "normal" };
   var $ = function (id) { return document.getElementById(id); };
@@ -56,12 +58,6 @@
     return view.order.map(function (e, i) {
       return (i + 1) + ". " + e.display + " " + e.effective_speed + (e.tie ? " (tie)" : "");
     }).join(", ");
-  }
-
-  function relClass(rel) {
-    if (!rel) return "tag";
-    if (rel.indexOf("tie") >= 0) return "badge warn";
-    return rel.indexOf("before") >= 0 ? "badge bad" : "badge good";
   }
 
   function render() {
@@ -83,12 +79,22 @@
       seg.appendChild(b);
     });
     $("viewnote").textContent = view.note || "";
+    /* Hero: your Speed in this view and your place in the order. */
+    var hero = $("hero"), mine = -1;
+    view.order.forEach(function (e, i) { if (e.is_yours && mine < 0) mine = i; });
+    A.clear(hero);
+    hero.classList.toggle("hidden", mine < 0);
+    if (mine >= 0) {
+      var me = view.order[mine];
+      hero.appendChild(el("span", "big", me.effective_speed));
+      hero.appendChild(el("span", "who", "Speed · " + nm(me) + " (" + t("you") + ") · " + (mine + 1) + " / " + view.order.length));
+    }
     var max = 1;
     view.order.forEach(function (e) { if (e.effective_speed > max) max = e.effective_speed; });
     var lad = $("ladder");
     A.clear(lad);
     view.order.forEach(function (e, i) {
-      var row = el("li", "tier box" + (e.is_yours ? " you" : ""));
+      var row = el("li", "tier" + (e.is_yours ? " you" : ""));
       row.appendChild(el("span", "rank", i + 1));
       row.appendChild(A.sprite(e.display, e.sprite_urls || e.sprite_url, e.types, true));
       var mid = el("div");
@@ -97,13 +103,11 @@
       var tags = el("div", "tags small");
       tags.appendChild(el("span", "muted", t("base") + " " + e.base_speed + " · " + t("stat") + " " + e.stat_speed));
       (e.tags || []).forEach(function (t) { tags.appendChild(el("span", "tag", t)); });
-      if (e.tie && !(e.vs_you && e.vs_you.indexOf("tie") >= 0)) tags.appendChild(el("span", "badge warn", t("speed_tie")));
-      if (e.vs_you) tags.appendChild(el("span", relClass(e.vs_you), REL[e.vs_you] ? t(REL[e.vs_you]) : e.vs_you));
+      /* Order already says before / after you; only a tie is worth a badge. */
+      if (e.tie || (e.vs_you && e.vs_you.indexOf("tie") >= 0)) tags.appendChild(el("span", "badge warn", t("speed_tie")));
       mid.appendChild(tags);
       row.appendChild(mid);
-      var spe = el("div", "spe", e.effective_speed);
-      spe.appendChild(el("small", null, "Speed"));
-      row.appendChild(spe);
+      row.appendChild(el("div", "spe", e.effective_speed));
       var bar = el("div", "bar"), fill = el("div");
       bar.setAttribute("aria-hidden", "true");
       fill.style.width = Math.max(2, Math.round((e.effective_speed / max) * 100)) + "%";

@@ -16,6 +16,8 @@
 - A new result field must not remove or rename existing ones without updating tests and `docs/api-reference.md`.
 
 ## Cards (MCP Apps)
+- Concept: a battle readout. Each card leads with the one thing the user came for (the damage range and HP bar, your place in the speed order, the team sheet), then plain sections separated by hairlines. No boxes around every block, no decorative gradients.
+- Badges mark exceptions only (KO, speed tie, illegal team, failed check). Neutral buttons; the one filled accent is the pressed or primary state.
 - Render tools return `structuredContent` plus a Markdown text block with every displayed value, so text-only clients lose nothing.
 - Static HTML in `src/vgc_mcp/ui/`. Shared tokens in `ui/base.css`, bridge in `ui/bridge.js`. Reuse both.
 - Data goes in with `textContent` only. The only network fetch is Showdown sprites (`ui/sprites.py`).

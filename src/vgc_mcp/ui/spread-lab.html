@@ -8,15 +8,19 @@
 /*VGC_BASE_CSS*/
 .line {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
 .line strong {font-size:19px;flex:1}
-#choices button {flex:1 1 100px;min-height:46px;text-transform:capitalize}
+#choices {gap:2px;padding:3px;border-radius:10px;background:var(--vgc-bg-2)}
+#choices button {flex:1 1 100px;min-height:46px;text-transform:capitalize;border-color:transparent;background:transparent}
+#choices button[aria-pressed=true] {background:var(--btn-on-bg);border-color:var(--btn-on-bg)}
 #stats {display:grid;grid-template-columns:repeat(6,1fr);gap:3px;text-align:center}
-#stats div {background:var(--btn-bg);border-radius:8px;padding:8px 0;font-weight:700}
+#stats {border-top:1px solid var(--vgc-border);border-bottom:1px solid var(--vgc-border)}
+#stats div {padding:8px 0;font:700 16px var(--vgc-mono)}
+#stats small {font-family:var(--vgc-font)}
 small {display:block;font-weight:500;color:var(--vgc-fg-2)}
 .scroll {overflow:auto;margin:10px 0}
 table {width:100%;border-spacing:3px;font-size:12px;text-align:left}
 th .sprite.sm {display:block;width:32px;height:32px;margin:3px 0}
 #focus b {text-transform:capitalize}
-#focus {background:var(--vgc-bg-2);padding:12px;border-radius:12px;line-height:1.55}
+#focus {padding:10px 0 10px 12px;border-left:2px solid var(--vgc-border);line-height:1.55}
 #focus .line {margin:4px 0}
 #focus .badge {white-space:normal}
 #focus strong {font-size:18px}
@@ -45,8 +49,9 @@ th .sprite.sm {display:block;width:32px;height:32px;margin:3px 0}
 th {max-width:120px;overflow-wrap:anywhere;text-transform:capitalize}
 tr>*:first-child {position:sticky;left:0;background:var(--vgc-bg);min-width:86px}
 td .btn {width:100%;padding:5px;min-height:44px;font-size:13px;white-space:nowrap}
-.pass {color:var(--good-fg);background:var(--good-bg)}
-.fail {color:var(--bad-fg);background:var(--bad-bg)}
+/* Passing is the norm: quiet mark. A miss is the exception and gets the fill. */
+.pass {color:var(--good-text);background:var(--vgc-bg);border-color:var(--vgc-border)}
+.fail {color:var(--bad-fg);background:var(--bad-bg);border-color:var(--bad-bg)}
 [aria-current=true] {outline:2px solid var(--vgc-fg);outline-offset:1px}
 pre {font:13px/1.5 var(--vgc-mono);white-space:pre-wrap;overflow-wrap:anywhere}
 summary {cursor:pointer;padding:8px 0;font-weight:600}
@@ -64,9 +69,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     <div class="line" id="choices"></div>
     <div class="line" id="subject"></div>
     <div id="stats"></div>
-    <div class="small muted">Stat changes from the original build</div>
     <div class="line" id="bulk"></div>
-    <div class="small muted">Estimated bulk uses HP × Def and HP × SpD.</div>
     <div id="facts"></div>
     <div class="scroll"><table id="matrix" aria-label="Matchup matrix"></table></div>
     <div id="focus"></div>
@@ -173,7 +176,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
     $("matrix").querySelectorAll("tr").forEach(tr=>Array.from(tr.children).forEach((cell,i)=>cell.classList.toggle("active-col",i===selected+1)));
     const checks=unique(b.benchmarks), margins=checks.filter(x=>x.kind==="survive"&&x.min_remaining_hp!=null);
     $("subject").replaceChildren(A.sprite(b.name,b.sprite_urls || [],b.types),el("strong","",b.name.replace(/-/g," ")),
-      el("span","badge",checks.filter(x=>x.passed).length+"/"+checks.length+" passed"));
+      el("span",checks.every(x=>x.passed)?"muted":"badge bad",checks.filter(x=>x.passed).length+"/"+checks.length+" passed"));
     A.clear($("facts"));
     for(const x of checks){
       let summary="";
@@ -197,8 +200,8 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       const ratio=(b.stats.hp*b.stats[stat])/(base.stats.hp*base.stats[stat]);
       return signed(Math.round((ratio-1)*1000)/10)+"%";
     };
-    $("bulk").replaceChildren(el("span","badge","Physical bulk "+bulkChange("defense")),
-      el("span","badge","Special bulk "+bulkChange("special_defense")));
+    $("bulk").replaceChildren(el("span","small","Physical bulk "+bulkChange("defense")),
+      el("span","small","Special bulk "+bulkChange("special_defense")));
     showMatchup(b,r,base.benchmarks[goal]);
     $("opponent").textContent=b.benchmarks.filter(x=>x===r||(r.pair_id&&x.pair_id===r.pair_id)).map(x=>
       [x.opponent_showdown_paste,x.source.kind,x.source.source_url,JSON.stringify(x.conditions||{},null,2)].filter(Boolean).join("\n")).join("\n\n");
@@ -325,7 +328,7 @@ summary {cursor:pointer;padding:8px 0;font-weight:600}
       A.clear($("share-options"));$("hide-opponents").checked=true;
       A.setLang(data.lang || "en");
       $("waiting").hidden=true;document.querySelector("main").hidden=false;
-      $("note").textContent="✓ Meets target · × Misses target. Paired hits share one HP bar. Other checks start fresh. Odds assume hits land, without random secondary effects or end-of-turn healing. "+data.note;
+      $("note").textContent="✓ Meets target · × Misses target. Bulk is HP × Def and HP × SpD, against the original build. Paired hits share one HP bar. Other checks start fresh. Odds assume hits land, without random secondary effects or end-of-turn healing. "+data.note;
       const header=el("tr"); header.append(el("th","","Target"));
       $("matrix").replaceChildren(header); A.clear($("choices"));
       data.builds.forEach((b,i)=>{

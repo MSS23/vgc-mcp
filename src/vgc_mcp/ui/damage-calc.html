@@ -6,63 +6,91 @@
 <title>VGC damage calc</title>
 <style>
 /*VGC_BASE_CSS*/
-.vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
-.vs .mid { align-self: center; font-weight: 800; font-size: 18px; color: var(--vgc-fg-2); }
-.mon-head { display: flex; gap: 10px; align-items: center; min-width: 0; }
-.mon-head .name { font-weight: 700; font-size: 15px; }
-.mon .line { margin-top: 4px; font-size: 13px; }
-.mon .set { font: 12px var(--vgc-mono); }
-.section { margin-top: 12px; }
-.result { margin-top: 12px; }
-.result .range { font-weight: 700; font-size: 15px; }
-.hpbar { position: relative; display: flex; height: 18px; border-radius: 9px; background: var(--hp-empty); border: 1px solid var(--vgc-border); overflow: hidden; margin: 10px 0 4px; }
+/* Hero: the hit, drawn the way a battle shows it. */
+.hero { padding: 2px 0 16px; }
+.hero-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.range .pct { font: 700 34px/1.1 var(--vgc-mono); letter-spacing: -.02em; }
+.range .hpnums { font-size: 13px; font-weight: 600; color: var(--vgc-fg-2); }
+.verdict { font-weight: 700; font-size: 16px; }
+.verdict.bad { color: var(--bad-text); } .verdict.warn { color: var(--warn-text); } .verdict.good { color: var(--good-text); }
+.hero .takeaway { margin: 4px 0 0; color: var(--vgc-fg-2); }
+.hpwrap { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+.hptag { flex: none; padding: 0 5px; border-radius: 4px; font: 800 11px/16px var(--vgc-font); background: var(--tag-fg); color: var(--vgc-bg); }
+.hpbar { position: relative; flex: 1; display: flex; height: 12px; border-radius: 6px; background: var(--hp-empty); overflow: hidden; }
 .hpbar .solid { height: 100%; }
 .hpbar .band { height: 100%; opacity: .9; background-image: repeating-linear-gradient(45deg, rgba(0,0,0,.28) 0 4px, transparent 4px 8px); }
 .hp-good { background-color: var(--hp-good); } .hp-mid { background-color: var(--hp-mid); } .hp-low { background-color: var(--hp-low); }
-.hplabels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; font-weight: 600; }
-.rolls { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
-.roll { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 2px 0; border: 1px solid var(--vgc-border); border-radius: 6px; background: var(--vgc-bg); color: var(--vgc-fg); font: 600 13px var(--vgc-mono); cursor: pointer; }
+.hplabels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; font-weight: 600; }
+.hplabels, #odds, #rollinfo { padding-left: 36px; }
+.rolls { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; margin: 12px 0 4px; }
+.roll { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 40px; padding: 3px 0; border: 0; border-radius: 4px; background: var(--vgc-bg-2); color: var(--vgc-fg); font: 600 13px var(--vgc-mono); cursor: pointer; }
+.roll:hover { box-shadow: inset 0 0 0 1px var(--vgc-fg-2); }
 .roll .p { font-size: 10px; font-weight: 400; color: var(--vgc-fg-2); }
-.roll.ko { border: 2px solid var(--bad-bg); }
-.roll[aria-pressed="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
+.roll.ko { color: var(--bad-text); box-shadow: inset 0 -3px 0 var(--bad-bg); }
+.roll[aria-pressed="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); box-shadow: none; }
 .roll[aria-pressed="true"] .p { color: var(--btn-on-fg); }
+/* Matchup: attacker -> defender as plain lines. */
+.vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 0 2px; border-top: 1px solid var(--vgc-border); }
+.vs .mid { align-self: center; font-size: 18px; color: var(--vgc-fg-2); }
+.mon-head { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.mon-head .name { font-weight: 700; font-size: 15px; }
+.mon .label { margin-bottom: 2px; }
+.mon .line { margin-top: 4px; font-size: 13px; }
+.mon .set { font: 12px var(--vgc-mono); color: var(--vgc-fg-2); }
+/* Spec rows: a label column and its value. */
+.section { margin-top: 12px; }
+.spec { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-top: 10px; }
+.spec > .label { margin: 0; }
+.h { font-size: 15px; font-weight: 700; color: var(--vgc-fg); margin: 0 0 8px; }
 /* Customize matchup editor */
-.editor { margin-top: 12px; padding: 0; }
-.editor > summary { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; font-weight: 700; cursor: pointer; list-style: none; color: var(--btn-fg); }
+.editor { margin-top: 18px; padding: 0; }
+.editor > summary { display: flex; align-items: center; min-height: 44px; padding: 8px 0; font-weight: 700; cursor: pointer; list-style: none; }
 .editor > summary::-webkit-details-marker { display: none; }
-.editor > summary::before { content: "▸"; margin-right: 8px; }
-.editor[open] > summary::before { content: "▾"; }
+.editor > summary::after { content: ""; width: 7px; height: 7px; margin-left: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
+.editor[open] > summary::after { transform: rotate(45deg); }
 .editor > summary:focus-visible, .editor input:focus-visible, .editor select:focus-visible, .box input:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
-.ed-body { padding: 0 12px 12px; }
-.ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; }
-.ed-side { border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 8px 10px; margin: 0; min-width: 0; }
-.ed-side legend { font-weight: 700; padding: 0 4px; }
-.ed-f { display: block; margin-top: 8px; min-width: 0; }
-.ed-f > span, .ed-f > label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin-bottom: 2px; }
+.ed-body { padding: 0 0 4px; }
+.ed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 16px; }
+.ed-side { border: 0; border-top: 1px solid var(--vgc-border); padding: 10px 0 0; margin: 0; min-width: 0; }
+.ed-side legend { float: left; width: 100%; font-weight: 700; padding: 0; }
+.ed-f { display: block; margin-top: 8px; min-width: 0; clear: both; }
+.ed-f > span, .ed-f > label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin-bottom: 3px; }
 .editor input, .editor select, .box input[type="number"] { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); font: inherit; }
 .ed-spread { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .ed-spread label { display: block; font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chips .btn { min-height: 44px; padding: 4px 10px; font-size: 13px; }
 .ed-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+#copy-row { margin-top: 16px; }
 #survive-box .btn, #ko-box .btn, #meta-box .btn { min-height: 44px; }
+#survive-box, #ko-box, #meta-box { margin-top: 18px; }
 #sv-out:empty, #ko-out:empty, #meta-out:empty { display: none; }
-.out { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--vgc-bg); border: 1px solid var(--vgc-border); }
+.out { margin-top: 10px; padding: 0 0 0 12px; border-left: 2px solid var(--vgc-border); }
 .out .big { font: 700 14px var(--vgc-mono); }
 .out div { margin-top: 2px; }
 .meta-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .meta-list li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--vgc-border); min-width: 0; }
 .meta-list .who { flex: 1 1 auto; min-width: 0; }
+.meta-list .name { font-weight: 600; }
 .btn.primary { min-height: 44px; background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
 .btn[disabled] { opacity: .6; cursor: not-allowed; }
 .alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bad-bg); color: var(--bad-fg); font-weight: 600; }
 .note { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--tag-bg); color: var(--tag-fg); white-space: pre-wrap; }
 .ed-msg { min-height: 1em; font-size: 12px; font-weight: 600; margin-top: 4px; color: var(--vgc-fg-2); }
 .ed-msg.bad { color: var(--vgc-fg); text-decoration: underline wavy var(--bad-bg); }
+@media (max-width: 760px) {
+  .rolls { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
 @media (max-width: 520px) {
-  .vs { grid-template-columns: minmax(0, 1fr); }
-  .vs .mid { justify-self: center; transform: rotate(90deg); }
+  .range .pct { font-size: 30px; }
+  .vs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .vs .mid { display: none; }
+  .vs .mon-head { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .vs .sprite { width: 44px; height: 44px; }
+  .mon .set { font-size: 11px; }
+  .spec { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rolls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hplabels, #odds, #rollinfo { padding-left: 0; }
 }
 @media (max-width: 520px), (pointer: coarse) {
   .roll { min-height: 44px; }
@@ -76,33 +104,33 @@
   <div id="live" class="sr-only" role="status" aria-live="polite"></div>
   <div id="waiting" class="waiting" data-i18n="waiting">Waiting for damage calc data…</div>
   <div id="app" class="hidden">
-    <p id="headline" class="title"></p>
-    <div class="vs">
-      <div class="mon box" id="attacker"></div>
-      <div class="mid" aria-hidden="true">→</div>
-      <div class="mon box" id="defender"></div>
-    </div>
-    <div class="section"><p class="label" data-i18n="move">Move</p><div class="row" id="move"></div></div>
-    <div class="section"><p class="label" data-i18n="applied_modifiers">Applied modifiers</p><div class="row" id="field"></div></div>
-    <div class="section"><p class="label" id="toggles-label" data-i18n="whatif">What-if toggles</p><div class="row" id="toggles" role="group" aria-labelledby="toggles-label"></div></div>
-    <div class="section hidden" id="int-box"><p class="label" id="int-label" data-i18n="int_toggle">Intimidate</p><div class="row" id="int-row" role="group" aria-labelledby="int-label"></div></div>
-    <div class="result box">
-      <div class="row"><span id="ko" class="badge"></span><span id="range" class="range"></span></div>
-      <div class="hpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div>
+    <p id="headline" class="sr-only"></p>
+    <div class="hero">
+      <div class="hero-text"><span id="range" class="range"></span><span id="ko" class="verdict"></span></div>
+      <div id="takeaway" class="takeaway hidden"></div>
+      <div class="hpwrap"><span class="hptag" aria-hidden="true" data-i18n="hp">HP</span><div class="hpbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="hpbar"><div class="solid" id="hpsolid"></div><div class="band" id="hpband"></div></div></div>
       <div class="hplabels"><span id="hpleft"></span><span id="hpdmg"></span></div>
       <div class="small muted" id="odds"></div>
       <div class="rolls" id="rolls" role="group" aria-label="16 damage rolls" data-i18n-aria="rolls_group"></div>
       <div class="small muted" id="rollinfo"></div>
     </div>
-    <div id="takeaway" class="takeaway hidden"></div>
+    <div class="vs">
+      <div class="mon" id="attacker"></div>
+      <div class="mid" aria-hidden="true">→</div>
+      <div class="mon" id="defender"></div>
+    </div>
+    <div class="spec"><p class="label" data-i18n="move">Move</p><div class="row" id="move"></div></div>
+    <div class="spec"><p class="label" data-i18n="applied_modifiers">Applied modifiers</p><div class="row" id="field"></div></div>
+    <div class="spec"><p class="label" id="toggles-label" data-i18n="whatif">What-if toggles</p><div class="row" id="toggles" role="group" aria-labelledby="toggles-label"></div></div>
+    <div class="spec hidden" id="int-box"><p class="label" id="int-label" data-i18n="int_toggle">Intimidate</p><div class="row" id="int-row" role="group" aria-labelledby="int-label"></div></div>
     <div class="ed-actions" id="copy-row">
       <button type="button" class="btn" data-i18n="copy_paste" id="copy-paste">Copy Pokepaste</button>
       <button type="button" class="btn" data-i18n="copy_matchup" id="copy-matchup">Copy matchup</button>
     </div>
     <div id="copy-fallback" class="hidden"></div>
     <div class="section box" id="survive-box">
-      <p class="label" data-i18n="survive_title">Survive this hit</p>
-      <p class="small muted" id="thr-label" data-i18n="threshold">Rolls to survive</p>
+      <p class="h" data-i18n="survive_title">Survive this hit</p>
+      <p class="label" id="thr-label" data-i18n="threshold">Rolls to survive</p>
       <div class="pills" id="thr-pills" role="group" aria-labelledby="thr-label"></div>
       <div class="ed-f"><label for="sv-speed" data-i18n="speed_target">Speed target</label><div id="sv-speed-slot"></div></div>
       <div class="ed-f hidden" id="sv-custom-wrap"><label for="sv-custom" data-i18n="speed_custom">Custom Speed stat</label><input id="sv-custom" type="number" min="1" max="999" step="1" inputmode="numeric"></div>
@@ -114,13 +142,13 @@
       <div id="sv-out" class="small"></div>
     </div>
     <div class="section box" id="ko-box">
-      <p class="label" id="ko-label" data-i18n="ko_title">KO this target</p>
+      <p class="h" id="ko-label" data-i18n="ko_title">KO this target</p>
       <div class="pills" id="ko-pills" role="group" aria-labelledby="ko-label"></div>
       <div id="ko-out" class="small"></div>
       <div class="ed-actions"><button type="button" class="btn primary hidden" data-i18n="apply_attacker" id="ko-apply">Apply attacker spread</button></div>
     </div>
     <div class="section box" id="meta-box">
-      <p class="label" data-i18n="meta_title">Your defender vs the meta</p>
+      <p class="h" data-i18n="meta_title">Your defender vs the meta</p>
       <div class="ed-actions"><button type="button" class="btn" data-i18n="meta_btn" id="meta-run">Check vs meta</button></div>
       <div id="meta-out"></div>
     </div>
@@ -259,7 +287,8 @@
     mv.appendChild(el("span", "tag", d.move.category + (d.move.base_power ? " · " + d.move.base_power + " BP" : "")));
     if (d.effectiveness) {
       var e = d.effectiveness;
-      mv.appendChild(el("span", "badge " + (e.multiplier > 1 ? "good" : e.multiplier < 1 ? "bad" : ""), effText(e)));
+      /* Neutral is the normal case: plain text. Only a real multiplier gets a badge. */
+      mv.appendChild(el("span", e.multiplier > 1 ? "badge good" : e.multiplier < 1 ? "badge bad" : "small muted", effText(e)));
     }
 
     /* Spread (0.75x) and the rest come from the engine's modifier list only;
@@ -282,8 +311,11 @@
     renderIntimidate(d);
     var ko = $("ko");
     ko.textContent = koText(v);
-    ko.className = "badge " + (v.ohko_chance >= 100 ? "bad" : v.ohko_chance > 0 || v.two_hko_chance > 0 ? "warn" : "good");
-    $("range").textContent = fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + " (" + v.min_damage + "-" + v.max_damage + " / " + hp + " " + t("hp") + ")";
+    ko.className = "verdict " + (v.ohko_chance >= 100 ? "bad" : v.ohko_chance > 0 || v.two_hko_chance > 0 ? "warn" : "good");
+    var rg = $("range");
+    A.clear(rg);
+    rg.appendChild(el("span", "pct", fmtPct(v.min_percent) + "–" + fmtPct(v.max_percent)));
+    rg.appendChild(el("span", "hpnums", " (" + v.min_damage + "-" + v.max_damage + " / " + hp + " " + t("hp") + ")"));
 
     /* In-game style: remaining HP on the left, striped min-max damage band, empty = guaranteed damage. */
     var lMin = v.hp_left_min_percent, lMax = v.hp_left_max_percent;
@@ -293,12 +325,14 @@
     band.style.width = Math.max(0, lMax - lMin) + "%";
     band.className = "band " + hpClass(lMax);
     $("hpleft").textContent = t("hp_left") + ": " + fmtPct(lMin) + "-" + fmtPct(lMax);
-    $("hpdmg").textContent = t("damage") + ": " + fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + (v.min_percent >= 100 ? " (" + t("overkill") + ")" : "");
+    /* The range is the hero above; the bar only adds the overkill note. */
+    $("hpdmg").textContent = v.min_percent >= 100 ? t("damage") + ": " + fmtPct(v.min_percent) + "-" + fmtPct(v.max_percent) + " (" + t("overkill") + ")" : "";
     var hb = $("hpbar");
     hb.setAttribute("aria-valuenow", String(lMin)); /* HP left %, same value the bar draws */
     hb.setAttribute("aria-valuetext", t("hp_valuetext", { left: fmtPct(lMin) + "–" + fmtPct(lMax), dmg: fmtPct(v.min_percent) + "–" + fmtPct(v.max_percent) }));
     hb.setAttribute("aria-label", t("hp_left"));
     $("odds").textContent = t("odds", { ohko: fmtPct(v.ohko_chance), two: fmtPct(v.two_hko_chance) });
+    $("odds").classList.toggle("hidden", !(v.ohko_chance > 0 || v.two_hko_chance > 0)); /* 0% / 0% says nothing the verdict does not */
 
     var rl = $("rolls");
     A.clear(rl);
@@ -352,7 +386,7 @@
     var name = iv.key === "blocked" ? iv.label.replace(" (blocked)", "") : "";
     var label = A.lang === "en" ? iv.label : t(INT_KEYS[iv.key] || "int_default", { name: name });
     var state = iv.applied ? label : iv.status === "manual_stage" ? t("int_manual") : t("int_off");
-    var badge = el("span", "badge" + (iv.applied ? " warn" : ""), state);
+    var badge = el("span", iv.applied ? "badge warn" : "small muted", state);
     badge.setAttribute("aria-label", t("int_toggle") + ": " + state);
     row.appendChild(badge);
     var on = S.intimidate !== false;
@@ -450,7 +484,7 @@
       who.appendChild(el("div", "small muted", (r.item ? "@ " + r.item + " · " : "") + r.set));
       who.appendChild(el("div", "small", fmtPct(r.min_percent) + "-" + fmtPct(r.max_percent)));
       li.appendChild(who);
-      li.appendChild(el("span", "badge " + (r.verdict === "ohko" ? "bad" : r.verdict === "lives" ? "good" : "warn"), verdictText(r)));
+      li.appendChild(el("span", r.verdict === "lives" ? "small muted" : "badge " + (r.verdict === "ohko" ? "bad" : "warn"), verdictText(r)));
       ol.appendChild(li);
     });
     out.appendChild(ol);

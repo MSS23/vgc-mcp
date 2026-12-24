@@ -6,32 +6,41 @@
 <title>VGC team card</title>
 <style>
 /*VGC_BASE_CSS*/
-.head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.head .title { margin: 0; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin-top: 10px; }
-.slot { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 72px; padding: 8px; text-align: left; cursor: pointer; color: var(--vgc-fg); font: inherit; background: var(--vgc-bg-2); border: 2px solid var(--vgc-border); border-radius: var(--vgc-radius); }
-.slot[aria-expanded="true"] { border-color: var(--btn-on-bg); box-shadow: inset 0 0 0 1px var(--btn-on-bg); }
-.slot .info { min-width: 0; flex: 1; }
-.slot .name { font-weight: 700; }
-.slot .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+/* A team sheet: six numbered rows, the whole row opens the set. */
+.head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.head .title { margin: 0; font-size: 18px; }
 .issues { margin: 6px 0 0; padding-left: 18px; }
-.detail { margin-top: 10px; }
-.detail .name { font-weight: 700; font-size: 15px; }
-.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
-.stat { text-align: center; padding: 4px 2px; border-radius: 6px; background: var(--vgc-bg); border: 1px solid var(--vgc-border); }
-.stat b { display: block; font: 700 14px var(--vgc-mono); }
-.moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
-.moves li { padding: 6px 8px; border-radius: 6px; background: var(--tag-bg); color: var(--tag-fg); font-weight: 600; font-size: 13px; }
+.issues:empty { display: none; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 24px; margin-top: 10px; border-top: 1px solid var(--vgc-border); }
+.slot { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 64px; padding: 6px 4px; text-align: left; cursor: pointer; color: var(--vgc-fg); font: inherit; background: transparent; border: 0; border-bottom: 1px solid var(--vgc-border); border-radius: 0; -webkit-user-select: text; user-select: text; }
+.slot:hover { background: var(--vgc-bg-2); }
+.slot[aria-expanded="true"] { background: var(--vgc-bg-2); }
+.slot .num { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--vgc-fg-2); }
+.slot .sprite { width: 48px; height: 48px; }
+.slot .info { min-width: 0; flex: 1; }
+.slot .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.slot .name { font-weight: 700; }
+.slot .sub { margin-top: 2px; font-size: 13px; color: var(--vgc-fg-2); }
+.slot .chev { flex: none; width: 8px; height: 8px; margin-right: 6px; border-right: 2px solid var(--vgc-fg-2); border-bottom: 2px solid var(--vgc-fg-2); transform: rotate(-45deg); }
+.slot[aria-expanded="true"] .chev { transform: rotate(45deg); }
+.detail { margin-top: 16px; }
+.detail .name { font-weight: 700; font-size: 16px; }
+.detail .held { margin-top: 6px; }
+/* The spread drawn against the format's cap (EVs 252, Stat Points 32). */
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin-top: 8px; }
+.stat { display: grid; grid-template-columns: 32px minmax(0, 1fr) 36px; gap: 8px; align-items: center; font-size: 12px; color: var(--vgc-fg-2); }
+.stat .track { height: 8px; border-radius: 4px; background: var(--hp-empty); overflow: hidden; }
+.stat .fill { height: 100%; background: var(--btn-on-bg); }
+.stat b { font: 700 13px var(--vgc-mono); color: var(--vgc-fg); text-align: right; }
+.moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 10px 0 0; padding: 0; list-style: none; }
+.moves li { padding: 8px 0; border-top: 1px solid var(--vgc-border); font-weight: 600; font-size: 14px; }
 @media (max-width: 520px) {
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .slot { flex-direction: column; text-align: center; }
-  .slot .badges { justify-content: center; }
-  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: minmax(0, 1fr); }
   .moves { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 340px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px), (pointer: coarse) { .slot { min-height: 44px; } }
-.copy-row { margin-top: 10px; }
+.copy-row { margin-top: 16px; }
 </style>
 </head>
 <body>
@@ -43,7 +52,7 @@
     <div class="head"><p class="title" id="reg"></p><span id="legal" class="badge"></span></div>
     <ul id="issues" class="issues small"></ul>
     <div id="grid" class="grid"></div>
-    <div id="detail" class="detail box hidden"></div>
+    <div id="detail" class="detail hidden"></div>
     <div id="notes" class="takeaway hidden"></div>
     <div class="row copy-row"><button type="button" class="btn" data-i18n="copy_paste" id="copy-paste">Copy Pokepaste</button></div>
     <div id="copy-fallback" class="hidden"></div>
@@ -89,11 +98,15 @@
     if (s.ability) held.push(t("ability") + ": " + nm(s, "ability"));
     if (s.mega_stone) held.push(t("mega_stone") + ": " + nm(s, "mega_stone"));
     else if (s.tera_type) held.push(t("tera") + ": " + s.tera_type);
-    if (held.length) box.appendChild(el("div", "small", held.join(" · ")));
+    if (held.length) box.appendChild(el("div", "held", held.join(" · ")));
     box.appendChild(el("p", "label", t("nature") + ": " + nm(s, "nature") + " · " + s.spread_unit));
-    var stats = el("div", "stats");
+    var stats = el("div", "stats"), cap = s.spread_unit === "SP" ? 32 : 252;
     String(s.spread || "").split("/").forEach(function (n, i) {
-      var c = el("div", "stat small", STAT_LABELS[i] || "");
+      var c = el("div", "stat", STAT_LABELS[i] || ""), track = el("div", "track"), fill = el("div", "fill");
+      fill.style.width = Math.min(100, (Number(n) || 0) / cap * 100) + "%";
+      track.setAttribute("aria-hidden", "true");
+      track.appendChild(fill);
+      c.appendChild(track);
       c.appendChild(el("b", null, n));
       stats.appendChild(c);
     });
@@ -109,8 +122,9 @@
     var d = S.data;
     $("reg").textContent = d.regulation.name || d.regulation.code || "";
     var legal = $("legal");
+    /* Legal is the normal state: quiet text. Only an illegal team gets a badge. */
     legal.textContent = d.legality.valid ? "✓ " + t("legal") : "✗ " + t("not_legal");
-    legal.className = "badge " + (d.legality.valid ? "good" : "bad");
+    legal.className = d.legality.valid ? "small muted" : "badge bad";
     var issues = $("issues");
     A.clear(issues);
     (d.legality.violations || []).forEach(function (v) { issues.appendChild(el("li", null, v)); });
@@ -123,18 +137,21 @@
       b.setAttribute("aria-expanded", S.sel === i ? "true" : "false");
       b.setAttribute("aria-controls", "detail");
       b.setAttribute("aria-label", t("slot") + " " + s.slot + ": " + slotText(s) + ". Show details");
+      b.appendChild(el("span", "num", s.slot));
       b.appendChild(A.sprite(s.display, s.sprite_urls || s.sprite_url, s.types));
-      var info = el("div", "info");
-      info.appendChild(el("div", "name", nm(s, "display")));
-      var types = el("div", "row");
-      (s.types || []).forEach(function (t) { types.appendChild(A.typeBadge(t)); });
-      info.appendChild(types);
-      var badges = el("div", "badges");
-      if (s.item) badges.appendChild(el("span", "tag", nm(s, "item")));
-      if (s.mega_stone) badges.appendChild(el("span", "tag", "Mega"));
-      else if (s.tera_type) badges.appendChild(el("span", "tag", t("tera") + " " + s.tera_type));
-      info.appendChild(badges);
+      var info = el("div", "info"), top = el("div", "top");
+      top.appendChild(el("span", "name", nm(s, "display")));
+      (s.types || []).forEach(function (t) { top.appendChild(A.typeBadge(t)); });
+      info.appendChild(top);
+      var sub = [];
+      if (s.item) sub.push(nm(s, "item"));
+      if (s.mega_stone) sub.push("Mega");
+      else if (s.tera_type) sub.push(t("tera") + " " + s.tera_type);
+      if (sub.length) info.appendChild(el("div", "sub", sub.join(" · ")));
       b.appendChild(info);
+      var chev = el("span", "chev");
+      chev.setAttribute("aria-hidden", "true");
+      b.appendChild(chev);
       b.addEventListener("click", function () {
         S.sel = S.sel === i ? null : i;
         render();

@@ -272,7 +272,7 @@ Four render tools draw an interactive card in the chat in clients that support
 desktop, ChatGPT):
 
 - `render_spread_lab` compares the original spread and proposed builds against the same goals. Select a cell to inspect the matchup and copy the set.
-- `render_damage_calc`: HP bar with the min-max band, KO badge, all 16 rolls,
+- `render_damage_calc`: the damage range and KO verdict first, then the HP bar with the min-max band, all 16 rolls,
   and Crit / Helping Hand / Screen toggles. All 8 combinations are computed up
   front, so the toggles work offline. A collapsible **Customize matchup** panel
   edits the move, items, abilities, natures, spreads, stat stages, Tera (not in
@@ -306,9 +306,9 @@ desktop, ChatGPT):
   Competitive, Guard Dog, Clear Amulet, White Herb and blockers handled) with a badge and
   toggle; any explicit `attacker_stage` (0 included) overrides it.
 - `render_team_card`: six slots (item, ability, Tera or Mega Stone, nature,
-  EV or SP spread, moves) with the regulation and a legality badge.
+  EV or SP spread drawn as bars, moves) as a numbered team sheet with the regulation; an illegal team gets a badge.
 - `render_speed_tiers`: a speed ladder with Normal, Tailwind and Trick Room
-  views, condition tags and speed-tie flags.
+  views, led by your Speed and place in the order, with condition tags and speed-tie flags.
 
 The data tools (`calculate_damage_output`, `validate_team_legality`,
 `compare_speed`, ...) stay UI-free. The model does the work with them, then

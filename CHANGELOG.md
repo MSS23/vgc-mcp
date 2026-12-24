@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Redesigned the four interactive cards (damage calc, team, speed tiers, Spread Lab). The damage card opens on the damage range, the KO verdict and the HP bar with the 16 rolls; the matchup, toggles and solvers follow as plain sections instead of boxes. The team card is a numbered team sheet whose rows open the set, with the spread drawn as bars against the format's cap. The speed card leads with your Speed and place in the order. Badges now mark only exceptions (a KO, a speed tie, an illegal team, a failed check). No tool, argument or result field changed; card URIs move to `v14`.
+
 ## 1.9.2
 
 - When the connection's session is lost (the server restarted or slept), a tool that needs the stored team, builds or battle now answers with a `session_lost` error that tells you to reconnect and import the team again, or to use a tool that takes the paste directly such as `prepare_team`. Before, `import_showdown_team` reported success and the next call (`export_team_to_paste`) said the team was empty.

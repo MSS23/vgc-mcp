@@ -6,14 +6,16 @@
   --vgc-bg-2: var(--color-background-secondary, #f3f4f7);
   --vgc-fg: var(--color-text-primary, #1c1d21);
   --vgc-fg-2: var(--color-text-secondary, #5b6070);
-  --vgc-border: var(--color-border-primary, #d5d8df);
+  --vgc-border: var(--color-border-primary, #e1e3e8);
   --vgc-focus: #1d4ed8;
   --tag-bg: #e6e9f0;      --tag-fg: #1f2430;
-  --btn-bg: #ffffff;      --btn-fg: #1e40af;   --btn-border: #3b5bcc;
+  --btn-bg: #ffffff;      --btn-fg: #1c1d21;   --btn-border: #c9cdd6;
   --btn-on-bg: #1d4ed8;   --btn-on-fg: #ffffff;
   --good-bg: #15803d;     --good-fg: #ffffff;
   --warn-bg: #fbbf24;     --warn-fg: #3a2600;
   --bad-bg: #b91c1c;      --bad-fg: #ffffff;
+  /* Severity as text on the page background (>= 4.5:1). */
+  --good-text: #15803d;   --warn-text: #b45309;   --bad-text: #b91c1c;
   --hp-good: #22c55e; --hp-mid: #eab308; --hp-low: #ef4444; --hp-empty: #c9ced8;
   --vgc-radius: var(--border-radius-md, 10px);
   --vgc-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
@@ -25,47 +27,51 @@
   --vgc-bg-2: var(--color-background-secondary, #262a33);
   --vgc-fg: var(--color-text-primary, #ececf1);
   --vgc-fg-2: var(--color-text-secondary, #a3a7b3);
-  --vgc-border: var(--color-border-primary, #3d4250);
+  --vgc-border: var(--color-border-primary, #363a45);
   --vgc-focus: #93b4ff;
   --tag-bg: #2c3343;      --tag-fg: #e8ecf4;
-  --btn-bg: #18202f;      --btn-fg: #bcd0ff;   --btn-border: #6f8fe8;
+  --btn-bg: #24262c;      --btn-fg: #ececf1;   --btn-border: #4a4f5c;
   --btn-on-bg: #93b4ff;   --btn-on-fg: #0b1220;
   --good-bg: #4ade80;     --good-fg: #052e16;
   --warn-bg: #facc15;     --warn-fg: #2e2100;
   --bad-bg: #f87171;      --bad-fg: #2a0606;
+  --good-text: #4ade80;   --warn-text: #facc15;   --bad-text: #f87171;
   --hp-empty: #3a3f4b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; width: 100%; background: var(--vgc-bg); color: var(--vgc-fg); font: 14px/1.45 var(--vgc-font); overflow-wrap: anywhere; }
-.card { width: 100%; padding: 12px; }
+html, body { margin: 0; padding: 0; width: 100%; background: var(--vgc-bg); color: var(--vgc-fg); font: 14px/1.45 var(--vgc-font); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.card { width: 100%; max-width: 920px; padding: 14px 16px 16px; }
 .muted { color: var(--vgc-fg-2); }
 .small { font-size: 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 .hidden { display: none !important; }
-.waiting { padding: 16px; color: var(--vgc-fg-2); }
+.waiting { padding: 16px 0; color: var(--vgc-fg-2); }
 .title { font-weight: 700; font-size: 16px; line-height: 1.3; margin: 0 0 10px; }
-.label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--vgc-fg-2); margin: 0 0 4px; }
-.box { background: var(--vgc-bg-2); border: 1px solid var(--vgc-border); border-radius: var(--vgc-radius); padding: 10px; min-width: 0; }
+/* Section labels: sentence case, quiet; type and spacing carry the hierarchy. */
+.label { font-size: 12px; font-weight: 600; color: var(--vgc-fg-2); margin: 0 0 6px; }
+/* A section, not a card: spacing and a hairline above, no fill or frame. */
+.box { padding: 14px 0 0; border-top: 1px solid var(--vgc-border); min-width: 0; }
 /* Static info: flat tags, never button-like. */
-.tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: var(--tag-bg); color: var(--tag-fg); }
-/* Clickable: real buttons with a border, hover, pressed state and focus ring. */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 2px solid var(--btn-border); background: var(--btn-bg); color: var(--btn-fg); font: inherit; font-weight: 600; cursor: pointer; }
-.btn:hover { filter: brightness(1.08); }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 12px; font-weight: 600; background: var(--tag-bg); color: var(--tag-fg); }
+/* Clickable: quiet bordered buttons; the pressed / primary state is the one filled accent. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--btn-bg); color: var(--btn-fg); font: inherit; font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s; }
+.btn:hover { border-color: var(--vgc-fg-2); }
+.btn:active { transform: translateY(1px); }
 .btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: var(--btn-on-bg); color: var(--btn-on-fg); border-color: var(--btn-on-bg); }
-.btn[aria-pressed="true"]::before { content: "✓"; }
 button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px; }
-.badge { display: inline-block; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 13px; background: var(--tag-bg); color: var(--tag-fg); }
+/* Badges flag the exception (a KO, a tie, an illegal team), never the normal state. */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; background: var(--tag-bg); color: var(--tag-fg); }
 .badge.good { background: var(--good-bg); color: var(--good-fg); }
 .badge.warn { background: var(--warn-bg); color: var(--warn-fg); }
 .badge.bad { background: var(--bad-bg); color: var(--bad-fg); }
-.takeaway { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--btn-border); background: var(--vgc-bg-2); border-radius: var(--vgc-radius); white-space: pre-wrap; }
+.takeaway { margin-top: 10px; white-space: pre-wrap; }
 /* Sprites: Showdown gen5 PNGs, or a type-coloured monogram when missing. */
 .sprite { width: 56px; height: 56px; flex: none; object-fit: contain; image-rendering: pixelated; }
 .sprite.sm { width: 40px; height: 40px; }
 .mono { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; font-size: 18px; letter-spacing: .02em; color: #111111; background: #9fa19f; }
 .sprite.mono svg { width: 62%; height: 62%; }
-.type { display: inline-block; min-width: 54px; text-align: center; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #111111; background: #9fa19f; }
+.type { display: inline-block; min-width: 50px; text-align: center; padding: 1px 6px; border-radius: 4px; font-size: 11px; line-height: 16px; font-weight: 700; color: #111111; background: #9fa19f; }
 .type-normal { background: #9fa19f; } .type-fire { background: #d42222; color: #ffffff; } .type-water { background: #2980ef; }
 .type-electric { background: #d9b300; } .type-grass { background: #3fa129; } .type-ice { background: #3dcef3; }
 .type-fighting { background: #ff8000; } .type-poison { background: #9141cb; color: #ffffff; } .type-ground { background: #915121; color: #ffffff; }
@@ -94,7 +100,11 @@ button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px;
 .cb-empty { padding: 10px; color: var(--vgc-fg-2); }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .pills .btn { min-height: 44px; }
-.topbar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; }
+.topbar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 12px; color: var(--vgc-fg-2); }
+.topbar .lang-select { min-height: 44px; padding: 2px 6px; border-color: transparent; background: transparent; color: var(--vgc-fg-2); font-size: 12px; }
+.topbar .lang-select:hover { border-color: var(--vgc-border); }
+/* The select already reads "English"; its label stays for screen readers only. */
+.topbar > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Screen-reader-only live region; sync pill; clipboard fallback. */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .sync-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--tag-bg); color: var(--tag-fg); }
@@ -104,6 +114,10 @@ button:focus-visible { outline: 3px solid var(--vgc-focus); outline-offset: 2px;
 @keyframes vgc-pulse { from { box-shadow: 0 0 0 0 var(--good-bg); } to { box-shadow: 0 0 0 8px transparent; } }
 @media (prefers-reduced-motion: reduce) { .sync-badge.pulse { animation: none; } }
 .copy-box { width: 100%; min-width: 0; margin-top: 6px; padding: 6px 8px; font: 12px var(--vgc-mono); border: 1px solid var(--vgc-border); border-radius: 8px; background: var(--vgc-bg); color: var(--vgc-fg); }
+@media (max-width: 520px) {
+  .card { padding: 12px 12px 14px; }
+}
 @media (max-width: 520px), (pointer: coarse) {
   .btn { min-height: 44px; min-width: 44px; }
 }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }
